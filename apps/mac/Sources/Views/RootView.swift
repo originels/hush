@@ -26,9 +26,13 @@ struct MainWindow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar()
-                .frame(width: 204)
-            Rectangle().fill(HushTheme.line).frame(width: 1)
+            // the home page is the list of investigations, full width, without the sidebar
+            if store.page != .home {
+                Sidebar()
+                    .frame(width: 204)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                Rectangle().fill(HushTheme.line).frame(width: 1)
+            }
             Group {
                 switch store.page {
                 case .home: HomePage()
@@ -41,47 +45,7 @@ struct MainWindow: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .overlay(alignment: .topLeading) {
-            // in the title bar, right of the window buttons
-            if store.page != .home {
-                HomeButton()
-                    .padding(.leading, 78)
-                    .padding(.top, 5)
-                    .transition(.opacity)
-            }
-        }
         .ignoresSafeArea(edges: .top)
-    }
-}
-
-/// ← Accueil, top left of the window. ⌘[ also works.
-struct HomeButton: View {
-    @EnvironmentObject var store: VaultStore
-    @State private var hover = false
-
-    var body: some View {
-        Button {
-            withAnimation(HushMotion.slide) {
-                store.selection = nil
-                store.selectedLink = nil
-                store.page = .home
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
-                Text("Accueil").font(.system(size: 11.5, weight: .semibold))
-            }
-            .foregroundColor(hover ? HushTheme.text : HushTheme.secondary)
-            .padding(.horizontal, 9)
-            .frame(height: 22)
-            .background(Capsule().fill(Color.white.opacity(hover ? 0.1 : 0.05)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .keyboardShortcut("[", modifiers: .command)
-        .onHover { h in withAnimation(HushMotion.snap) { hover = h } }
-        .help("Retour à l'accueil (⌘[)")
     }
 }
 
@@ -108,10 +72,7 @@ struct Sidebar: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    // inside an investigation, the ‹ Accueil button at the top left takes its place
-                    if store.page == .home {
-                        SidebarItem(title: "Accueil", symbol: "house", selected: true) { store.page = .home }
-                    }
+                    SidebarItem(title: "Retour", symbol: "arrow.uturn.backward", selected: store.page == .home) { goHome() }
 
                     if store.currentInvestigation != nil || store.page == .files || store.page == .history || store.page == .trash {
                         HushLabel("Cette enquête")
@@ -134,6 +95,14 @@ struct Sidebar: View {
     }
 
     private func badge(_ n: Int) -> String? { n > 0 ? "\(n)" : nil }
+
+    private func goHome() {
+        withAnimation(HushMotion.slide) {
+            store.selection = nil
+            store.selectedLink = nil
+            store.page = .home
+        }
+    }
 
 }
 

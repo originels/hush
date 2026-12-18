@@ -7,7 +7,18 @@ struct HomePage: View {
     @State private var naming = false
 
     var body: some View {
-        PageFrame(title: "Bonjour \(store.author)", subtitle: subtitle) {
+        PageFrame(title: "Bonjour \(store.author)", subtitle: subtitle, trailing: {
+            HStack(spacing: 6) {
+                Button { store.page = .settings } label: {
+                    Label("Réglages du coffre", systemImage: "gearshape")
+                }
+                .buttonStyle(HushButtonStyle())
+                Button { store.close() } label: {
+                    Label("Verrouiller", systemImage: "lock")
+                }
+                .buttonStyle(HushButtonStyle())
+            }
+        }) {
             if store.investigations.isEmpty {
                 VStack(spacing: 18) {
                     EmptyState(title: "Aucune enquête pour l'instant",
@@ -39,6 +50,11 @@ struct HomePage: View {
     }
 
     private var subtitle: String {
+        let lock = store.meta?.encrypted == false ? "non chiffré" : "chiffré"
+        return "\(store.meta?.name ?? "Hush") (\(lock)) · " + count
+    }
+
+    private var count: String {
         let open = store.investigations.filter { $0.status == .open }.count
         switch store.investigations.count {
         case 0: return "Ton coffre est prêt."
