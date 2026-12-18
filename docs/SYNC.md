@@ -1,0 +1,170 @@
+# Synchronisation sans compte, via Tor — brouillon
+
+**Principe : un `git push / pull` entre les copies d'une même enquête, sans serveur, sans compte,
+sans adresse IP exposée.** Chaque appareil qui synchronise devient un *service onion* Tor ; les copies
+se parlent directement à travers le réseau Tor. Personne, pas même nous, ne voit qui synchronise
+avec qui.
+
+Statut : *après la v0.1*. Le format (objets immuables, versions, branches, `FORMAT.md`) est déjà
+pensé pour ça.
+
+---
+
+## 0. Qui stocke quoi
+
+**Il n'y a pas de fichier central.** Chacun garde **son propre fichier `.hush`**, sur son Mac, avec son
+propre mot de passe. La synchronisation recopie des objets chiffrés d'un fichier à l'autre, comme
+`git clone` puis `git pull` : chaque copie est complète et marche hors ligne.
+
+On ne partage pas un coffre, on partage **une enquête**. Exemple :
+
+```
+ enquete.hush de user1 (son mot de passe)        coffre.hush de user2 (son mot de passe)
+ ┌───────────────────────────────┐               ┌───────────────────────────────┐
+ │ Phishing banque   (privée)    │               │ Ses propres enquêtes (privées)│
+ │ Faux profils      (privée)    │               │                               │
+ │ Hébergeur suspect (partagée) ◄├──── Tor ──────┤► Hébergeur suspect (partagée) │
+ └───────────────────────────────┘               └───────────────────────────────┘
+```
+
+- user1 **n'envoie jamais son fichier**. Pour se connecter, il suffit d'un **code d'invitation**.
+- user2 reçoit **seulement l'enquête partagée**, qu'il range dans un nouveau fichier ou dans un
+  coffre qu'il a déjà. Il ne voit ni les autres enquêtes de user1, ni leur nombre, ni leurs noms.
+- S'ils ne veulent pas passer par Internet du tout, user1 peut aussi **exporter l'enquête seule** dans
+  un petit `.hush` (avec un mot de passe à usage unique) et le donner sur une clé USB ; user2
+  l'importe, puis ils peuvent synchroniser par Tor plus tard s'ils le souhaitent.
+
+### Les mots de passe et les clés
+
+Il y a deux étages, et c'est ce qui répond à « est-ce le même code pour déchiffrer » :
+
+| Étage | Pareil pour les deux ? | Rôle |
+|---|---|---|
+| **Mot de passe** | **non**, chacun le sien | ouvre son propre fichier `.hush` |
+| **Clé du coffre (DEK)** | **non**, chacun la sienne | protège son coffre et la liste de ses enquêtes |
+| **Clé de l'enquête (EK)** | **oui**, la même | chiffre les objets de l'enquête partagée |
+
+- La clé de l'enquête est tirée au hasard par Hush ; personne ne la tape ni ne la voit.
+- À l'invitation, elle est transmise une seule fois dans le canal protégé, puis rangée chez user2
+  dans **son** trousseau, protégé par **son** mot de passe (`FORMAT.md` §2.2).
+- Les objets de l'enquête sont donc identiques dans les deux fichiers et passent tels quels d'un
+  fichier à l'autre, sans jamais être déchiffrés en route.
+- user1 change son mot de passe : rien ne change pour user2. user2 oublie le sien : user1 n'est pas
+  touché (mais user2 doit récupérer l'enquête à nouveau, par une nouvelle invitation).
+
+## 1. Ce que voit l'utilisateur
+
+1. **Il choisit un nom**, par exemple `renard`. Pas d'email, pas de compte, pas d'inscription.
+   Hush crée en même temps, sur l'appareil, une clé secrète qui est la vraie identité. Le nom est
+   affiché avec 4 caractères de cette clé (`renard · 7F3A`) : deux personnes peuvent choisir le même
+   nom, mais pas la même clé, donc on ne peut pas se faire passer pour quelqu'un.
+2. **Il active la synchronisation** dans les Réglages du coffre. Hush démarre Tor intégré
+   (rien à installer).
+3. **Il invite** sur une enquête (clic droit → « Partager… ») un autre appareil ou une autre personne :
+   Hush affiche un **code d'invitation**
+   (QR code, ou 6 mots à dicter au téléphone), valable 10 minutes et une seule fois.
+4. **L'invité** ouvre Hush, choisit « Rejoindre une enquête », saisit le code, puis choisit où la
+   ranger : un **nouveau fichier** (avec **son propre mot de passe**) ou un coffre qu'il a déjà ouvert.
+   L'enquête arrive chez lui par Tor.
+5. Ensuite, ça synchronise tout seul quand les deux sont allumés, ou à la demande (bouton
+   « Synchroniser »). Le chat agite la queue pendant l'échange.
+
+## 2. Pourquoi Tor protège l'IP et l'auteur
+
+```
+ Mac de renard                                                 Mac de hibou
+ ┌────────┐   3 relais choisis     point de       3 relais choisis   ┌────────┐
+ │ Hush   │──▶ par renard ─────▶  rendez-vous  ◀───── par hibou ◀────│ Hush   │
+ └────────┘                                                          └────────┘
+```
+
+- Connexion **onion à onion** : 6 relais Tor entre les deux, aucun « nœud de sortie » vers Internet.
+  Aucun relais ne connaît à la fois l'IP de renard et celle de hibou ; hibou ne voit pas l'IP de
+  renard, et inversement.
+- L'adresse `.onion` d'un appareil est **protégée par autorisation** : seuls les membres invités
+  ont la clé qui permet de trouver le service. Pour tous les autres, il n'existe pas.
+- Dans le tunnel Tor, une **seconde poignée de main** (Noise, clés des appareils) vérifie que l'on
+  parle bien à un membre de l'enquête, et pas seulement à quelqu'un qui connaît l'adresse.
+- Et les données qui passent sont **déjà chiffrées** par la clé de l'enquête : ce sont les objets du
+  fichier `.hush` tels quels. Même un relais malveillant ou un membre retiré ne lirait rien de neuf.
+
+Trois couches : Tor (qui parle à qui), Noise (qui est membre), la clé de l'enquête (le contenu).
+
+## 3. L'invitation, en détail
+
+Le code d'invitation contient : l'adresse `.onion` de l'invitant, une clé d'autorisation à usage
+unique, l'identifiant de l'enquête et un secret court. Le secret sert à un échange **PAKE** (SPAKE2) :
+les deux appareils prouvent qu'ils connaissent le même code sans jamais l'envoyer, ce qui empêche
+quelqu'un qui intercepte d'essayer des codes. Une fois l'échange fait :
+
+- l'invitant envoie la **clé de l'enquête** (EK, `FORMAT.md` §2.2), jamais la clé de son coffre ;
+- l'invité la range dans le trousseau de son propre coffre, protégé par son propre mot de passe ;
+- l'invité est ajouté à la **liste des membres de l'enquête**, signée, et reçoit les adresses des
+  autres appareils.
+
+## 4. Comment ça synchronise (comme Git)
+
+1. Les deux appareils échangent les têtes de branches **de l'enquête partagée** seulement.
+2. Chacun calcule les versions qui manquent à l'autre, comme `git fetch` (*want / have*).
+3. Les objets manquants passent tels quels, chiffrés ; le récepteur vérifie chaque identifiant et
+   chaque étiquette avant de les écrire. Un objet de 1 Mio interrompu reprend où il s'était arrêté.
+4. Chaque appareil a sa branche (`appareils/renard`). Hush **fusionne automatiquement** :
+   - deux éléments différents modifiés : fusion sans question ;
+   - le même texte modifié à deux endroits : fusion ligne à ligne ;
+   - la même ligne ou la même carte modifiée des deux côtés : **conflit**, les deux versions côte à
+     côte, l'utilisateur choisit. Rien n'est jamais perdu : les deux restent dans l'historique.
+5. Chaque version est **signée** par la clé de l'appareil qui l'a faite : le *blame* (« qui a écrit
+   quoi ») devient une preuve, plus seulement une déclaration.
+
+## 5. Membres
+
+- **Liste des membres** de chaque enquête partagée : nom, empreinte de clé, appareils, date d'entrée, signée par
+  celui qui l'a modifiée.
+- **Retirer un membre** : sa clé est révoquée, ses appareils ne sont plus acceptés, et Hush tire une
+  **nouvelle clé d'enquête** (époque suivante) pour tout ce qui sera écrit ensuite. Ce qu'il avait déjà reçu, il l'a gardé :
+  aucun système ne peut le reprendre.
+- **Rôles** : *écriture* ou *lecture seule* (un client, un relecteur). Un lecteur a la clé de
+  l'enquête, donc il peut lire et même modifier sa propre copie ; mais les autres appareils
+  **refusent toute version qui n'est pas signée par un membre en écriture**. Ses changements restent
+  chez lui. *plus tard*
+
+### Travailler à plusieurs
+
+Tout ce qui suit est stocké comme des éléments de l'enquête : chiffré avec sa clé, versionné,
+signé par son auteur, synchronisé comme le reste.
+
+- **Commentaires** : un fil de discussion sur chaque élément, carte ou ligne de note ; mentions
+  (`@hibou`), résolu / non résolu. *plus tard*
+- **Questions attribuées** : une question ouverte (FEATURES §13) peut être confiée à un membre, qui
+  la voit en tête de sa liste. *plus tard*
+- **Résumé des nouveautés** : à l'ouverture, « hibou a ajouté 3 éléments, renard a résolu une
+  question depuis ta dernière visite », calculé sur ta propre copie à partir de l'historique ;
+  les éléments nouveaux sont marqués d'un point bleu jusqu'à ce que tu les voies. *plus tard*
+
+## 6. Quand les deux ne sont pas allumés en même temps
+
+En direct, il faut que les deux appareils soient en ligne. Pour s'en passer : un **relais** que
+n'importe quel membre peut lancer sur une machine toujours allumée (`hush relais`, un Raspberry Pi
+suffit). C'est un service onion de plus, qui garde les objets chiffrés **sans avoir la clé de l'enquête** :
+il ne lit rien, il transmet. *plus tard*
+
+## 7. Limites, honnêtement
+
+- **Lent** : Tor débite en général de quelques centaines de Ko/s à quelques Mo/s. Les notes et
+  le graphe passent vite ; une vidéo de 2 Go prendra longtemps. Hush synchronise d'abord le texte,
+  puis les gros fichiers en arrière-plan.
+- **Ton fournisseur d'accès voit que tu utilises Tor**, pas avec qui ni quoi. Pour le cacher :
+  ponts Tor (obfs4, Snowflake) dans les Réglages.
+- Un adversaire capable de surveiller une grande partie d'Internet peut tenter de corréler les
+  horaires d'activité : Tor rend ça difficile, pas impossible.
+- Un **membre** reste un humain : il peut copier ou divulguer ce qu'il a reçu.
+- Le premier démarrage de Tor prend quelques secondes à une minute.
+
+## 8. Implémentation prévue
+
+- **Arti**, l'implémentation officielle de Tor en Rust, intégrée au cœur : client et service onion,
+  autorisation des clients. *À vérifier au moment du code : le niveau de maturité des services onion
+  dans la version d'Arti disponible.*
+- Noise (`snow`), SPAKE2 (`spake2`), signatures Ed25519 (`ed25519-dalek`).
+- Côté format : un objet `membres`, un champ `signature` dans `version`, une `époque` de clé d'enquête dans les
+  objets (`FORMAT.md` sera complété au moment venu).

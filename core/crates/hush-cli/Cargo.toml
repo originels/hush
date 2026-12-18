@@ -1,0 +1,20 @@
+[package]
+name = "hush-cli"
+description = "The hush command: open, read and update .hush investigation files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "hush"
+path = "src/main.rs"
+
+[dependencies]
+hush-core.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+clap = { version = "4", features = ["derive", "env"] }
+rpassword = "7"
+anyhow = "1"
