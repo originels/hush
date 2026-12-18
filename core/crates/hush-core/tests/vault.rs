@@ -332,3 +332,46 @@ fn find_by_part_of_title() {
     let n = v.add_item(a, NewItem::entity("domain", "exemple.com")).unwrap();
     assert_eq!(v.resolve_item(a, "exemple").unwrap(), n);
 }
+
+#[test]
+fn arrows_can_be_relabelled_and_reversed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("l.hush");
+    let mut v = new_vault(&path, true);
+    let inv = v.create_investigation("Liens").unwrap();
+    let a = v.add_item(inv, NewItem::entity("domaine", "a.com")).unwrap();
+    let b = v.add_item(inv, NewItem::entity("ip", "1.2.3.4")).unwrap();
+    v.link(inv, a, b, "résout").unwrap();
+    v.relabel_link(inv, a, b, "résout vers").unwrap();
+    v.reverse_link(inv, a, b).unwrap();
+    v.update_item(inv, a, |i| i.color = Some("violet".into())).unwrap();
+    v.save().unwrap();
+    let t = v.investigation(inv).unwrap();
+    assert_eq!((t.links[0].from, t.links[0].to, t.links[0].label.as_str()), (b, a, "résout vers"));
+    assert_eq!(v.item(inv, a).unwrap().color.as_deref(), Some("violet"));
+    v.link(inv, a, b, "x").unwrap();
+    assert!(v.reverse_link(inv, a, b).is_err(), "would duplicate");
+}
+
+#[test]
+fn moving_cards_does_not_flood_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("m.hush");
+    let mut v = new_vault(&path, true);
+    let inv = v.create_investigation("Moves").unwrap();
+    let a = v.add_item(inv, NewItem::entity("ip", "1.1.1.1")).unwrap();
+    v.save().unwrap();
+    let before = v.history(inv).unwrap().len();
+    for i in 0..5 {
+        v.move_card(inv, a, i as f64 * 10.0, 0.0).unwrap();
+        v.save().unwrap();
+    }
+    let h = v.history(inv).unwrap();
+    assert_eq!(h.len(), before + 1, "five moves, one version");
+    assert_eq!(v.investigation(inv).unwrap().layout[&a].x, 40.0);
+    v.add_item(inv, NewItem::text("n", "x")).unwrap();
+    v.save().unwrap();
+    v.move_card(inv, a, 0.0, 0.0).unwrap();
+    v.save().unwrap();
+    assert_eq!(v.history(inv).unwrap().len(), before + 3, "a move after an edit is a new version");
+}

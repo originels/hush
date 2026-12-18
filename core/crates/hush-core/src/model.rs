@@ -84,6 +84,9 @@ pub struct Item {
     pub date: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<Place>,
+    /// The card's colour on the graph: blue, violet, green, amber, red, grey.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     pub created: DateTime<Utc>,
     pub added_by: String,
 }
@@ -133,6 +136,15 @@ pub struct Tree {
     pub trash: BTreeMap<Uuid, Id>,
     #[serde(default)]
     pub links: Vec<Link>,
+    /// Where each card sits on the graph.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub layout: BTreeMap<Uuid, Point>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

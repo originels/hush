@@ -16,7 +16,7 @@ pub use crypto::{Credentials, KdfParams};
 pub use error::{Error, Result};
 pub use header::HeaderInfo;
 pub use id::Id;
-pub use model::{Item, ItemKind, Link, Place, Status, Tree, VersionKind};
+pub use model::{Item, ItemKind, Link, Place, Point, Status, Tree, VersionKind};
 pub use vault::{info, CreateOptions, Diff, InvSummary, NewItem, Unlock, Vault, VersionInfo};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

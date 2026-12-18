@@ -427,6 +427,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hush-ffi"
+version = "0.1.0"
+dependencies = [
+ "hush-core",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "iana-time-zone"
 version = "0.1.65"
 source = "registry+https://github.com/rust-lang/crates.io-index"

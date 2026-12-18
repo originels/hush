@@ -3,3 +3,4 @@
 .swiftpm/
 core/target/
 .DS_Store
+apps/mac/build/

@@ -1,0 +1,298 @@
+import AppKit
+import SwiftUI
+
+struct FilesPage: View {
+    @EnvironmentObject var store: VaultStore
+
+    var body: some View {
+        let files = store.items.filter { $0.file != nil }
+        let total = files.reduce(UInt64(0)) { $0 + ($1.file?.size ?? 0) }
+        PageFrame(title: "Fichiers", subtitle: "\(files.count) fichier\(files.count > 1 ? "s" : "") · \(total.humanSize) · \(store.current?.tree.title ?? "")") {
+            if files.isEmpty {
+                EmptyState(title: "Aucun fichier", detail: "Glisse des fichiers ou des dossiers sur l'enquête : ils sont découpés, compressés et chiffrés dans le coffre.")
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
+                        ForEach(files) { item in
+                            FileTile(item: item)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct FileTile: View {
+    @EnvironmentObject var store: VaultStore
+    let item: Item
+    @State private var hover = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: item.kind == .image ? "photo.fill" : "doc.fill")
+                .font(.system(size: 24))
+                .foregroundColor(item.kind == .image ? HushTheme.accent : HushTheme.secondary)
+                .frame(maxWidth: .infinity, minHeight: 60)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03)))
+            Text(item.title).font(.system(size: 12, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1)
+            Text(item.file?.size.humanSize ?? "").font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(hover ? 0.05 : 0.02)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
+        .onHover { hover = $0 }
+        .onTapGesture(count: 2) { store.preview(item) }
+        .contextMenu { CardMenu(item: item) }
+    }
+}
+
+/// Every version of the investigation, like `git log`, with what changed.
+struct HistoryPage: View {
+    @EnvironmentObject var store: VaultStore
+    @State private var open: String?
+
+    var body: some View {
+        PageFrame(title: "Historique", subtitle: "\(store.history.count) versions · \(store.current?.tree.title ?? "")") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(store.history.enumerated()), id: \.element.id) { i, v in
+                        VersionRow(version: v, isHead: i == 0, tags: tags(for: v), expanded: open == v.id) {
+                            withAnimation(HushMotion.snap) { open = open == v.id ? nil : v.id }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func tags(for v: VersionInfo) -> [String] {
+        (store.current?.tags ?? [:]).filter { $0.value == v.id }.map(\.key).sorted()
+    }
+}
+
+private struct VersionRow: View {
+    @EnvironmentObject var store: VaultStore
+    let version: VersionInfo
+    let isHead: Bool
+    let tags: [String]
+    let expanded: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 0) {
+                Circle()
+                    .fill(version.kind == .checkpoint ? HushTheme.accent : Color.white.opacity(0.25))
+                    .frame(width: version.kind == .checkpoint ? 11 : 7, height: version.kind == .checkpoint ? 11 : 7)
+                    .padding(.top, 5)
+                Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1)
+            }
+            .frame(width: 14)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    if version.kind == .restore { Image(systemName: "arrow.uturn.backward").font(.system(size: 10)).foregroundColor(HushTheme.amber) }
+                    Text(version.summary)
+                        .font(.system(size: 12.5, weight: version.kind == .checkpoint ? .semibold : .regular))
+                        .foregroundColor(HushTheme.text).lineLimit(expanded ? nil : 1)
+                    ForEach(tags, id: \.self) { t in
+                        Label(t, systemImage: "tag.fill").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.accent)
+                    }
+                    if isHead {
+                        Text("actuelle").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.onPrimary)
+                            .padding(.horizontal, 6).frame(height: 16).background(Capsule().fill(HushTheme.text))
+                    }
+                    Spacer()
+                    Text(version.short.prefix(7)).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
+                }
+                Text("\(version.date.formatted(date: .abbreviated, time: .shortened)) · \(version.author)")
+                    .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                if expanded {
+                    if !isHead, let d = store.diff(from: version.id) {
+                        DiffSummary(diff: d)
+                    }
+                    HStack(spacing: 6) {
+                        if !isHead {
+                            Button("Revenir à cette version") { confirmRestore() }.buttonStyle(HushButtonStyle())
+                        }
+                        Button("Poser un jalon…") { askTag() }.buttonStyle(HushButtonStyle())
+                    }
+                    .padding(.bottom, 6)
+                }
+            }
+            .padding(.bottom, 14)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: toggle)
+    }
+
+    private func confirmRestore() {
+        let a = NSAlert()
+        a.messageText = "Revenir à cette version ?"
+        a.informativeText = "L'enquête redevient comme le \(version.date.formatted(date: .long, time: .shortened)). Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière."
+        a.addButton(withTitle: "Revenir")
+        a.addButton(withTitle: "Annuler")
+        if a.runModal() == .alertFirstButtonReturn { store.restore(version.id) }
+    }
+
+    private func askTag() {
+        let a = NSAlert()
+        a.messageText = "Poser un jalon"
+        a.informativeText = "Un nom pour retrouver cet état, par exemple « rapport-client »."
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        a.accessoryView = f
+        a.addButton(withTitle: "Poser")
+        a.addButton(withTitle: "Annuler")
+        a.window.initialFirstResponder = f
+        if a.runModal() == .alertFirstButtonReturn, !f.stringValue.isEmpty { store.tag(f.stringValue) }
+    }
+}
+
+/// What changed between a version and now.
+struct DiffSummary: View {
+    let diff: Diff
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Depuis cette version :").font(.system(size: 10.5, weight: .semibold)).foregroundColor(HushTheme.muted)
+            if diff.isEmpty { line("=", "aucun changement", HushTheme.muted) }
+            ForEach(diff.added) { line("+", $0.title, HushTheme.green) }
+            ForEach(diff.removed) { line("−", $0.title, HushTheme.red) }
+            ForEach(diff.changed, id: \.after.uuid) { c in
+                line("~", c.after.title, HushTheme.amber)
+                ForEach(Array(c.text.filter { $0.tag != " " }.prefix(6).enumerated()), id: \.offset) { _, l in
+                    Text("\(l.tag) \(l.text)").font(.system(size: 10.5, design: .monospaced))
+                        .foregroundColor(l.tag == "+" ? HushTheme.green : HushTheme.red).padding(.leading, 16)
+                }
+            }
+            ForEach(diff.linksAdded, id: \.self) { line("+", "lien \($0.label)", HushTheme.green) }
+            ForEach(diff.linksRemoved, id: \.self) { line("−", "lien \($0.label)", HushTheme.red) }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03)))
+    }
+
+    private func line(_ sign: String, _ text: String, _ color: Color) -> some View {
+        HStack(spacing: 6) {
+            Text(sign).font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundColor(color).frame(width: 10)
+            Text(text).font(.system(size: 11.5)).foregroundColor(HushTheme.body).lineLimit(1)
+        }
+    }
+}
+
+struct TrashPage: View {
+    @EnvironmentObject var store: VaultStore
+
+    var body: some View {
+        let trash = store.current?.trash ?? []
+        PageFrame(title: "Corbeille", subtitle: "Ce qui a été retiré de l'enquête reste récupérable.") {
+            if trash.isEmpty {
+                EmptyState(title: "La corbeille est vide", detail: "Rien n'a été retiré de cette enquête.", mood: .sleeping)
+            } else {
+                ScrollView {
+                    VStack(spacing: 4) {
+                        ForEach(trash) { item in
+                            HStack {
+                                Image(systemName: item.kind.symbol).foregroundColor(HushTheme.muted).frame(width: 18)
+                                Text(item.title).font(.system(size: 12.5)).foregroundColor(HushTheme.body)
+                                Spacer()
+                                Button("Récupérer") { store.restoreItem(item.uuid) }.buttonStyle(HushButtonStyle())
+                            }
+                            .padding(.horizontal, 10).frame(height: 38)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.025)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Only the settings of the open file (docs/FEATURES.md §3).
+struct SettingsPage: View {
+    @EnvironmentObject var store: VaultStore
+    @State private var name = ""
+    @State private var newPassword = ""
+    @State private var confirm = ""
+    @State private var pieces: [String] = []
+    @State private var done: String?
+
+    var body: some View {
+        PageFrame(title: "Réglages du coffre", subtitle: store.handle?.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HushCard(padding: 16) {
+                        HushLabel("Nom")
+                        HStack {
+                            HushField(placeholder: "Nom du coffre", text: $name)
+                            Button("Renommer") { store.rename(name) }
+                                .buttonStyle(HushButtonStyle())
+                                .disabled(name.isEmpty || name == store.meta?.name)
+                        }
+                        HushLabel("Ton nom dans l'historique")
+                        HushField(placeholder: "moi", text: $store.author)
+                    }
+
+                    if let m = store.meta {
+                        HushCard(padding: 16) {
+                            HStack(spacing: 6) {
+                                LockBadge(encrypted: m.encrypted)
+                                Text(m.encrypted ? "Chiffré" : "Non chiffré")
+                                    .font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+                            }
+                            if m.encrypted {
+                                Text("XChaCha20-Poly1305 · Argon2id \(m.header.kdfMemKib / 1024) Mio, \(m.header.kdfPasses) passes · fichier clé : \(m.header.keyfile ? "oui" : "non")")
+                                    .font(.system(size: 11)).foregroundColor(HushTheme.secondary)
+                            } else {
+                                Text("Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire.")
+                                    .font(.system(size: 11)).foregroundColor(HushTheme.amber)
+                            }
+                        }
+
+                        if m.encrypted {
+                            HushCard(padding: 16) {
+                                HushLabel("Changer le mot de passe")
+                                HushField(placeholder: "Nouveau mot de passe", text: $newPassword, secure: true)
+                                HushField(placeholder: "Encore une fois", text: $confirm, secure: true)
+                                if !newPassword.isEmpty, let s = HushCore.strength(newPassword) { StrengthBar(strength: s) }
+                                Button("Changer") {
+                                    if store.changePassword(newPassword) {
+                                        newPassword = ""
+                                        confirm = ""
+                                        done = "Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak."
+                                    }
+                                }
+                                .buttonStyle(HushButtonStyle(primary: true))
+                                .disabled(newPassword != confirm || !(HushCore.strength(newPassword)?.acceptable ?? false))
+                            }
+
+                            HushCard(padding: 16) {
+                                HushLabel("Code de secours partagé")
+                                Text("Trois morceaux, deux suffisent pour rouvrir le coffre si tu oublies ton mot de passe. Donne chaque morceau à une personne de confiance différente.")
+                                    .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if pieces.isEmpty {
+                                    Button("Créer le code de secours") { pieces = store.createRecovery() }
+                                        .buttonStyle(HushButtonStyle())
+                                } else {
+                                    Text("Note-les maintenant : ils ne seront plus jamais affichés.")
+                                        .font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.amber)
+                                    ForEach(pieces, id: \.self) { p in
+                                        Text(p).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.text)
+                                            .textSelection(.enabled)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if let done {
+                        Text(done).font(.system(size: 11.5)).foregroundColor(HushTheme.green)
+                    }
+                }
+            }
+        }
+        .onAppear { name = store.meta?.name ?? "" }
+        .onDisappear { pieces = [] }
+    }
+}

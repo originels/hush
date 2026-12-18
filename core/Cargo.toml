@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/hush-core", "crates/hush-cli"]
+members = ["crates/hush-core", "crates/hush-cli", "crates/hush-ffi"]
 
 [workspace.package]
 version = "0.1.0"

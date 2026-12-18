@@ -1,0 +1,402 @@
+//! C ABI over hush-core for the macOS app.
+//!
+//! An opaque handle per open vault, JSON across the boundary, one `hush_call` for every operation.
+//! Every function catches panics; on failure it returns NULL / false and `hush_last_error()` gives
+//! `{"code": "...", "message": "..."}`. Every returned string is freed with `hush_string_free`.
+
+use std::cell::RefCell;
+use std::ffi::{c_char, CStr, CString};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
+
+use hush_core::*;
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+pub struct HushVault {
+    vault: Vault,
+}
+
+struct Fail {
+    code: String,
+    message: String,
+}
+
+impl From<Error> for Fail {
+    fn from(e: Error) -> Self {
+        Fail { code: e.code().into(), message: e.to_string() }
+    }
+}
+
+impl From<serde_json::Error> for Fail {
+    fn from(e: serde_json::Error) -> Self {
+        Fail { code: "json".into(), message: e.to_string() }
+    }
+}
+
+impl From<std::io::Error> for Fail {
+    fn from(e: std::io::Error) -> Self {
+        Fail { code: "io".into(), message: e.to_string() }
+    }
+}
+
+fn invalid(m: impl Into<String>) -> Fail {
+    Fail { code: "invalid".into(), message: m.into() }
+}
+
+type R<T> = std::result::Result<T, Fail>;
+
+thread_local! {
+    static LAST_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+fn guard<T>(fallback: T, f: impl FnOnce() -> R<T>) -> T {
+    LAST_ERROR.with(|e| *e.borrow_mut() = None);
+    let fail = match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(Ok(v)) => return v,
+        Ok(Err(fail)) => fail,
+        Err(_) => Fail { code: "panic".into(), message: "erreur interne".into() },
+    };
+    let s = json!({ "code": fail.code, "message": fail.message }).to_string();
+    LAST_ERROR.with(|e| *e.borrow_mut() = Some(s));
+    fallback
+}
+
+fn text(p: *const c_char) -> R<Option<String>> {
+    if p.is_null() {
+        return Ok(None);
+    }
+    let s = unsafe { CStr::from_ptr(p) }.to_str().map_err(|_| invalid("texte non UTF-8"))?;
+    Ok(Some(s.to_string()))
+}
+
+fn need(p: *const c_char, what: &str) -> R<String> {
+    text(p)?.ok_or_else(|| invalid(format!("{what} manquant")))
+}
+
+fn out(s: String) -> *mut c_char {
+    CString::new(s).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
+fn credentials(password: Option<String>, keyfile: Option<String>) -> R<Option<Credentials>> {
+    let Some(pw) = password else { return Ok(None) };
+    let mut c = Credentials::password(pw);
+    if let Some(k) = keyfile {
+        c = c.with_keyfile(std::fs::read(k)?);
+    }
+    Ok(Some(c))
+}
+
+#[no_mangle]
+pub extern "C" fn hush_version() -> *mut c_char {
+    out(hush_core::VERSION.to_string())
+}
+
+#[no_mangle]
+pub extern "C" fn hush_last_error() -> *mut c_char {
+    LAST_ERROR.with(|e| e.borrow().clone()).map(out).unwrap_or(std::ptr::null_mut())
+}
+
+/// # Safety
+/// `s` must come from this library, and be freed once.
+#[no_mangle]
+pub unsafe extern "C" fn hush_string_free(s: *mut c_char) {
+    if !s.is_null() {
+        drop(unsafe { CString::from_raw(s) });
+    }
+}
+
+/// What the header says, without a password.
+#[no_mangle]
+pub extern "C" fn hush_info(path: *const c_char) -> *mut c_char {
+    guard(std::ptr::null_mut(), || {
+        let p = need(path, "chemin")?;
+        Ok(out(serde_json::to_string(&info(Path::new(&p))?)?))
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn hush_strength(password: *const c_char) -> *mut c_char {
+    guard(std::ptr::null_mut(), || {
+        let pw = text(password)?.unwrap_or_default();
+        Ok(out(serde_json::to_string(&strength::estimate(&pw))?))
+    })
+}
+
+/// Creates a vault. `password` NULL = unencrypted. `fast_kdf` is for tests only.
+#[no_mangle]
+pub extern "C" fn hush_create(
+    path: *const c_char,
+    name: *const c_char,
+    password: *const c_char,
+    keyfile_path: *const c_char,
+    author: *const c_char,
+    paranoid: bool,
+    fast_kdf: bool,
+) -> *mut HushVault {
+    guard(std::ptr::null_mut(), || {
+        let p = need(path, "chemin")?;
+        let kdf = if fast_kdf {
+            KdfParams::insecure_fast()
+        } else if paranoid {
+            KdfParams::paranoid()
+        } else {
+            KdfParams::default()
+        };
+        let vault = Vault::create(
+            Path::new(&p),
+            CreateOptions {
+                name: text(name)?.unwrap_or_else(|| "Mes enquêtes".into()),
+                credentials: credentials(text(password)?, text(keyfile_path)?)?,
+                kdf,
+                author: text(author)?.unwrap_or_else(|| "moi".into()),
+            },
+        )?;
+        Ok(Box::into_raw(Box::new(HushVault { vault })))
+    })
+}
+
+/// Opens a vault. `password` NULL for an unencrypted one.
+#[no_mangle]
+pub extern "C" fn hush_open(
+    path: *const c_char,
+    password: *const c_char,
+    keyfile_path: *const c_char,
+    author: *const c_char,
+) -> *mut HushVault {
+    guard(std::ptr::null_mut(), || {
+        let p = need(path, "chemin")?;
+        let unlock = match credentials(text(password)?, text(keyfile_path)?)? {
+            Some(c) => Unlock::Credentials(c),
+            None => Unlock::None,
+        };
+        let vault = Vault::open(Path::new(&p), unlock, text(author)?.unwrap_or_else(|| "moi".into()))?;
+        Ok(Box::into_raw(Box::new(HushVault { vault })))
+    })
+}
+
+/// Opens with pieces of the recovery code (a JSON array of strings).
+#[no_mangle]
+pub extern "C" fn hush_open_recovery(path: *const c_char, pieces_json: *const c_char, author: *const c_char) -> *mut HushVault {
+    guard(std::ptr::null_mut(), || {
+        let p = need(path, "chemin")?;
+        let pieces: Vec<String> = serde_json::from_str(&need(pieces_json, "morceaux")?)?;
+        let vault = Vault::open(Path::new(&p), Unlock::Recovery(pieces), text(author)?.unwrap_or_else(|| "moi".into()))?;
+        Ok(Box::into_raw(Box::new(HushVault { vault })))
+    })
+}
+
+/// Saves and closes. The handle is invalid afterwards, even on failure.
+///
+/// # Safety
+/// `h` must come from `hush_create` / `hush_open`, and be closed once.
+#[no_mangle]
+pub unsafe extern "C" fn hush_close(h: *mut HushVault) -> bool {
+    if h.is_null() {
+        return true;
+    }
+    let mut b = unsafe { Box::from_raw(h) };
+    guard(false, move || {
+        b.vault.save()?;
+        Ok(true)
+    })
+}
+
+/// Runs one operation: `{"op": "...", ...}` → JSON result, or NULL (see `hush_last_error`).
+///
+/// # Safety
+/// `h` must be a live handle, used by one thread at a time.
+#[no_mangle]
+pub unsafe extern "C" fn hush_call(h: *mut HushVault, request: *const c_char) -> *mut c_char {
+    guard(std::ptr::null_mut(), || {
+        let hv = unsafe { h.as_mut() }.ok_or_else(|| invalid("coffre fermé"))?;
+        let req: Value = serde_json::from_str(&need(request, "requête")?)?;
+        let result = dispatch(&mut hv.vault, &req)?;
+        Ok(out(result.to_string()))
+    })
+}
+
+fn s<'a>(v: &'a Value, k: &str) -> R<&'a str> {
+    v.get(k).and_then(Value::as_str).ok_or_else(|| invalid(format!("« {k} » manquant")))
+}
+
+fn os(v: &Value, k: &str) -> Option<String> {
+    v.get(k).and_then(Value::as_str).map(str::to_string)
+}
+
+fn u(v: &Value, k: &str) -> R<Uuid> {
+    Uuid::parse_str(s(v, k)?).map_err(|_| invalid(format!("« {k} » n'est pas un uuid")))
+}
+
+fn ou(v: &Value, k: &str) -> R<Option<Uuid>> {
+    match v.get(k).and_then(Value::as_str) {
+        None | Some("") => Ok(None),
+        Some(x) => Uuid::parse_str(x).map(Some).map_err(|_| invalid(format!("« {k} » n'est pas un uuid"))),
+    }
+}
+
+fn id(v: &Value, k: &str) -> R<Id> {
+    s(v, k)?.parse().map_err(invalid)
+}
+
+fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
+    let op = s(r, "op")?;
+    Ok(match op {
+        "vault" => json!({
+            "name": v.name(),
+            "path": v.path(),
+            "encrypted": !v.is_plain(),
+            "header": v.header_info(),
+            "settings": v.settings(),
+            "dirty": v.is_dirty(),
+        }),
+        "save" => {
+            v.save()?;
+            json!(true)
+        }
+        "rename" => {
+            v.rename(s(r, "name")?);
+            json!(true)
+        }
+        "list" => serde_json::to_value(v.investigations())?,
+        "create_investigation" => json!(v.create_investigation(s(r, "title")?)?),
+        "investigation" => {
+            let inv = u(r, "inv")?;
+            json!({
+                "tree": v.investigation(inv)?,
+                "items": v.items(inv)?,
+                "trash": v.trash(inv)?,
+                "tags": v.investigations().into_iter().find(|i| i.uuid == inv).map(|i| i.tags).unwrap_or_default(),
+            })
+        }
+        "set_investigation" => {
+            let status = match os(r, "status").as_deref() {
+                None => None,
+                Some("open") => Some(Status::Open),
+                Some("paused") => Some(Status::Paused),
+                Some("closed") => Some(Status::Closed),
+                Some(x) => return Err(invalid(format!("statut inconnu : {x}"))),
+            };
+            v.set_investigation(u(r, "inv")?, os(r, "title"), status, os(r, "summary"), None)?;
+            json!(true)
+        }
+        "delete_investigation" => {
+            v.delete_investigation(u(r, "inv")?)?;
+            json!(true)
+        }
+        "add_item" => {
+            let inv = u(r, "inv")?;
+            let kind: ItemKind = serde_json::from_value(r.get("kind").cloned().unwrap_or(json!("text")))?;
+            let mut n = NewItem::new(kind, s(r, "title")?);
+            n.text = os(r, "text");
+            n.url = os(r, "url");
+            n.entity_type = os(r, "entity_type");
+            n.source = os(r, "source");
+            n.folder = ou(r, "folder")?;
+            json!(v.add_item(inv, n)?)
+        }
+        "add_path" => {
+            let inv = u(r, "inv")?;
+            json!(v.add_path(inv, Path::new(s(r, "path")?), ou(r, "folder")?)?)
+        }
+        "update_item" => {
+            let (inv, item) = (u(r, "inv")?, u(r, "item")?);
+            let patch = r.clone();
+            v.update_item(inv, item, |i| {
+                if let Some(t) = patch.get("title").and_then(Value::as_str) {
+                    i.title = t.to_string();
+                }
+                if let Some(t) = patch.get("text") {
+                    i.text = t.as_str().map(str::to_string);
+                }
+                if let Some(t) = patch.get("url") {
+                    i.url = t.as_str().map(str::to_string);
+                }
+                if let Some(t) = patch.get("source") {
+                    i.source = t.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+                }
+                if let Some(t) = patch.get("entity_type") {
+                    i.entity_type = t.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+                }
+                if let Some(t) = patch.get("color") {
+                    i.color = t.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+                }
+                if let Some(b) = patch.get("starred").and_then(Value::as_bool) {
+                    i.starred = b;
+                }
+                if let Some(t) = patch.get("tags").and_then(Value::as_array) {
+                    i.tags = t.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+                }
+            })?;
+            json!(true)
+        }
+        "delete_item" => {
+            v.delete_item(u(r, "inv")?, u(r, "item")?)?;
+            json!(true)
+        }
+        "restore_item" => {
+            v.restore_item(u(r, "inv")?, u(r, "item")?)?;
+            json!(true)
+        }
+        "link" => {
+            v.link(u(r, "inv")?, u(r, "from")?, u(r, "to")?, os(r, "label").unwrap_or_default())?;
+            json!(true)
+        }
+        "relabel_link" => {
+            v.relabel_link(u(r, "inv")?, u(r, "from")?, u(r, "to")?, os(r, "label").unwrap_or_default())?;
+            json!(true)
+        }
+        "reverse_link" => {
+            v.reverse_link(u(r, "inv")?, u(r, "from")?, u(r, "to")?)?;
+            json!(true)
+        }
+        "unlink" => {
+            v.unlink(u(r, "inv")?, u(r, "from")?, u(r, "to")?)?;
+            json!(true)
+        }
+        "move" => {
+            let x = r.get("x").and_then(Value::as_f64).ok_or_else(|| invalid("x manquant"))?;
+            let y = r.get("y").and_then(Value::as_f64).ok_or_else(|| invalid("y manquant"))?;
+            v.move_card(u(r, "inv")?, u(r, "item")?, x, y)?;
+            json!(true)
+        }
+        "export_file" => {
+            let (inv, item) = (u(r, "inv")?, u(r, "item")?);
+            let dest = s(r, "path")?;
+            let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
+            json!(v.read_file(inv, item, &mut f)?)
+        }
+        "checkpoint" => json!(v.checkpoint(u(r, "inv")?, s(r, "message")?)?),
+        "history" => serde_json::to_value(v.history(u(r, "inv")?)?)?,
+        "item_history" => {
+            let list = v.item_history(u(r, "inv")?, u(r, "item")?)?;
+            Value::Array(list.into_iter().map(|(ver, item)| json!({ "version": ver, "item": item })).collect())
+        }
+        "diff" => {
+            let inv = u(r, "inv")?;
+            let to = match os(r, "to") {
+                Some(t) => Some(t.parse().map_err(invalid)?),
+                None => None,
+            };
+            serde_json::to_value(v.diff(inv, id(r, "from")?, to)?)?
+        }
+        "restore" => json!(v.restore(u(r, "inv")?, id(r, "version")?)?),
+        "tag" => {
+            v.tag(u(r, "inv")?, s(r, "name")?, None)?;
+            json!(true)
+        }
+        "change_password" => {
+            let c = credentials(Some(s(r, "password")?.to_string()), os(r, "keyfile"))?.unwrap();
+            let h = v.header_info();
+            let kdf = KdfParams { mem_kib: h.kdf_mem_kib, passes: h.kdf_passes, lanes: h.kdf_lanes };
+            v.change_credentials(&c, kdf)?;
+            json!(true)
+        }
+        "create_recovery" => {
+            let t = r.get("threshold").and_then(Value::as_u64).unwrap_or(2) as u8;
+            let n = r.get("pieces").and_then(Value::as_u64).unwrap_or(3) as u8;
+            json!(v.create_recovery(t, n)?)
+        }
+        other => return Err(invalid(format!("opération inconnue : {other}"))),
+    })
+}

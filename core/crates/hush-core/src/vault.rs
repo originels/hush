@@ -482,6 +482,7 @@ impl Vault {
             items: BTreeMap::new(),
             trash: BTreeMap::new(),
             links: vec![],
+            layout: BTreeMap::new(),
         };
         self.work.insert(uuid, Work { tree, head: None, actions: vec![act("create", None, &title)] });
         self.commit_inv(uuid, VersionKind::Auto, String::new(), None)?;
@@ -570,6 +571,7 @@ impl Vault {
             date: n.date,
             place: n.place,
             created: Utc::now(),
+            color: None,
             added_by: self.author.clone(),
         };
         self.insert_item(inv, item, "add")
@@ -628,6 +630,7 @@ impl Vault {
             date: None,
             place: None,
             created: Utc::now(),
+            color: None,
             added_by: self.author.clone(),
         };
         self.insert_item(inv, item, "add")
@@ -743,6 +746,58 @@ impl Vault {
         }
         w.actions.push(act("link", Some(from), &label));
         w.tree.links.push(Link { from, to, label });
+        Ok(())
+    }
+
+    /// Moves a card on the graph.
+    pub fn move_card(&mut self, inv: Uuid, uuid: Uuid, x: f64, y: f64) -> Result<()> {
+        let w = self.load(inv)?;
+        if !w.tree.items.contains_key(&uuid) {
+            return Err(Error::NotFound(format!("élément {uuid}")));
+        }
+        let p = Point { x: x.round(), y: y.round() };
+        if w.tree.layout.get(&uuid) != Some(&p) {
+            w.tree.layout.insert(uuid, p);
+            if !w.actions.iter().any(|a| a.op == "move" && a.item == Some(uuid)) {
+                w.actions.push(act("move", Some(uuid), ""));
+            }
+        }
+        Ok(())
+    }
+
+    /// Changes what an arrow says.
+    pub fn relabel_link(&mut self, inv: Uuid, from: Uuid, to: Uuid, label: impl Into<String>) -> Result<()> {
+        let label = label.into();
+        let w = self.load(inv)?;
+        let l = w
+            .tree
+            .links
+            .iter_mut()
+            .find(|l| l.from == from && l.to == to)
+            .ok_or_else(|| Error::NotFound("lien".into()))?;
+        if l.label != label {
+            l.label = label.clone();
+            w.actions.push(act("relabel", Some(from), &label));
+        }
+        Ok(())
+    }
+
+    /// Turns an arrow around.
+    pub fn reverse_link(&mut self, inv: Uuid, from: Uuid, to: Uuid) -> Result<()> {
+        let w = self.load(inv)?;
+        let i = w
+            .tree
+            .links
+            .iter()
+            .position(|l| l.from == from && l.to == to)
+            .ok_or_else(|| Error::NotFound("lien".into()))?;
+        if w.tree.links.iter().any(|l| l.from == to && l.to == from) {
+            return Err(Error::Invalid("il y a déjà une flèche dans l'autre sens".into()));
+        }
+        let l = &mut w.tree.links[i];
+        std::mem::swap(&mut l.from, &mut l.to);
+        let label = l.label.clone();
+        w.actions.push(act("reverse", Some(to), &label));
         Ok(())
     }
 
@@ -887,10 +942,28 @@ impl Vault {
             (w.tree.clone(), w.head, w.actions.clone())
         };
         let tree_id = self.put_json(Some(inv), kind::TREE, &tree)?;
+        let mut parents: Vec<Id> = head.into_iter().chain(extra_parent).collect();
+        let mut actions = actions;
+        // Moving cards is layout, not content: successive moves by the same person make one version.
+        let only_moves = |a: &[Action]| !a.is_empty() && a.iter().all(|x| x.op == "move");
+        if kind_ == VersionKind::Auto && only_moves(&actions) {
+            if let Some(h) = head {
+                let prev: Version = self.get_json(h, kind::VERSION)?;
+                let tagged = self.root.investigations.get(&inv).is_some_and(|r| r.tags.values().any(|t| *t == h));
+                if prev.kind == VersionKind::Auto && prev.author == self.author && only_moves(&prev.actions) && !tagged {
+                    parents = prev.parents;
+                    for a in prev.actions.into_iter().rev() {
+                        if !actions.iter().any(|x| x.item == a.item) {
+                            actions.insert(0, a);
+                        }
+                    }
+                }
+            }
+        }
         let version = Version {
             investigation: inv,
             tree: tree_id,
-            parents: head.into_iter().chain(extra_parent).collect(),
+            parents,
             author: self.author.clone(),
             date: Utc::now(),
             kind: kind_,
