@@ -6,6 +6,14 @@ struct InvestigationPage: View {
     @EnvironmentObject var store: VaultStore
     @State private var adding: ItemKind?
     @State private var checkpointing = false
+    @State private var shared: ShareReady?
+    @State private var resolving = false
+
+    private func share(_ data: InvestigationData) {
+        guard let url = SharePanels.askDestination(title: data.tree.title),
+              let code = store.share(data.tree.uuid, to: url) else { return }
+        shared = ShareReady(title: data.tree.title, file: url, code: code)
+    }
 
     var body: some View {
         if let data = store.current {
@@ -28,7 +36,13 @@ struct InvestigationPage: View {
                             Button { checkpointing = true } label: { Label("Point d'étape", systemImage: "flag.fill") }
                                 .buttonStyle(HushButtonStyle())
                                 .help("Fige l'enquête avec un message, comme un commit")
+                            Button { share(data) } label: { Label("Partager", systemImage: "square.and.arrow.up") }
+                                .buttonStyle(HushButtonStyle())
+                                .help("Écrit cette enquête seule dans un fichier fermé par un code, pour la donner à quelqu'un")
                         }
+                    }
+                    if !data.conflicts.isEmpty {
+                        ConflictBanner(conflicts: data.conflicts) { resolving = true }
                     }
                     HStack(spacing: 10) {
                         PillTabs(tabs: [(.graph, "Graphe", "point.3.connected.trianglepath.dotted"),
@@ -76,6 +90,8 @@ struct InvestigationPage: View {
             .sheet(isPresented: $checkpointing) {
                 CheckpointSheet()
             }
+            .sheet(item: $shared) { ShareResultSheet(share: $0) }
+            .sheet(isPresented: $resolving) { ConflictsSheet() }
         } else {
             EmptyState(title: "Choisis une enquête", detail: "Ou crée-en une avec le + de la barre latérale.")
         }

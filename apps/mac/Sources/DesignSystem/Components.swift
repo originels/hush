@@ -115,39 +115,32 @@ struct HushField: View {
 struct HushHero<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
-    /// When set, a ← before the title goes back (to the list of investigations).
-    var back: (() -> Void)? = nil
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        ZStack(alignment: .trailing) {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 20, weight: .bold))
+                    .tracking(-0.3)
+                    .foregroundColor(HushTheme.text)
+                    .lineLimit(1)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(HushTheme.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
             CatMark(size: 40, mood: .idle)
                 .opacity(0.32)
-                .padding(.trailing, 290)
                 .allowsHitTesting(false)
-            HStack(alignment: .center, spacing: 12) {
-                if let back {
-                    BackButton(action: back)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 20, weight: .bold))
-                        .tracking(-0.3)
-                        .foregroundColor(HushTheme.text)
-                        .lineLimit(1)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.system(size: 11.5))
-                            .foregroundColor(HushTheme.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 8)
-                trailing()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+                .padding(.trailing, 6)
+            trailing()
         }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .frame(height: 68)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
@@ -223,25 +216,3 @@ struct EmptyState: View {
     }
 }
 
-/// ← in a small rounded square, Hub style. ⌘[ also works.
-struct BackButton: View {
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "arrow.left")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(hover ? HushTheme.text : HushTheme.body)
-                .frame(width: 34, height: 34)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(hover ? 0.09 : 0.05)))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .keyboardShortcut("[", modifiers: .command)
-        .onHover { h in withAnimation(HushMotion.snap) { hover = h } }
-        .help("Retour aux enquêtes (⌘[)")
-        .accessibilityLabel("Retour aux enquêtes")
-    }
-}

@@ -127,6 +127,81 @@ struct InvestigationData: Decodable {
     let items: [Item]
     let trash: [Item]
     let tags: [String: String]
+    /// Items two people changed in the same place, waiting for a choice.
+    let conflicts: [ConflictInfo]
+}
+
+struct ConflictInfo: Decodable, Identifiable {
+    let item: UUID
+    let fields: [String]
+    let theirsAuthor: String
+    let ours: Item
+    let theirs: Item
+    var id: UUID { item }
+}
+
+/// What receiving a share did to one investigation.
+struct Received: Decodable, Identifiable {
+    enum Outcome: String, Decodable {
+        case new, upToDate = "up_to_date", fastForward = "fast_forward", merged
+    }
+    let investigation: UUID
+    let title: String
+    let outcome: Outcome
+    let added: Int
+    let changed: Int
+    let conflicts: Int
+    var id: UUID { investigation }
+
+    var sentence: String {
+        let counts = [added > 0 ? "\(added) ajouté\(added > 1 ? "s" : "")" : nil,
+                      changed > 0 ? "\(changed) modifié\(changed > 1 ? "s" : "")" : nil]
+            .compactMap { $0 }.joined(separator: ", ")
+        switch outcome {
+        case .new: return "Nouvelle enquête, \(added) élément\(added > 1 ? "s" : "")"
+        case .upToDate: return "Déjà à jour : rien de nouveau"
+        case .fastForward: return counts.isEmpty ? "Mise à jour" : "Mise à jour : \(counts)"
+        case .merged: return counts.isEmpty ? "Fusionnée avec ta version" : "Fusionnée avec ta version : \(counts)"
+        }
+    }
+}
+
+/// How the fields of an item are called on screen.
+enum FieldNames {
+    static func label(_ f: String) -> String {
+        switch f {
+        case "title": "Titre"
+        case "text": "Notes"
+        case "url": "Adresse"
+        case "source": "Source"
+        case "entity_type": "Type"
+        case "color": "Couleur"
+        case "starred": "Étoile"
+        case "tags": "Étiquettes"
+        case "date": "Date"
+        case "place": "Lieu"
+        case "folder": "Dossier"
+        case "file": "Fichier"
+        default: f
+        }
+    }
+
+    static func value(_ f: String, of i: Item) -> String {
+        let v: String? = switch f {
+        case "title": i.title
+        case "text": i.text
+        case "url": i.url
+        case "source": i.source
+        case "entity_type": i.entityType.map { EntityTypes.label($0) }
+        case "color": i.color
+        case "starred": (i.starred ?? false) ? "oui" : "non"
+        case "tags": i.tags?.joined(separator: ", ")
+        case "file": i.file?.name
+        default: nil
+        }
+        guard let v, !v.isEmpty else { return "(vide)" }
+        return v
+    }
 }
 
 struct InvSummary: Decodable, Identifiable, Hashable {
@@ -172,6 +247,8 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
             case "relabel": "Flèche renommée"
             case "reverse": "Flèche inversée"
             case "rename": "Renommage"
+            case "merge": "Fusion"
+            case "resolve": "Conflit tranché"
             default: a.op.capitalized
             }
             return a.detail.isEmpty ? verb : "\(verb) · \(a.detail)"

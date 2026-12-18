@@ -128,6 +128,38 @@ enum Cmd {
         #[arg(long = "piece", required = true)]
         pieces: Vec<String>,
     },
+    /// Partage une enquête : l'écrit seule, avec son historique, dans un fichier fermé par un code.
+    Share {
+        file: PathBuf,
+        investigation: String,
+        /// Le fichier de partage à créer.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[arg(long, hide = true)]
+        insecure_fast_kdf: bool,
+    },
+    /// Reçoit un partage : ajoute l'enquête, ou fusionne avec celle qui est déjà là.
+    Receive {
+        file: PathBuf,
+        /// Le fichier de partage reçu.
+        share: PathBuf,
+        /// Le code donné avec le partage (demandé s'il manque).
+        #[arg(long)]
+        code: Option<String>,
+    },
+    /// Les conflits d'une enquête, ou en tranche un.
+    Conflicts {
+        file: PathBuf,
+        investigation: String,
+        /// L'élément à trancher.
+        #[arg(long)]
+        item: Option<String>,
+        /// Prend leur version (sinon : garde la tienne).
+        #[arg(long, requires = "item")]
+        theirs: bool,
+        #[arg(long, requires = "item", conflicts_with = "theirs")]
+        ours: bool,
+    },
     /// Estime la robustesse d'un mot de passe.
     Strength,
 }
@@ -166,6 +198,63 @@ fn run(cli: Cli) -> Result<()> {
             let name = name.unwrap_or_else(|| file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
             Vault::create(&file, CreateOptions { name, credentials, kdf, author })?;
             println!("Coffre créé : {}", file.display());
+        }
+        Cmd::Share { file, investigation, out, insecure_fast_kdf } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let kdf = if insecure_fast_kdf { KdfParams::insecure_fast() } else { KdfParams::default() };
+            let code = v.share(inv, &out, kdf)?;
+            println!("Partage écrit : {}", out.display());
+            println!("Code : {code}");
+            println!("Donne le fichier et le code par deux chemins différents (le fichier par clé USB, le code de vive voix).");
+        }
+        Cmd::Receive { file, share, code } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let code = match code {
+                Some(c) => c,
+                None => rpassword::prompt_password("Code du partage : ")?,
+            };
+            for r in v.receive(&share, &code)? {
+                let what = match r.outcome {
+                    Outcome::New => format!("nouvelle enquête, {} élément(s)", r.added),
+                    Outcome::UpToDate => "déjà à jour".into(),
+                    Outcome::FastForward => format!("mise à jour : {} ajouté(s), {} modifié(s)", r.added, r.changed),
+                    Outcome::Merged => format!("fusionnée : {} ajouté(s), {} modifié(s)", r.added, r.changed),
+                };
+                println!("{} — {what}", r.title);
+                if r.conflicts > 0 {
+                    println!("  {} conflit(s) à trancher : hush conflicts {} \"{}\"", r.conflicts, file.display(), r.title);
+                }
+            }
+        }
+        Cmd::Conflicts { file, investigation, item, theirs, ours } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            match item {
+                Some(q) => {
+                    if !theirs && !ours {
+                        bail!("indique --theirs (leur version) ou --ours (la tienne)");
+                    }
+                    let u = v.resolve_item(inv, &q)?;
+                    v.resolve_conflict(inv, u, theirs)?;
+                    v.save()?;
+                    println!("Conflit tranché.");
+                }
+                None => {
+                    let tree = v.investigation(inv)?;
+                    if tree.conflicts.is_empty() {
+                        println!("Aucun conflit.");
+                    }
+                    for c in &tree.conflicts {
+                        let (o, t) = v.conflict_items(inv, c.item)?;
+                        println!("{} ({})", o.title, &c.item.to_string()[..8]);
+                        for f in &c.fields {
+                            let field = |i: &Item| serde_json::to_value(i).ok().and_then(|x| x.get(f).cloned()).unwrap_or_default();
+                            println!("  {f} : toi {}  ·  {} {}", field(&o), c.theirs_author, field(&t));
+                        }
+                    }
+                }
+            }
         }
         Cmd::Info { file } => {
             let i = info(&file)?;

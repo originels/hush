@@ -139,6 +139,22 @@ pub struct Tree {
     /// Where each card sits on the graph.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub layout: BTreeMap<Uuid, Point>,
+    /// Items changed on both sides of a merge, waiting for someone to choose.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<Conflict>,
+}
+
+/// One item that two people changed in the same place. The tree keeps `ours`
+/// until someone picks; `theirs` is the other version, ready to take.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Conflict {
+    pub item: Uuid,
+    pub ours: Id,
+    pub theirs: Id,
+    /// Who wrote the other version.
+    pub theirs_author: String,
+    /// The fields both sides changed: title, text, url…
+    pub fields: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

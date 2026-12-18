@@ -20,6 +20,9 @@ use crate::model::*;
 use crate::shamir;
 use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
+mod share;
+pub use share::{normalize_code, Outcome, Received};
+
 const CHUNK_SIZE: usize = 1 << 20;
 const PAD: usize = 4096;
 const FULL_EVERY: u32 = 64;
@@ -483,6 +486,7 @@ impl Vault {
             trash: BTreeMap::new(),
             links: vec![],
             layout: BTreeMap::new(),
+            conflicts: vec![],
         };
         self.work.insert(uuid, Work { tree, head: None, actions: vec![act("create", None, &title)] });
         self.commit_inv(uuid, VersionKind::Auto, String::new(), None)?;

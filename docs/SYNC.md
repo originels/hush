@@ -5,7 +5,8 @@ sans adresse IP exposée.** Chaque appareil qui synchronise devient un *service 
 se parlent directement à travers le réseau Tor. Personne, pas même nous, ne voit qui synchronise
 avec qui.
 
-Statut : *après la v0.1*. Le format (objets immuables, versions, branches, `FORMAT.md`) est déjà
+Statut : **le partage par fichier est fait** (§0 bis) ; Tor, les identités signées et les membres
+viennent ensuite. Le format (objets immuables, versions, branches, `FORMAT.md`) est déjà
 pensé pour ça.
 
 ---
@@ -51,6 +52,24 @@ Il y a deux étages, et c'est ce qui répond à « est-ce le même code pour dé
   fichier à l'autre, sans jamais être déchiffrés en route.
 - user1 change son mot de passe : rien ne change pour user2. user2 oublie le sien : user1 n'est pas
   touché (mais user2 doit récupérer l'enquête à nouveau, par une nouvelle invitation).
+
+## 0 bis. Partager par fichier (fait)
+
+Le cœur de la synchronisation, sans réseau :
+
+- **Partager** (bouton dans l'enquête, ou clic droit sur sa carte, ou `hush share`) écrit l'enquête
+  seule, avec tout son historique, dans un nouveau fichier `.hush` fermé par un **code** de
+  20 caractères (`K7QF-2M9X-HD4R-PW8N-Z3TA`, 100 bits). Les autres enquêtes ne partent pas.
+- **Recevoir un partage** (accueil, ou `hush receive`) : une enquête inconnue est ajoutée ; une
+  enquête déjà là est **fusionnée** comme `git merge` : si une seule copie a changé, l'autre avance ;
+  si les deux ont changé, une version de fusion réunit les deux, champ par champ.
+- Un même champ changé des deux côtés devient un **conflit** : ta version reste en place, l'autre est
+  rangée à côté, et l'app les montre côte à côte (« Garder la mienne » / « Prendre la sienne »).
+  Deux ajouts à la fin d'une même note sont gardés tous les deux. Un élément mis à la corbeille d'un
+  côté et modifié de l'autre revient : rien n'est perdu.
+- L'enquête garde sa clé (EK) dans le partage : les objets sont identiques d'une copie à l'autre.
+  Entre un coffre chiffré et un coffre non chiffré, les objets sont recodés à la volée ; le partage,
+  lui, est toujours chiffré.
 
 ## 1. Ce que voit l'utilisateur
 

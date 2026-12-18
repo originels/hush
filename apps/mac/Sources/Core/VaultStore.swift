@@ -280,6 +280,41 @@ final class VaultStore: ObservableObject {
         }
     }
 
+    // MARK: - Sharing
+
+    /// Writes the investigation alone into `url`, locked by a one-time code which is returned.
+    func share(_ inv: UUID, to url: URL) -> String? {
+        guard let h = handle else { return nil }
+        if url.standardizedFileURL == h.url.standardizedFileURL {
+            error = "Choisis un autre nom : c'est le fichier du coffre ouvert."
+            return nil
+        }
+        do {
+            // the save panel has already asked before replacing
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            let fast = ProcessInfo.processInfo.environment["HUSH_INSECURE_FAST_KDF"] == "1"
+            let code: String = try h.get("share", ["inv": inv, "path": url.path, "fast_kdf": fast])
+            reload()
+            return code
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Brings in the investigations of a share. Throws so the sheet can say "wrong code" in place.
+    func receive(_ url: URL, code: String) throws -> [Received] {
+        guard let h = handle else { return [] }
+        let r: [Received] = try h.get("receive", ["path": url.path, "code": code])
+        reload()
+        return r
+    }
+
+    func resolveConflict(_ item: UUID, takeTheirs: Bool) {
+        guard let inv = currentInvestigation else { return }
+        write { try $0.call("resolve_conflict", ["inv": inv, "item": item, "take": takeTheirs ? "theirs" : "ours"]) }
+    }
+
     func rename(_ name: String) {
         write { try $0.call("rename", ["name": name]) }
     }

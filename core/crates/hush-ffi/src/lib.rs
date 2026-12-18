@@ -262,7 +262,16 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
         "create_investigation" => json!(v.create_investigation(s(r, "title")?)?),
         "investigation" => {
             let inv = u(r, "inv")?;
+            let mut conflicts = Vec::new();
+            for c in v.investigation(inv)?.conflicts {
+                let (ours, theirs) = v.conflict_items(inv, c.item)?;
+                conflicts.push(json!({
+                    "item": c.item, "fields": c.fields, "theirs_author": c.theirs_author,
+                    "ours": ours, "theirs": theirs,
+                }));
+            }
             json!({
+                "conflicts": conflicts,
                 "tree": v.investigation(inv)?,
                 "items": v.items(inv)?,
                 "trash": v.trash(inv)?,
@@ -396,6 +405,24 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             let t = r.get("threshold").and_then(Value::as_u64).unwrap_or(2) as u8;
             let n = r.get("pieces").and_then(Value::as_u64).unwrap_or(3) as u8;
             json!(v.create_recovery(t, n)?)
+        }
+        "share" => {
+            let kdf = if r.get("fast_kdf").and_then(Value::as_bool).unwrap_or(false) {
+                KdfParams::insecure_fast()
+            } else {
+                KdfParams::default()
+            };
+            json!(v.share(u(r, "inv")?, Path::new(s(r, "path")?), kdf)?)
+        }
+        "receive" => serde_json::to_value(v.receive(Path::new(s(r, "path")?), s(r, "code")?)?)?,
+        "resolve_conflict" => {
+            let take = match s(r, "take")? {
+                "theirs" => true,
+                "ours" => false,
+                x => return Err(invalid(format!("« take » vaut theirs ou ours, pas {x}"))),
+            };
+            v.resolve_conflict(u(r, "inv")?, u(r, "item")?, take)?;
+            json!(true)
         }
         other => return Err(invalid(format!("opération inconnue : {other}"))),
     })

@@ -5,10 +5,19 @@ struct HomePage: View {
     @EnvironmentObject var store: VaultStore
     @State private var title = ""
     @State private var naming = false
+    @State private var receiving: URL?
+    @State private var shared: ShareReady?
 
     var body: some View {
         PageFrame(title: "Bonjour \(store.author)", subtitle: subtitle, trailing: {
             HStack(spacing: 6) {
+                Button {
+                    receiving = SharePanels.askShare()
+                } label: {
+                    Label("Recevoir un partage", systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(HushButtonStyle())
+                .help("Ajoute une enquête qu'on t'a partagée, ou fusionne ses changements avec la tienne")
                 Button { store.page = .settings } label: {
                     Label("Réglages du coffre", systemImage: "gearshape")
                 }
@@ -40,6 +49,8 @@ struct HomePage: View {
                         ForEach(store.investigations) { inv in
                             InvestigationCard(inv: inv)
                                 .contextMenu {
+                                    Button("Partager…") { share(inv) }
+                                    Divider()
                                     Button("Supprimer l'enquête…", role: .destructive) { confirmDelete(inv) }
                                 }
                         }
@@ -47,6 +58,8 @@ struct HomePage: View {
                 }
             }
         }
+        .sheet(item: $receiving) { ReceiveSheet(file: $0) }
+        .sheet(item: $shared) { ShareResultSheet(share: $0) }
     }
 
     private var subtitle: String {
@@ -69,6 +82,12 @@ struct HomePage: View {
         title = ""
         naming = false
         store.createInvestigation(t)
+    }
+
+    private func share(_ inv: InvSummary) {
+        guard let url = SharePanels.askDestination(title: inv.title),
+              let code = store.share(inv.uuid, to: url) else { return }
+        shared = ShareReady(title: inv.title, file: url, code: code)
     }
 
     private func confirmDelete(_ inv: InvSummary) {
