@@ -1,8 +1,10 @@
 import SwiftUI
+import AppKit
 
 struct HomePage: View {
     @EnvironmentObject var store: VaultStore
     @State private var title = ""
+    @State private var naming = false
 
     var body: some View {
         PageFrame(title: "Bonjour \(store.author)", subtitle: subtitle) {
@@ -23,8 +25,12 @@ struct HomePage: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 12)], spacing: 12) {
+                        NewInvestigationCard(naming: $naming, title: $title, create: create)
                         ForEach(store.investigations) { inv in
                             InvestigationCard(inv: inv)
+                                .contextMenu {
+                                    Button("Supprimer l'enquête…", role: .destructive) { confirmDelete(inv) }
+                                }
                         }
                     }
                 }
@@ -45,7 +51,66 @@ struct HomePage: View {
         let t = title.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return }
         title = ""
+        naming = false
         store.createInvestigation(t)
+    }
+
+    private func confirmDelete(_ inv: InvSummary) {
+        let a = NSAlert()
+        a.messageText = "Supprimer « \(inv.title) » ?"
+        a.informativeText = "L'enquête disparaît de la liste. Son contenu reste dans le fichier jusqu'au prochain ménage."
+        a.addButton(withTitle: "Supprimer")
+        a.addButton(withTitle: "Annuler")
+        a.buttons.first?.hasDestructiveAction = true
+        if a.runModal() == .alertFirstButtonReturn { store.deleteInvestigation(inv.uuid) }
+    }
+}
+
+/// First tile of the grid: a dashed "+ Nouvelle enquête" that turns into a title field.
+private struct NewInvestigationCard: View {
+    @Binding var naming: Bool
+    @Binding var title: String
+    let create: () -> Void
+    @State private var hover = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Group {
+            if naming {
+                VStack(alignment: .leading, spacing: 10) {
+                    HushLabel("Nouvelle enquête")
+                    HushField(placeholder: "Titre de l'enquête", text: $title)
+                        .focused($focused)
+                        .onSubmit(create)
+                        .onExitCommand { naming = false; title = "" }
+                    Spacer(minLength: 0)
+                    HStack {
+                        Button("Annuler") { naming = false; title = "" }.buttonStyle(HushButtonStyle())
+                        Spacer()
+                        Button("Créer", action: create).buttonStyle(HushButtonStyle(primary: true))
+                    }
+                }
+                .padding(14)
+                .onAppear { focused = true }
+            } else {
+                Button { withAnimation(HushMotion.snap) { naming = true } } label: {
+                    VStack(spacing: 8) {
+                        Image(systemName: "plus").font(.system(size: 18, weight: .semibold))
+                        Text("Nouvelle enquête").font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundColor(hover ? HushTheme.text : HushTheme.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { h in withAnimation(HushMotion.snap) { hover = h } }
+                .keyboardShortcut("n", modifiers: .command)
+            }
+        }
+        .frame(height: 128)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(naming ? 0.04 : (hover ? 0.03 : 0))))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.white.opacity(naming || hover ? 0.18 : 0.1), style: StrokeStyle(lineWidth: 1, dash: naming ? [] : [5, 4])))
     }
 }
 

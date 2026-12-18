@@ -115,6 +115,8 @@ struct HushField: View {
 struct HushHero<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
+    /// When set, a ← before the title goes back (to the list of investigations).
+    var back: (() -> Void)? = nil
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -124,6 +126,9 @@ struct HushHero<Trailing: View>: View {
                 .padding(.trailing, 290)
                 .allowsHitTesting(false)
             HStack(alignment: .center, spacing: 12) {
+                if let back {
+                    BackButton(action: back)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.system(size: 20, weight: .bold))
@@ -215,5 +220,28 @@ struct EmptyState: View {
                 .frame(maxWidth: 340)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// ← in a small rounded square, Hub style. ⌘[ also works.
+struct BackButton: View {
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.left")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(hover ? HushTheme.text : HushTheme.body)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(hover ? 0.09 : 0.05)))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("[", modifiers: .command)
+        .onHover { h in withAnimation(HushMotion.snap) { hover = h } }
+        .help("Retour aux enquêtes (⌘[)")
+        .accessibilityLabel("Retour aux enquêtes")
     }
 }

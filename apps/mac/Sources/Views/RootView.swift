@@ -41,14 +41,52 @@ struct MainWindow: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .overlay(alignment: .topLeading) {
+            // in the title bar, right of the window buttons
+            if store.page != .home {
+                HomeButton()
+                    .padding(.leading, 78)
+                    .padding(.top, 5)
+                    .transition(.opacity)
+            }
+        }
         .ignoresSafeArea(edges: .top)
+    }
+}
+
+/// ← Accueil, top left of the window. ⌘[ also works.
+struct HomeButton: View {
+    @EnvironmentObject var store: VaultStore
+    @State private var hover = false
+
+    var body: some View {
+        Button {
+            withAnimation(HushMotion.slide) {
+                store.selection = nil
+                store.selectedLink = nil
+                store.page = .home
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
+                Text("Accueil").font(.system(size: 11.5, weight: .semibold))
+            }
+            .foregroundColor(hover ? HushTheme.text : HushTheme.secondary)
+            .padding(.horizontal, 9)
+            .frame(height: 22)
+            .background(Capsule().fill(Color.white.opacity(hover ? 0.1 : 0.05)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("[", modifiers: .command)
+        .onHover { h in withAnimation(HushMotion.snap) { hover = h } }
+        .help("Retour à l'accueil (⌘[)")
     }
 }
 
 struct Sidebar: View {
     @EnvironmentObject var store: VaultStore
-    @State private var naming = false
-    @State private var newTitle = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -70,35 +108,9 @@ struct Sidebar: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    SidebarItem(title: "Accueil", symbol: "house", selected: store.page == .home) { store.page = .home }
-
-                    HStack {
-                        HushLabel("Enquêtes")
-                        Spacer()
-                        Button { naming = true } label: {
-                            Image(systemName: "plus").font(.system(size: 10.5, weight: .bold)).foregroundColor(HushTheme.muted)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Nouvelle enquête")
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.top, 14)
-                    .padding(.bottom, 4)
-
-                    if naming {
-                        HushField(placeholder: "Titre de l'enquête", text: $newTitle)
-                            .onSubmit(createInvestigation)
-                            .onExitCommand { naming = false; newTitle = "" }
-                            .padding(.bottom, 4)
-                    }
-
-                    ForEach(store.investigations) { inv in
-                        SidebarItem(title: inv.title, dot: color(inv.status), selected: store.page == .investigation(inv.uuid)) {
-                            store.open(inv.uuid)
-                        }
-                        .contextMenu {
-                            Button("Supprimer l'enquête…", role: .destructive) { confirmDelete(inv) }
-                        }
+                    // inside an investigation, the ‹ Accueil button at the top left takes its place
+                    if store.page == .home {
+                        SidebarItem(title: "Accueil", symbol: "house", selected: true) { store.page = .home }
                     }
 
                     if store.currentInvestigation != nil || store.page == .files || store.page == .history || store.page == .trash {
@@ -123,30 +135,6 @@ struct Sidebar: View {
 
     private func badge(_ n: Int) -> String? { n > 0 ? "\(n)" : nil }
 
-    private func color(_ s: Status) -> Color {
-        switch s {
-        case .open: HushTheme.accent
-        case .paused: HushTheme.amber
-        case .closed: HushTheme.muted
-        }
-    }
-
-    private func createInvestigation() {
-        let t = newTitle.trimmingCharacters(in: .whitespaces)
-        naming = false
-        newTitle = ""
-        if !t.isEmpty { store.createInvestigation(t) }
-    }
-
-    private func confirmDelete(_ inv: InvSummary) {
-        let a = NSAlert()
-        a.messageText = "Supprimer « \(inv.title) » ?"
-        a.informativeText = "L'enquête disparaît de la liste. Son contenu reste dans le fichier jusqu'au prochain ménage."
-        a.addButton(withTitle: "Supprimer")
-        a.addButton(withTitle: "Annuler")
-        a.buttons.first?.hasDestructiveAction = true
-        if a.runModal() == .alertFirstButtonReturn { store.deleteInvestigation(inv.uuid) }
-    }
 }
 
 /// The page frame: hero on top, content under it, 20 pt margins.

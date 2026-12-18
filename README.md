@@ -44,6 +44,7 @@ cargo build --release
 ## Documents
 
 - `docs/FEATURES.md` : toutes les fonctionnalités prévues
+- `docs/FICHIERS.md` : le fichier `.hush`, les enquêtes, les dossiers et les fichiers qu'on y range
 - `docs/FORMAT.md` : le format du fichier, pour l'auditer ou l'implémenter ailleurs
 - `docs/DESIGN.md` : l'app macOS
 - `docs/SYNC.md` : la synchronisation sans compte via Tor
