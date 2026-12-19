@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // Swift mirrors of hush-core's JSON (keys are snake_case, decoded with convertFromSnakeCase).
@@ -104,8 +105,9 @@ struct Tree: Decodable {
     let created: Date
     let links: [GraphLink]
     let layout: [UUID: Point]?
+    let members: [Member]
 
-    enum CodingKeys: String, CodingKey { case uuid, title, status, summary, tags, created, links, layout }
+    enum CodingKeys: String, CodingKey { case uuid, title, status, summary, tags, created, links, layout, members }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -116,9 +118,44 @@ struct Tree: Decodable {
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         created = try c.decode(Date.self, forKey: .created)
         links = try c.decodeIfPresent([GraphLink].self, forKey: .links) ?? []
+        members = try c.decodeIfPresent([Member].self, forKey: .members) ?? []
         // JSON object keys are uuid strings
         let raw = try c.decodeIfPresent([String: Point].self, forKey: .layout) ?? [:]
         layout = Dictionary(uniqueKeysWithValues: raw.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+    }
+}
+
+enum Trust: String, Decodable, Hashable {
+    case verified, unsigned, invalid
+}
+
+/// Who writes in this vault: a name and the key that signs their versions.
+struct IdentityInfo: Decodable {
+    let name: String
+    let key: String
+    let fingerprint: String
+    let fingerprintLong: String
+}
+
+struct Member: Decodable, Identifiable, Hashable {
+    let name: String
+    let key: String
+    let since: Date
+    /// Their vault's onion address, when they sync over Tor.
+    let onion: String?
+    var id: String { key }
+}
+
+/// The same short fingerprint as the core: 4 hex digits of the key's SHA-256.
+enum Fingerprint {
+    static func short(_ key: String) -> String {
+        long(key).prefix(4).description
+    }
+
+    static func long(_ key: String) -> String {
+        let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02X", $0) }.joined()
+        let head = Array(digest.prefix(32))
+        return stride(from: 0, to: 32, by: 4).map { String(head[$0..<$0 + 4]) }.joined(separator: " ")
     }
 }
 
@@ -141,8 +178,33 @@ struct ConflictInfo: Decodable, Identifiable {
 }
 
 /// What receiving a share did to one investigation.
-struct Received: Decodable, Identifiable {
-    enum Outcome: String, Decodable {
+/// Tor sync for the open vault.
+struct TorInfo: Decodable {
+    struct Status: Decodable, Equatable {
+        /// off, starting, online, failed
+        let state: String
+        let address: String?
+        let message: String?
+    }
+    struct Event: Decodable {
+        let received: Received?
+        let error: String?
+    }
+    let enabled: Bool
+    let address: String?
+    let tor: Status
+    let events: [Event]
+}
+
+/// One member reached during a sync, or not.
+struct PeerResult: Decodable, Sendable {
+    let name: String
+    let received: Received?
+    let error: String?
+}
+
+struct Received: Decodable, Identifiable, Sendable {
+    enum Outcome: String, Decodable, Sendable {
         case new, upToDate = "up_to_date", fastForward = "fast_forward", merged
     }
     let investigation: UUID
@@ -229,6 +291,15 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
     let kind: VersionKind
     let message: String
     let actions: [Action]
+    /// The author's public key, when the version is signed.
+    let signer: String?
+    let trust: Trust
+
+    /// `renard · 7F3A`, or just the name for versions made before signatures.
+    var signedBy: String {
+        guard let signer else { return author }
+        return "\(author) · \(Fingerprint.short(signer))"
+    }
 
     var short: String { String(id.prefix(10)) }
 

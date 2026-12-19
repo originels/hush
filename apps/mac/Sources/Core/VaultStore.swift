@@ -8,7 +8,7 @@ enum Page: Hashable {
     case files
     case history
     case trash
-    case settings
+    case members
 }
 
 enum InvTab: String, CaseIterable, Hashable {
@@ -23,6 +23,8 @@ final class VaultStore: ObservableObject {
     @Published private(set) var investigations: [InvSummary] = []
     @Published private(set) var current: InvestigationData?
     @Published private(set) var history: [VersionInfo] = []
+    /// This vault's owner: the name and key that sign every version.
+    @Published private(set) var identity: IdentityInfo?
     @Published var page: Page = .home
     @Published var tab: InvTab = .graph
     @Published var selection: UUID? {
@@ -33,6 +35,15 @@ final class VaultStore: ObservableObject {
         didSet { if selectedLink != nil { selection = nil } }
     }
     @Published var error: String?
+    /// The vault's settings, shown in a sheet.
+    @Published var showSettings = false
+    /// Tor sync: status, and what reached us.
+    @Published private(set) var tor: TorInfo?
+    @Published private(set) var syncing = false
+    /// What the last sync brought, shown for a moment at the bottom of the window.
+    @Published var syncNote: String?
+    private var torTimer: Timer?
+    private var lastAutoSync: Date?
 
     @AppStorage("author") var author: String = NSFullUserName().split(separator: " ").first.map(String.init) ?? "moi"
 
@@ -51,16 +62,114 @@ final class VaultStore: ObservableObject {
         RecentVaults.add(h.url)
         reload()
         if let first = investigations.first { open(first.uuid) }
+        startTorWatch()
     }
 
     func close() {
+        showSettings = false
+        torTimer?.invalidate()
+        torTimer = nil
+        tor = nil
+        syncNote = nil
+        lastAutoSync = nil
         do { try handle?.close() } catch { self.error = error.localizedDescription }
         handle = nil
         meta = nil
         investigations = []
+        identity = nil
         current = nil
         history = []
         selection = nil
+    }
+
+    // MARK: - Tor sync
+
+    private func startTorWatch() {
+        torTimer?.invalidate()
+        refreshTor()
+        torTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshTor() }
+        }
+    }
+
+    /// Reads Tor's state, and what other members brought while connected to us.
+    func refreshTor() {
+        guard let h = handle, let info: TorInfo = try? h.get("sync_info") else { return }
+        let wasOnline = tor?.tor.state == "online"
+        tor = info
+        let news = info.events.compactMap(\.received).filter { $0.outcome != .upToDate }
+        if !news.isEmpty {
+            syncNote = news.map { "\($0.title) : \($0.sentence)" }.joined(separator: "\n")
+        }
+        // someone came by: new member, new address or new items
+        if info.events.contains(where: { $0.error == nil }) { reload() }
+        // online: sync at once, then every 5 minutes
+        if info.tor.state == "online", !syncing,
+           !wasOnline || Date().timeIntervalSince(lastAutoSync ?? .distantPast) > 300 {
+            Task { await sync(quiet: true) }
+        }
+    }
+
+    func setTor(_ on: Bool) {
+        guard let h = handle else { return }
+        attempt { try h.call("set_sync", ["on": on]) }
+        refreshTor()
+    }
+
+    /// A one-time invitation into an investigation. Waits for Tor if it is still starting.
+    func invite(_ inv: UUID) async -> String? {
+        struct Code: Decodable, Sendable { let code: String }
+        guard let h = handle else { return nil }
+        do {
+            let c: Code = try await h.getInBackground("invite", ["inv": inv])
+            refreshTor()
+            return c.code
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Joins an investigation over Tor. Turns sync on if it was off.
+    func join(_ code: String) async throws -> Received? {
+        guard let h = handle else { return nil }
+        let r: Received? = try await h.getInBackground("join", ["code": code])
+        reload()
+        refreshTor()
+        return r
+    }
+
+    /// Syncs with the members that can be reached: one investigation, or all of them.
+    func sync(_ only: UUID? = nil, quiet: Bool = false) async {
+        guard let h = handle, !syncing else { return }
+        guard tor?.enabled == true else {
+            if !quiet { syncNote = "Active la synchronisation par Tor dans les réglages du coffre." }
+            return
+        }
+        syncing = true
+        lastAutoSync = Date()
+        defer { syncing = false }
+        var lines: [String] = []
+        var reached = 0
+        for inv in only.map({ [$0] }) ?? investigations.map(\.uuid) {
+            guard let results: [PeerResult] = try? await h.getInBackground("sync", ["inv": inv]) else { continue }
+            for r in results {
+                if let e = r.error {
+                    if !quiet { lines.append("\(r.name) : \(e)") }
+                } else {
+                    reached += 1
+                    if let rec = r.received, rec.outcome != .upToDate {
+                        lines.append("\(rec.title) : \(rec.sentence), avec \(r.name)")
+                    }
+                }
+            }
+        }
+        if !lines.isEmpty {
+            syncNote = lines.joined(separator: "\n")
+        } else if !quiet {
+            syncNote = reached > 0 ? "Tout est à jour." : "Aucun autre membre joignable par Tor pour l'instant."
+        }
+        reload()
     }
 
     // MARK: - Reading
@@ -69,6 +178,7 @@ final class VaultStore: ObservableObject {
         guard let h = handle else { return }
         attempt {
             meta = try h.get("vault")
+            identity = try h.get("identity")
             investigations = try h.get("list")
             if let inv = currentInvestigation { try load(inv) }
         }
@@ -139,6 +249,10 @@ final class VaultStore: ObservableObject {
     func setInvestigation(title: String? = nil, summary: String? = nil) {
         guard let inv = currentInvestigation else { return }
         write { try $0.call("set_investigation", ["inv": inv, "title": title, "summary": summary]) }
+    }
+
+    func renameInvestigation(_ inv: UUID, to title: String) {
+        write { try $0.call("set_investigation", ["inv": inv, "title": title]) }
     }
 
     func deleteInvestigation(_ inv: UUID) {
@@ -313,6 +427,12 @@ final class VaultStore: ObservableObject {
     func resolveConflict(_ item: UUID, takeTheirs: Bool) {
         guard let inv = currentInvestigation else { return }
         write { try $0.call("resolve_conflict", ["inv": inv, "item": item, "take": takeTheirs ? "theirs" : "ours"]) }
+    }
+
+    func setIdentityName(_ name: String) {
+        guard let h = handle else { return }
+        attempt { identity = try h.get("set_identity_name", ["name": name]) }
+        reload()
     }
 
     func rename(_ name: String) {

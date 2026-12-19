@@ -133,10 +133,6 @@ struct HushHero<Trailing: View>: View {
                 }
             }
             Spacer(minLength: 8)
-            CatMark(size: 40, mood: .idle)
-                .opacity(0.32)
-                .allowsHitTesting(false)
-                .padding(.trailing, 6)
             trailing()
         }
         .padding(.horizontal, 14)
@@ -200,11 +196,14 @@ struct LockBadge: View {
 struct EmptyState: View {
     let title: String
     let detail: String
-    var mood: CatMark.Mood = .idle
+    var symbol: String = "tray"
 
     var body: some View {
         VStack(spacing: 12) {
-            CatMark(size: 64, mood: mood)
+            Image(systemName: symbol)
+                .font(.system(size: 30, weight: .light))
+                .foregroundColor(HushTheme.secondary)
+                .frame(height: 40)
             Text(title).font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
             Text(detail)
                 .font(.system(size: 12))

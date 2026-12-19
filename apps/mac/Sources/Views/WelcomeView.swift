@@ -38,7 +38,7 @@ struct WelcomeView: View {
 
     private var start: some View {
         VStack(spacing: 22) {
-            CatMark(size: 92, mood: .shh)
+            HushLogo(size: 72)
             VStack(spacing: 6) {
                 Text("Hush").font(.system(size: 30, weight: .bold)).tracking(-0.6).foregroundColor(HushTheme.text)
                 Text("Tes enquêtes, rangées, reliées et gardées secrètes.")
@@ -139,7 +139,7 @@ struct UnlockView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            CatMark(size: 72, mood: busy ? .sleeping : .wink)
+            HushLogo(size: 56).opacity(busy ? 0.5 : 1)
             VStack(spacing: 4) {
                 Text(url.deletingPathExtension().lastPathComponent)
                     .font(.system(size: 20, weight: .bold)).foregroundColor(HushTheme.text)
@@ -241,7 +241,7 @@ struct CreateVaultView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                CatMark(size: 48, mood: .wink)
+                HushLogo(size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Nouveau coffre").font(.system(size: 20, weight: .bold)).foregroundColor(HushTheme.text)
                     Text(url.lastPathComponent).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)

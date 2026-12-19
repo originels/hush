@@ -1,6 +1,7 @@
 //! `hush`: open, read and update `.hush` investigation files from the terminal.
 
 use std::io::Write;
+use std::sync::{Arc, Mutex};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
@@ -160,6 +161,34 @@ enum Cmd {
         #[arg(long, requires = "item", conflicts_with = "theirs")]
         ours: bool,
     },
+    /// Ton identité dans ce coffre : le nom et la clé qui signent tes versions.
+    Identity {
+        file: PathBuf,
+        /// Change le nom (la clé reste la même).
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Les membres d'une enquête : qui y a écrit, avec sa clé.
+    Members { file: PathBuf, investigation: String },
+    /// Reste en ligne sur Tor pour que les autres membres puissent synchroniser (Ctrl-C pour arrêter).
+    Serve {
+        file: PathBuf,
+        /// Affiche une invitation dans cette enquête.
+        #[arg(long)]
+        invite: Option<String>,
+    },
+    /// Rejoint une enquête avec une invitation reçue d'un membre.
+    Join { file: PathBuf, code: String },
+    /// Synchronise une enquête avec les membres joignables par Tor.
+    Sync { file: PathBuf, investigation: String },
+    /// Active ou désactive la synchronisation par Tor pour ce coffre.
+    Tor {
+        file: PathBuf,
+        #[arg(long, conflicts_with = "off")]
+        on: bool,
+        #[arg(long)]
+        off: bool,
+    },
     /// Estime la robustesse d'un mot de passe.
     Strength,
 }
@@ -227,6 +256,65 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
         }
+        Cmd::Tor { file, on, off } => {
+            let mut v = open(&file, keyfile, &author)?;
+            if on || off {
+                v.set_sync_enabled(on)?;
+            }
+            let i = v.sync_info();
+            println!("Synchronisation par Tor : {}", if i.enabled { "activée" } else { "désactivée" });
+            if let Some(a) = i.address.filter(|_| i.enabled) {
+                println!("Adresse : {a}");
+            }
+        }
+        Cmd::Serve { file, invite } => {
+            let v = Arc::new(Mutex::new(open(&file, keyfile, &author)?));
+            let net = start_tor(&v)?;
+            if let Some(q) = invite {
+                let mut g = v.lock().unwrap();
+                let inv = g.resolve_investigation(&q)?;
+                println!("Invitation (une seule fois, 2 jours) :\n\n  {}\n", g.invite(inv)?);
+            }
+            println!("En ligne. Ctrl-C pour arrêter.");
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                for e in net.take_events() {
+                    match (e.received, e.error) {
+                        (Some(r), _) => println!("{} — {}", r.title, outcome(&r)),
+                        (None, Some(err)) => println!("session refusée ou coupée : {err}"),
+                        (None, None) => println!("un membre est passé, rien de nouveau"),
+                    }
+                }
+            }
+        }
+        Cmd::Join { file, code } => {
+            let v = Arc::new(Mutex::new(open(&file, keyfile, &author)?));
+            v.lock().unwrap().set_sync_enabled(true)?;
+            let net = start_tor(&v)?;
+            println!("Connexion à l'autre coffre…");
+            match net.join(&code).map_err(anyhow::Error::msg)? {
+                Some(r) => println!("{} — {}", r.title, outcome(&r)),
+                None => println!("rien reçu"),
+            }
+        }
+        Cmd::Sync { file, investigation } => {
+            let v = Arc::new(Mutex::new(open(&file, keyfile, &author)?));
+            let inv = v.lock().unwrap().resolve_investigation(&investigation)?;
+            let net = start_tor(&v)?;
+            let results = net.sync(inv).map_err(anyhow::Error::msg)?;
+            if results.is_empty() {
+                println!("Aucun autre membre joignable par Tor dans cette enquête.");
+            }
+            for p in results {
+                match (p.received, p.error) {
+                    (_, Some(err)) => println!("{} : {err}", p.name),
+                    // our copy always goes out first, so "up to date" only describes what came back
+                    (Some(r), None) if matches!(r.outcome, Outcome::UpToDate) => println!("{} : synchronisé, rien de nouveau de son côté", p.name),
+                    (Some(r), None) => println!("{} : {}", p.name, outcome(&r)),
+                    (None, None) => println!("{} : synchronisé, rien de nouveau de son côté", p.name),
+                }
+            }
+        }
         Cmd::Conflicts { file, investigation, item, theirs, ours } => {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
@@ -254,6 +342,25 @@ fn run(cli: Cli) -> Result<()> {
                         }
                     }
                 }
+            }
+        }
+        Cmd::Identity { file, name } => {
+            let mut v = open(&file, keyfile, &author)?;
+            if let Some(n) = name {
+                v.set_identity_name(n)?;
+            }
+            let id = v.identity()?;
+            println!("{} · {}", id.name, id.fingerprint);
+            println!("Empreinte : {}", id.fingerprint_long);
+            println!("Chaque version que tu écris est signée avec cette clé, gardée dans le coffre.");
+        }
+        Cmd::Members { file, investigation } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let me = v.identity()?.key;
+            for m in v.investigation(inv)?.members {
+                let you = if m.key == me { "  (toi)" } else { "" };
+                println!("{} · {}  depuis le {}{you}", m.name, fingerprint(&m.key), m.since.format("%d/%m/%Y"));
             }
         }
         Cmd::Info { file } => {
@@ -393,7 +500,16 @@ fn run(cli: Cli) -> Result<()> {
                     } else {
                         ver.message.clone()
                     };
-                    println!("{} {}  {}  {:<10} {}", kind, ver.id.short(), ver.date.format("%d/%m/%Y %H:%M"), ver.author, what);
+                    let seal = match ver.trust {
+                        Trust::Verified => "✓",
+                        Trust::Unsigned => " ",
+                        Trust::Invalid => "✗",
+                    };
+                    let who = match &ver.signer {
+                        Some(k) => format!("{} · {}", ver.author, fingerprint(k)),
+                        None => ver.author.clone(),
+                    };
+                    println!("{} {} {}  {}  {:<16} {}", kind, seal, ver.id.short(), ver.date.format("%d/%m/%Y %H:%M"), who, what);
                 }
             }
         }
@@ -483,6 +599,27 @@ fn run(cli: Cli) -> Result<()> {
 fn current_kdf(file: &Path) -> Result<KdfParams> {
     let i = info(file)?;
     Ok(KdfParams { mem_kib: i.kdf_mem_kib, passes: i.kdf_passes, lanes: i.kdf_lanes })
+}
+
+fn start_tor(v: &Arc<Mutex<Vault>>) -> Result<hush_net::Net> {
+    println!("Connexion au réseau Tor…");
+    let net = hush_net::Net::start(v.clone()).map_err(anyhow::Error::msg)?;
+    let address = net.wait_online(std::time::Duration::from_secs(120)).map_err(anyhow::Error::msg)?;
+    println!("Adresse de ce coffre : {address}");
+    Ok(net)
+}
+
+fn outcome(r: &Received) -> String {
+    let mut s = match r.outcome {
+        Outcome::New => format!("nouvelle enquête, {} élément(s)", r.added),
+        Outcome::UpToDate => "déjà à jour".into(),
+        Outcome::FastForward => format!("mise à jour : {} ajouté(s), {} modifié(s)", r.added, r.changed),
+        Outcome::Merged => format!("fusionnée : {} ajouté(s), {} modifié(s)", r.added, r.changed),
+    };
+    if r.conflicts > 0 {
+        s += &format!(", {} conflit(s) à trancher", r.conflicts);
+    }
+    s
 }
 
 fn open(file: &Path, keyfile: Option<Vec<u8>>, author: &str) -> Result<Vault> {

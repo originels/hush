@@ -8,13 +8,37 @@ use std::cell::RefCell;
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 use hush_core::*;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+/// An open vault, and Tor while sync is on. Calls may come from several threads: the network
+/// ones (join, sync) block for a while and the app runs them in the background.
 pub struct HushVault {
-    vault: Vault,
+    vault: Arc<Mutex<Vault>>,
+    net: Mutex<Option<Arc<hush_net::Net>>>,
+}
+
+impl HushVault {
+    fn new(vault: Vault) -> *mut HushVault {
+        let hv = HushVault { vault: Arc::new(Mutex::new(vault)), net: Mutex::new(None) };
+        // sync was on when the vault was closed: back online, in the background
+        let on = hv.vault.lock().map(|v| v.sync_info().enabled).unwrap_or(false);
+        if on {
+            *hv.net.lock().unwrap() = hush_net::Net::start(hv.vault.clone()).ok().map(Arc::new);
+        }
+        Box::into_raw(Box::new(hv))
+    }
+
+    fn lock(&self) -> R<std::sync::MutexGuard<'_, Vault>> {
+        self.vault.lock().map_err(|_| invalid("coffre indisponible"))
+    }
+}
+
+fn net_fail(m: String) -> Fail {
+    Fail { code: "network".into(), message: m }
 }
 
 struct Fail {
@@ -152,7 +176,7 @@ pub extern "C" fn hush_create(
                 author: text(author)?.unwrap_or_else(|| "moi".into()),
             },
         )?;
-        Ok(Box::into_raw(Box::new(HushVault { vault })))
+        Ok(HushVault::new(vault))
     })
 }
 
@@ -171,7 +195,7 @@ pub extern "C" fn hush_open(
             None => Unlock::None,
         };
         let vault = Vault::open(Path::new(&p), unlock, text(author)?.unwrap_or_else(|| "moi".into()))?;
-        Ok(Box::into_raw(Box::new(HushVault { vault })))
+        Ok(HushVault::new(vault))
     })
 }
 
@@ -182,7 +206,7 @@ pub extern "C" fn hush_open_recovery(path: *const c_char, pieces_json: *const c_
         let p = need(path, "chemin")?;
         let pieces: Vec<String> = serde_json::from_str(&need(pieces_json, "morceaux")?)?;
         let vault = Vault::open(Path::new(&p), Unlock::Recovery(pieces), text(author)?.unwrap_or_else(|| "moi".into()))?;
-        Ok(Box::into_raw(Box::new(HushVault { vault })))
+        Ok(HushVault::new(vault))
     })
 }
 
@@ -195,9 +219,10 @@ pub unsafe extern "C" fn hush_close(h: *mut HushVault) -> bool {
     if h.is_null() {
         return true;
     }
-    let mut b = unsafe { Box::from_raw(h) };
+    let b = unsafe { Box::from_raw(h) };
     guard(false, move || {
-        b.vault.save()?;
+        b.net.lock().unwrap().take();
+        b.lock()?.save()?;
         Ok(true)
     })
 }
@@ -205,15 +230,76 @@ pub unsafe extern "C" fn hush_close(h: *mut HushVault) -> bool {
 /// Runs one operation: `{"op": "...", ...}` → JSON result, or NULL (see `hush_last_error`).
 ///
 /// # Safety
-/// `h` must be a live handle, used by one thread at a time.
+/// `h` must be a live handle. Calls may overlap; `hush_close` must come after the last one.
 #[no_mangle]
 pub unsafe extern "C" fn hush_call(h: *mut HushVault, request: *const c_char) -> *mut c_char {
     guard(std::ptr::null_mut(), || {
-        let hv = unsafe { h.as_mut() }.ok_or_else(|| invalid("coffre fermé"))?;
+        let hv = unsafe { h.as_ref() }.ok_or_else(|| invalid("coffre fermé"))?;
         let req: Value = serde_json::from_str(&need(request, "requête")?)?;
-        let result = dispatch(&mut hv.vault, &req)?;
+        let result = match network(hv, &req)? {
+            Some(v) => v,
+            None => dispatch(&mut *hv.lock()?, &req)?,
+        };
         Ok(out(result.to_string()))
     })
+}
+
+/// Tor operations. They hold the vault only for short moments, never while waiting on the network.
+fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
+    let status = |net: &Option<Arc<hush_net::Net>>| -> Value {
+        match net {
+            Some(n) => serde_json::to_value(n.status()).unwrap_or(Value::Null),
+            None => json!({ "state": "off" }),
+        }
+    };
+    Ok(Some(match s(r, "op")? {
+        "sync_info" => {
+            let info = hv.lock()?.sync_info();
+            let net = hv.net.lock().unwrap();
+            let events = net.as_ref().map(|n| n.take_events()).unwrap_or_default();
+            json!({ "enabled": info.enabled, "address": info.address, "tor": status(&net), "events": events })
+        }
+        "set_sync" => {
+            let on = r.get("on").and_then(Value::as_bool).unwrap_or(false);
+            hv.lock()?.set_sync_enabled(on)?;
+            let mut net = hv.net.lock().unwrap();
+            *net = None;
+            if on {
+                *net = Some(Arc::new(hush_net::Net::start(hv.vault.clone()).map_err(net_fail)?));
+            }
+            json!({ "enabled": on, "tor": status(&net) })
+        }
+        "invite" => {
+            let inv = u(r, "inv")?;
+            wait_online(hv)?;
+            json!({ "code": hv.lock()?.invite(inv)? })
+        }
+        "join" => {
+            let code = s(r, "code")?.to_string();
+            hush_core::parse_invite(&code)?;
+            if !hv.lock()?.sync_info().enabled {
+                hv.lock()?.set_sync_enabled(true)?;
+                *hv.net.lock().unwrap() = Some(Arc::new(hush_net::Net::start(hv.vault.clone()).map_err(net_fail)?));
+            }
+            let received = with_net(hv, |n| n.join(&code))?;
+            serde_json::to_value(received)?
+        }
+        "sync" => {
+            let inv = u(r, "inv")?;
+            serde_json::to_value(with_net(hv, |n| n.sync(inv))?)?
+        }
+        _ => return Ok(None),
+    }))
+}
+
+/// Runs a blocking network call without holding any lock while it waits.
+fn with_net<T>(hv: &HushVault, f: impl FnOnce(&hush_net::Net) -> std::result::Result<T, String>) -> R<T> {
+    let n = hv.net.lock().unwrap().clone().ok_or_else(|| net_fail("active la synchronisation par Tor".into()))?;
+    f(&n).map_err(net_fail)
+}
+
+fn wait_online(hv: &HushVault) -> R<()> {
+    with_net(hv, |n| n.wait_online(std::time::Duration::from_secs(120)).map(|_| ()))
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> R<&'a str> {
@@ -405,6 +491,11 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             let t = r.get("threshold").and_then(Value::as_u64).unwrap_or(2) as u8;
             let n = r.get("pieces").and_then(Value::as_u64).unwrap_or(3) as u8;
             json!(v.create_recovery(t, n)?)
+        }
+        "identity" => serde_json::to_value(v.identity()?)?,
+        "set_identity_name" => {
+            v.set_identity_name(s(r, "name")?)?;
+            serde_json::to_value(v.identity()?)?
         }
         "share" => {
             let kdf = if r.get("fast_kdf").and_then(Value::as_bool).unwrap_or(false) {

@@ -59,11 +59,17 @@ private enum ISO8601 {
     static let plain = ISO8601DateFormatter()
 }
 
-/// An open vault. Not thread-safe: used from the main actor only.
+/// The core's handle, carried to a background thread for a network call.
+private struct RawHandle: @unchecked Sendable { let p: OpaquePointer }
+
+/// An open vault, used from the main actor. Tor operations wait on the network and run in the
+/// background (`callInBackground`); closing waits for them before releasing the handle.
 @MainActor
 final class VaultHandle {
     private var handle: OpaquePointer?
     let url: URL
+    private var inflight = 0
+    private var closeWhenIdle: OpaquePointer?
 
     private init(_ h: OpaquePointer, url: URL) {
         handle = h
@@ -91,13 +97,14 @@ final class VaultHandle {
     func close() throws {
         guard let h = handle else { return }
         handle = nil
+        if inflight > 0 {
+            closeWhenIdle = h
+            return
+        }
         if !hush_close(h) { throw HushError.last() }
     }
 
-    /// One operation of the core: `op` plus its arguments.
-    @discardableResult
-    func call(_ op: String, _ args: [String: Any?] = [:]) throws -> Data {
-        guard let h = handle else { throw HushError(code: "closed", message: "coffre fermé") }
+    private func request(_ op: String, _ args: [String: Any?]) throws -> String {
         var req: [String: Any] = ["op": op]
         for (k, v) in args {
             switch v {
@@ -106,8 +113,34 @@ final class VaultHandle {
             case .none: break
             }
         }
-        let body = try JSONSerialization.data(withJSONObject: req)
-        return try take(hush_call(h, String(data: body, encoding: .utf8)!))
+        return String(data: try JSONSerialization.data(withJSONObject: req), encoding: .utf8)!
+    }
+
+    /// The same as `call`, on a background thread: for operations that wait on Tor.
+    func callInBackground(_ op: String, _ args: [String: Any?] = [:]) async throws -> Data {
+        guard let h = handle else { throw HushError(code: "closed", message: "coffre fermé") }
+        let body = try request(op, args)
+        let raw = RawHandle(p: h)
+        inflight += 1
+        defer {
+            inflight -= 1
+            if inflight == 0, let p = closeWhenIdle {
+                closeWhenIdle = nil
+                _ = hush_close(p)
+            }
+        }
+        return try await Task.detached(priority: .userInitiated) { try take(hush_call(raw.p, body)) }.value
+    }
+
+    func getInBackground<T: Decodable & Sendable>(_ op: String, _ args: [String: Any?] = [:]) async throws -> T {
+        try HushCore.decode(await callInBackground(op, args))
+    }
+
+    /// One operation of the core: `op` plus its arguments.
+    @discardableResult
+    func call(_ op: String, _ args: [String: Any?] = [:]) throws -> Data {
+        guard let h = handle else { throw HushError(code: "closed", message: "coffre fermé") }
+        return try take(hush_call(h, request(op, args)))
     }
 
     func get<T: Decodable>(_ op: String, _ args: [String: Any?] = [:]) throws -> T {

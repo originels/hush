@@ -16,6 +16,8 @@ pub mod kind {
     pub const VERSION: u8 = 5;
     pub const ROOT: u8 = 6;
     pub const KEYRING: u8 = 7;
+    pub const IDENTITY: u8 = 8;
+    pub const SYNC: u8 = 9;
 }
 
 /// A stored file: its pieces of at most 1 MiB.
@@ -142,6 +144,50 @@ pub struct Tree {
     /// Items changed on both sides of a merge, waiting for someone to choose.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conflicts: Vec<Conflict>,
+    /// Everyone who has written in this investigation, with their public key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<Member>,
+}
+
+/// Someone who has written in an investigation: a chosen name and the key that signs their versions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Member {
+    pub name: String,
+    /// Ed25519 public key, hex.
+    pub key: String,
+    pub since: DateTime<Utc>,
+    /// Where their vault answers over Tor, when they sync that way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub onion: Option<String>,
+}
+
+/// Syncing over Tor, for this vault only: never in a share, never synced.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct SyncState {
+    pub enabled: bool,
+    /// The onion service's Ed25519 secret, base64: the `.onion` address is its public key.
+    pub onion_secret: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(default)]
+    pub invites: Vec<Invite>,
+}
+
+/// A one-time invitation into an investigation. Only the token's hash is kept.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Invite {
+    pub investigation: Uuid,
+    pub token_hash: String,
+    pub expires: DateTime<Utc>,
+}
+
+/// Who writes in this vault: a name and a signing key, made on this device. Never leaves the vault.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Identity {
+    pub name: String,
+    /// Ed25519 secret key, base64.
+    pub secret: String,
+    pub created: DateTime<Utc>,
 }
 
 /// One item that two people changed in the same place. The tree keeps `ours`
@@ -194,6 +240,14 @@ pub struct Version {
     pub message: String,
     #[serde(default)]
     pub actions: Vec<Action>,
+    /// SHA-256 of what the version says, independent of how the file encodes it (hex).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    /// The author's public key (hex) and their Ed25519 signature of `digest` (base64).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -236,6 +290,12 @@ pub struct Root {
     pub investigations: BTreeMap<Uuid, InvRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Id>,
+    /// This vault's identity object.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<Id>,
+    /// Tor sync settings and pending invitations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync: Option<Id>,
 }
 
 /// One key of an investigation (a new epoch when a member is removed).

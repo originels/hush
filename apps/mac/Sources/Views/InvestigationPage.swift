@@ -8,6 +8,7 @@ struct InvestigationPage: View {
     @State private var checkpointing = false
     @State private var shared: ShareReady?
     @State private var resolving = false
+    @State private var renaming: Renaming?
 
     private func share(_ data: InvestigationData) {
         guard let url = SharePanels.askDestination(title: data.tree.title),
@@ -39,6 +40,12 @@ struct InvestigationPage: View {
                             Button { share(data) } label: { Label("Partager", systemImage: "square.and.arrow.up") }
                                 .buttonStyle(HushButtonStyle())
                                 .help("Écrit cette enquête seule dans un fichier fermé par un code, pour la donner à quelqu'un")
+                            InvestigationMenu(rename: { renaming = Renaming(id: data.tree.uuid, title: data.tree.title) },
+                                              share: { share(data) },
+                                              delete: {
+                                                  if InvestigationActions.confirmDelete(data.tree.title) { store.deleteInvestigation(data.tree.uuid) }
+                                              })
+                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.06)))
                         }
                     }
                     if !data.conflicts.isEmpty {
@@ -92,6 +99,7 @@ struct InvestigationPage: View {
             }
             .sheet(item: $shared) { ShareResultSheet(share: $0) }
             .sheet(isPresented: $resolving) { ConflictsSheet() }
+            .sheet(item: $renaming) { RenameSheet(renaming: $0).environmentObject(store) }
         } else {
             EmptyState(title: "Choisis une enquête", detail: "Ou crée-en une avec le + de la barre latérale.")
         }

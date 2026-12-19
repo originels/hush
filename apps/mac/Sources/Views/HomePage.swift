@@ -6,11 +6,20 @@ struct HomePage: View {
     @State private var title = ""
     @State private var naming = false
     @State private var receiving: URL?
+    @State private var joining = false
     @State private var shared: ShareReady?
+    @State private var renaming: Renaming?
 
     var body: some View {
-        PageFrame(title: "Bonjour \(store.author)", subtitle: subtitle, trailing: {
+        PageFrame(title: "Bonjour \(store.identity?.name ?? store.author)", subtitle: subtitle, trailing: {
             HStack(spacing: 6) {
+                Button {
+                    joining = true
+                } label: {
+                    Label("Rejoindre", systemImage: "person.badge.plus")
+                }
+                .buttonStyle(HushButtonStyle())
+                .help("Rejoindre une enquête avec une invitation reçue d'un membre")
                 Button {
                     receiving = SharePanels.askShare()
                 } label: {
@@ -18,7 +27,7 @@ struct HomePage: View {
                 }
                 .buttonStyle(HushButtonStyle())
                 .help("Ajoute une enquête qu'on t'a partagée, ou fusionne ses changements avec la tienne")
-                Button { store.page = .settings } label: {
+                Button { store.showSettings = true } label: {
                     Label("Réglages du coffre", systemImage: "gearshape")
                 }
                 .buttonStyle(HushButtonStyle())
@@ -32,7 +41,7 @@ struct HomePage: View {
                 VStack(spacing: 18) {
                     EmptyState(title: "Aucune enquête pour l'instant",
                                detail: "Une enquête rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient.",
-                               mood: .wink)
+                               symbol: "folder.badge.plus")
                         .frame(height: 220)
                     HStack(spacing: 8) {
                         HushField(placeholder: "Titre de la première enquête", text: $title)
@@ -48,7 +57,14 @@ struct HomePage: View {
                         NewInvestigationCard(naming: $naming, title: $title, create: create)
                         ForEach(store.investigations) { inv in
                             InvestigationCard(inv: inv)
+                                .overlay(alignment: .bottomTrailing) {
+                                    InvestigationMenu(rename: { renaming = Renaming(id: inv.uuid, title: inv.title) },
+                                                      share: { share(inv) },
+                                                      delete: { confirmDelete(inv) })
+                                        .padding(6)
+                                }
                                 .contextMenu {
+                                    Button("Renommer…") { renaming = Renaming(id: inv.uuid, title: inv.title) }
                                     Button("Partager…") { share(inv) }
                                     Divider()
                                     Button("Supprimer l'enquête…", role: .destructive) { confirmDelete(inv) }
@@ -59,7 +75,9 @@ struct HomePage: View {
             }
         }
         .sheet(item: $receiving) { ReceiveSheet(file: $0) }
+        .sheet(isPresented: $joining) { JoinSheet() }
         .sheet(item: $shared) { ShareResultSheet(share: $0) }
+        .sheet(item: $renaming) { RenameSheet(renaming: $0).environmentObject(store) }
     }
 
     private var subtitle: String {
@@ -91,13 +109,7 @@ struct HomePage: View {
     }
 
     private func confirmDelete(_ inv: InvSummary) {
-        let a = NSAlert()
-        a.messageText = "Supprimer « \(inv.title) » ?"
-        a.informativeText = "L'enquête disparaît de la liste. Son contenu reste dans le fichier jusqu'au prochain ménage."
-        a.addButton(withTitle: "Supprimer")
-        a.addButton(withTitle: "Annuler")
-        a.buttons.first?.hasDestructiveAction = true
-        if a.runModal() == .alertFirstButtonReturn { store.deleteInvestigation(inv.uuid) }
+        if InvestigationActions.confirmDelete(inv.title) { store.deleteInvestigation(inv.uuid) }
     }
 }
 

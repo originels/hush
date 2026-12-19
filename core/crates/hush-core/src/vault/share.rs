@@ -106,7 +106,8 @@ impl Vault {
         let r = self.root.investigations.get(&inv).cloned().ok_or_else(|| Error::NotFound("enquête".into()))?;
         let code = new_code();
         let result = (|| -> Result<()> {
-            let mut pkg = Vault::create(
+            // a share carries no identity of its own: only the investigation and its signed versions
+            let mut pkg = Vault::create_inner(
                 dest,
                 CreateOptions {
                     name: format!("Partage · {}", r.title),
@@ -114,6 +115,7 @@ impl Vault {
                     kdf,
                     author: self.author.clone(),
                 },
+                false,
             )?;
             // The investigation keeps its key, so every copy holds the same objects.
             // One from an unencrypted vault gets a key here: the share itself is always encrypted.
@@ -141,6 +143,11 @@ impl Vault {
     /// Opens a share (or any vault) with its code or password and brings its investigations in:
     /// new ones are added, known ones are merged with what is here.
     pub fn receive(&mut self, src: &Path, code: &str) -> Result<Vec<Received>> {
+        self.receive_only(src, code, None)
+    }
+
+    /// The same, keeping only one investigation from the package.
+    pub(super) fn receive_only(&mut self, src: &Path, code: &str, only: Option<Uuid>) -> Result<Vec<Received>> {
         if let (Ok(a), Ok(b)) = (src.canonicalize(), self.path().canonicalize()) {
             if a == b {
                 return Err(Error::Invalid("c'est le coffre déjà ouvert".into()));
@@ -156,6 +163,9 @@ impl Vault {
         let mut out = Vec::new();
         let incoming: Vec<(Uuid, InvRef)> = pkg.root.investigations.iter().map(|(u, r)| (*u, r.clone())).collect();
         for (inv, r) in incoming {
+            if only.is_some_and(|o| o != inv) {
+                continue;
+            }
             let known = self.root.investigations.contains_key(&inv);
             if !self.inv_codecs.contains_key(&inv) {
                 if self.is_plain() {
@@ -393,7 +403,7 @@ impl Vault {
         }
         let b = match base {
             Some(id) => self.tree_at(inv, id)?,
-            None => Tree { items: Default::default(), trash: Default::default(), links: vec![], layout: Default::default(), conflicts: vec![], ..o.clone() },
+            None => Tree { items: Default::default(), trash: Default::default(), links: vec![], layout: Default::default(), conflicts: vec![], members: vec![], ..o.clone() },
         };
         let author = self.get_json::<Version>(theirs, kind::VERSION)?.author;
         let (merged, new_conflicts) = self.merge_trees(inv, &b, &o, &t, &author)?;
@@ -415,6 +425,7 @@ impl Vault {
         m.status = pick3(&b.status, &o.status, &t.status);
         m.summary = pick3(&b.summary, &o.summary, &t.summary);
         m.tags = pick3(&b.tags, &o.tags, &t.tags);
+        m.members = super::sign::merge_members(&o.members, &t.members);
 
         let mut conflicts: Vec<Conflict> = Vec::new();
         let all: BTreeSet<Uuid> =

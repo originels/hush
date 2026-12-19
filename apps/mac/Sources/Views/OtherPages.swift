@@ -105,8 +105,11 @@ private struct VersionRow: View {
                     Spacer()
                     Text(version.short.prefix(7)).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
                 }
-                Text("\(version.date.formatted(date: .abbreviated, time: .shortened)) · \(version.author)")
-                    .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                HStack(spacing: 6) {
+                    Text("\(version.date.formatted(date: .abbreviated, time: .shortened)) · \(version.signedBy)")
+                        .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                    TrustBadge(trust: version.trust)
+                }
                 if expanded {
                     if !isHead, let d = store.diff(from: version.id) {
                         DiffSummary(diff: d)
@@ -188,7 +191,7 @@ struct TrashPage: View {
         let trash = store.current?.trash ?? []
         PageFrame(title: "Corbeille", subtitle: "Ce qui a été retiré de l'enquête reste récupérable.") {
             if trash.isEmpty {
-                EmptyState(title: "La corbeille est vide", detail: "Rien n'a été retiré de cette enquête.", mood: .sleeping)
+                EmptyState(title: "La corbeille est vide", detail: "Rien n'a été retiré de cette enquête.", symbol: "trash")
             } else {
                 ScrollView {
                     VStack(spacing: 4) {
@@ -210,8 +213,10 @@ struct TrashPage: View {
 }
 
 /// Only the settings of the open file (docs/FEATURES.md §3).
+/// The vault's settings, in a sheet over the window.
 struct SettingsPage: View {
     @EnvironmentObject var store: VaultStore
+    @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var newPassword = ""
     @State private var confirm = ""
@@ -219,7 +224,28 @@ struct SettingsPage: View {
     @State private var done: String?
 
     var body: some View {
-        PageFrame(title: "Réglages du coffre", subtitle: store.handle?.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Réglages du coffre")
+                        .font(.system(size: 20, weight: .bold)).foregroundColor(HushTheme.text)
+                    Text(store.handle?.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") ?? "")
+                        .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold)).foregroundColor(HushTheme.secondary)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(Color.white.opacity(0.07)))
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .help("Fermer (Échap)")
+            }
+            .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 14)
+            Rectangle().fill(HushTheme.line).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HushCard(padding: 16) {
@@ -230,9 +256,10 @@ struct SettingsPage: View {
                                 .buttonStyle(HushButtonStyle())
                                 .disabled(name.isEmpty || name == store.meta?.name)
                         }
-                        HushLabel("Ton nom dans l'historique")
-                        HushField(placeholder: "moi", text: $store.author)
                     }
+
+                    IdentityCard()
+                    TorCard()
 
                     if let m = store.meta {
                         HushCard(padding: 16) {
@@ -290,8 +317,11 @@ struct SettingsPage: View {
                         Text(done).font(.system(size: 11.5)).foregroundColor(HushTheme.green)
                     }
                 }
+                .padding(22)
             }
         }
+        .frame(width: 640, height: 660)
+        .background(HushTheme.window)
         .onAppear { name = store.meta?.name ?? "" }
         .onDisappear { pieces = [] }
     }

@@ -21,7 +21,11 @@ use crate::shamir;
 use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
 mod share;
+mod sign;
+mod sync;
+pub use sync::{parse_invite, serve_peer, sync_with, Ask, SyncInfo};
 pub use share::{normalize_code, Outcome, Received};
+pub use sign::{fingerprint, IdentityInfo, Trust};
 
 const CHUNK_SIZE: usize = 1 << 20;
 const PAD: usize = 4096;
@@ -113,6 +117,9 @@ pub struct VersionInfo {
     pub message: String,
     pub actions: Vec<Action>,
     pub parents: Vec<Id>,
+    /// The author's public key (hex), when the version is signed.
+    pub signer: Option<String>,
+    pub trust: Trust,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -188,8 +195,13 @@ pub struct Vault {
     root_id: Option<Id>,
     root_dirty: bool,
     work: HashMap<Uuid, Work>,
-    /// Name written in the versions this session makes.
+    /// Name written in the versions this session makes (the identity's name once there is one).
     pub author: String,
+    me: Option<sign::Me>,
+    sync: SyncState,
+    /// Item object → its encoding-independent digest.
+    digests: HashMap<Id, [u8; 32]>,
+    trust: HashMap<Id, Trust>,
 }
 
 /// Reads what the header says, without a password.
@@ -201,7 +213,12 @@ pub fn info(path: &Path) -> Result<HeaderInfo> {
 }
 
 impl Vault {
+    /// A new vault, with its owner's identity (name and signing key).
     pub fn create(path: &Path, opts: CreateOptions) -> Result<Self> {
+        Self::create_inner(path, opts, true)
+    }
+
+    fn create_inner(path: &Path, opts: CreateOptions, with_identity: bool) -> Result<Self> {
         let vault_id = crypto::random_bytes::<16>();
         let (header, dek) = match &opts.credentials {
             Some(c) => {
@@ -222,9 +239,14 @@ impl Vault {
             keyring: None,
             investigations: BTreeMap::new(),
             parent: None,
+            identity: None,
+            sync: None,
         };
         let mut v = Self::assemble(store, header, dek, root, opts.author);
         v.root_dirty = true;
+        if with_identity {
+            v.ensure_identity()?;
+        }
         v.write_root()?;
         Ok(v)
     }
@@ -261,6 +283,8 @@ impl Vault {
             keyring: None,
             investigations: BTreeMap::new(),
             parent: None,
+            identity: None,
+            sync: None,
         };
         let mut chain = Vec::new();
         let rcodec = make_codec(dek.as_ref(), "refs");
@@ -320,6 +344,8 @@ impl Vault {
             }
             v.keyring = ring;
         }
+        v.load_identity()?;
+        v.load_sync()?;
         if v.is_plain() {
             let invs: Vec<Uuid> = v.root.investigations.keys().copied().collect();
             for inv in invs {
@@ -351,6 +377,10 @@ impl Vault {
             root_dirty: false,
             work: HashMap::new(),
             author,
+            me: None,
+            sync: SyncState::default(),
+            digests: HashMap::new(),
+            trust: HashMap::new(),
         }
     }
 
@@ -487,6 +517,7 @@ impl Vault {
             links: vec![],
             layout: BTreeMap::new(),
             conflicts: vec![],
+            members: vec![],
         };
         self.work.insert(uuid, Work { tree, head: None, actions: vec![act("create", None, &title)] });
         self.commit_inv(uuid, VersionKind::Auto, String::new(), None)?;
@@ -824,6 +855,7 @@ impl Vault {
         while let Some(id) = cur {
             let v: Version = self.get_json(id, kind::VERSION)?;
             cur = v.parents.first().copied();
+            let trust = self.verify(id)?;
             out.push(VersionInfo {
                 id,
                 date: v.date,
@@ -832,6 +864,8 @@ impl Vault {
                 message: v.message,
                 actions: v.actions,
                 parents: v.parents,
+                signer: v.signer,
+                trust,
             });
         }
         Ok(out)
@@ -941,6 +975,8 @@ impl Vault {
     }
 
     fn commit_inv(&mut self, inv: Uuid, kind_: VersionKind, message: String, extra_parent: Option<Id>) -> Result<Id> {
+        self.ensure_identity()?;
+        self.enlist(inv)?;
         let (tree, head, actions) = {
             let w = self.work.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
             (w.tree.clone(), w.head, w.actions.clone())
@@ -964,7 +1000,7 @@ impl Vault {
                 }
             }
         }
-        let version = Version {
+        let mut version = Version {
             investigation: inv,
             tree: tree_id,
             parents,
@@ -973,7 +1009,11 @@ impl Vault {
             kind: kind_,
             message,
             actions,
+            digest: None,
+            signer: None,
+            signature: None,
         };
+        self.sign_version(&mut version, &tree)?;
         let vid = self.put_json(Some(inv), kind::VERSION, &version)?;
         let w = self.work.get_mut(&inv).unwrap();
         w.head = Some(vid);

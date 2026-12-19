@@ -21,6 +21,8 @@ pub enum Error {
     NotFound(String),
     #[error("invalide : {0}")]
     Invalid(String),
+    #[error("{0}")]
+    Refused(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
@@ -40,6 +42,7 @@ impl Error {
             Error::Locked => "locked",
             Error::NotFound(_) => "not_found",
             Error::Invalid(_) => "invalid",
+            Error::Refused(_) => "refused",
             Error::Io(_) => "io",
             Error::Json(_) => "json",
         }

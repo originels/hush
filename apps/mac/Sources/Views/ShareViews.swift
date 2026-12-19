@@ -46,7 +46,7 @@ struct ShareResultSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                CatMark(size: 34, mood: .shh)
+                HushLogo(size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Partage prêt").font(.system(size: 17, weight: .bold)).foregroundColor(HushTheme.text)
                     Text("« \(share.title) », seule, avec son historique.")
@@ -120,7 +120,7 @@ struct ReceiveSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                CatMark(size: 34, mood: results == nil ? .idle : .wink)
+                HushLogo(size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(results == nil ? "Recevoir un partage" : "Partage reçu")
                         .font(.system(size: 17, weight: .bold)).foregroundColor(HushTheme.text)
@@ -248,7 +248,7 @@ struct ConflictsSheet: View {
                 .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if conflicts.isEmpty {
-                EmptyState(title: "Tout est tranché", detail: "Il n'y a plus de conflit dans cette enquête.", mood: .wink)
+                EmptyState(title: "Tout est tranché", detail: "Il n'y a plus de conflit dans cette enquête.", symbol: "checkmark.circle")
                     .frame(height: 200)
             } else {
                 ScrollView {

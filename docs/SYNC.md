@@ -5,9 +5,9 @@ sans adresse IP exposée.** Chaque appareil qui synchronise devient un *service 
 se parlent directement à travers le réseau Tor. Personne, pas même nous, ne voit qui synchronise
 avec qui.
 
-Statut : **le partage par fichier est fait** (§0 bis) ; Tor, les identités signées et les membres
-viennent ensuite. Le format (objets immuables, versions, branches, `FORMAT.md`) est déjà
-pensé pour ça.
+Statut : **faits** — le partage par fichier (§0 bis), les identités signées et les membres (§5),
+la synchronisation directe par Tor et par un autre membre (§8 bis). **Plus tard** : le relais (§6),
+les ponts Tor, la synchronisation des seules versions manquantes.
 
 ---
 
@@ -178,6 +178,27 @@ il ne lit rien, il transmet. *plus tard*
   horaires d'activité : Tor rend ça difficile, pas impossible.
 - Un **membre** reste un humain : il peut copier ou divulguer ce qu'il a reçu.
 - Le premier démarrage de Tor prend quelques secondes à une minute.
+
+## 8 bis. Ce qui est fait (décembre 2026)
+
+- **Arti 0.49** (crate `hush-net`) : client et service onion, clés en mémoire seulement (keystore
+  éphémère), cache dans un dossier temporaire effacé à la fermeture. L'adresse `.onion` vient d'une
+  clé gardée **dans le coffre** : elle ne change pas d'une ouverture à l'autre.
+- **Invitation** : `hush:<adresse onion>:<secret>`, à usage unique, 2 jours. Seule l'empreinte du
+  secret est gardée. L'adresse dans l'invitation authentifie l'autre coffre (c'est sa clé publique).
+- **Séance** (`hush-core/src/vault/sync.rs`, testée sans réseau) : chacun prouve sa clé Ed25519
+  en signant le défi de l'autre ; le serveur vérifie que la clé est dans les membres (ou que
+  l'invitation est valable). Puis le client envoie sa copie, le serveur fusionne et renvoie la sienne :
+  le client avance jusqu'à elle. Les deux copies finissent identiques, sans fusions vides en boucle.
+- **Membres** : chacun avec son adresse onion, synchronisée avec l'enquête. Synchroniser = essayer
+  chaque membre joignable ; comme chaque copie contient tout, les changements d'un membre
+  éteint arrivent par un autre (§6, option « par un autre membre »), toujours signés par leur auteur.
+- **App** : réglage « Synchronisation par Tor », Inviter / Synchroniser dans Membres, Rejoindre sur
+  l'accueil ; synchronisation automatique à l'ouverture puis toutes les 5 minutes.
+- **CLI** : `hush tor`, `hush serve [--invite]`, `hush join`, `hush sync`.
+- **Pas encore** : seules les versions manquantes (aujourd'hui toute l'enquête passe à chaque
+  séance, les objets déjà présents ne sont pas réécrits), restricted discovery (l'adresse suffit
+  pour frapper à la porte ; sans clé de membre, la porte reste fermée), retrait d'un membre.
 
 ## 8. Implémentation prévue
 
