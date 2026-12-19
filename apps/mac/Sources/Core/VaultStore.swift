@@ -34,6 +34,8 @@ final class VaultStore: ObservableObject {
     @Published var selectedLink: GraphLink? {
         didSet { if selectedLink != nil { selection = nil } }
     }
+    /// What is open in the modal: an item, or the selected arrow.
+    @Published var opened: Opened?
     @Published var error: String?
     /// The vault's settings, shown in a sheet.
     @Published var showSettings = false
@@ -246,10 +248,22 @@ final class VaultStore: ObservableObject {
         page = .investigation(inv)
         selection = nil
         selectedLink = nil
+        opened = nil
         attempt { try load(inv) }
     }
 
     var items: [Item] { current?.items ?? [] }
+
+    /// Double-click: selects the item and opens it in the modal.
+    func openItem(_ u: UUID) {
+        selection = u
+        opened = .item(u)
+    }
+
+    func openLink(_ l: GraphLink) {
+        selectedLink = l
+        opened = .link
+    }
 
     func item(_ u: UUID?) -> Item? {
         guard let u else { return nil }
@@ -539,5 +553,19 @@ enum RecentVaults {
     static func remove(_ u: URL) {
         let l = (UserDefaults.standard.stringArray(forKey: "recent") ?? []).filter { $0 != u.path }
         UserDefaults.standard.set(l, forKey: "recent")
+    }
+}
+
+/// What the item modal shows.
+enum Opened: Identifiable, Equatable {
+    case item(UUID)
+    /// The selected arrow (`selectedLink`), which follows renames and reversals.
+    case link
+
+    var id: String {
+        switch self {
+        case .item(let u): "item-\(u)"
+        case .link: "link"
+        }
     }
 }

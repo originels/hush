@@ -28,6 +28,8 @@ private struct FileTile: View {
     let item: Item
     @State private var hover = false
 
+    private var selected: Bool { store.selection == item.uuid }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: item.kind == .image ? "photo.fill" : "doc.fill")
@@ -39,10 +41,12 @@ private struct FileTile: View {
             Text(item.file?.size.humanSize ?? "").font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(hover ? 0.05 : 0.02)))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(selected ? 0.09 : (hover ? 0.05 : 0.02))))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? HushTheme.accent : Color.white.opacity(0.08), lineWidth: selected ? 1.2 : 0.75))
+        .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture(count: 2) { store.preview(item) }
+        .simultaneousGesture(TapGesture().onEnded { store.selection = item.uuid })
+        .simultaneousGesture(TapGesture(count: 2).onEnded { store.openItem(item.uuid) })
         .contextMenu { CardMenu(item: item) }
     }
 }

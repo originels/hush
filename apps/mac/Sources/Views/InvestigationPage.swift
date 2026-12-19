@@ -18,8 +18,7 @@ struct InvestigationPage: View {
 
     var body: some View {
         if let data = store.current {
-            HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
                     HushHero(title: data.tree.title, subtitle: subtitle(data)) {
                         HStack(spacing: 6) {
                             Menu {
@@ -76,21 +75,6 @@ struct InvestigationPage: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 34)
                 .padding(.bottom, 20)
-
-                if let item = store.item(store.selection) {
-                    Rectangle().fill(HushTheme.line).frame(width: 1)
-                    Inspector(item: item)
-                        .frame(width: 300)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                } else if let link = store.selectedLink {
-                    Rectangle().fill(HushTheme.line).frame(width: 1)
-                    LinkInspector(link: link)
-                        .frame(width: 300)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                }
-            }
-            .animation(HushMotion.slide, value: store.selection)
-            .animation(HushMotion.slide, value: store.selectedLink)
             .sheet(item: $adding) { kind in
                 AddItemSheet(kind: kind)
             }
@@ -136,7 +120,7 @@ struct AddBar: View {
     @Binding var adding: ItemKind?
 
     var body: some View {
-        // full labels when there is room, icons only when the side panel is open
+        // full labels when there is room, icons only in a narrow window
         ViewThatFits(in: .horizontal) {
             buttons(labels: true)
             buttons(labels: false)
@@ -339,8 +323,9 @@ struct ItemRow: View {
         .frame(height: 30)
         .background(RoundedRectangle(cornerRadius: 7).fill(selected ? Color.white.opacity(0.09) : (hover ? Color.white.opacity(0.04) : .clear)))
         .contentShape(Rectangle())
-        .onTapGesture { store.selection = item.uuid }
-        .onTapGesture(count: 2) { if item.file != nil { store.preview(item) } }
+        .simultaneousGesture(TapGesture().onEnded { store.selection = item.uuid })
+        .simultaneousGesture(TapGesture(count: 2).onEnded { store.openItem(item.uuid) })
+        .contextMenu { CardMenu(item: item) }
         .onHover { hover = $0 }
     }
 }

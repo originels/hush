@@ -34,7 +34,11 @@ struct GraphView: View {
                     .contentShape(Rectangle())
                     .gesture(backgroundDrag)
                     .gesture(SpatialTapGesture(count: 2, coordinateSpace: .named("graph")).onEnded { v in
-                        quickAdd = QuickAddRequest(world: world(v.location), screen: v.location, linkFrom: nil)
+                        if let l = hitLink(v.location, links: links, pos: pos, nodes: nodes) {
+                            store.openLink(l)
+                        } else {
+                            quickAdd = QuickAddRequest(world: world(v.location), screen: v.location, linkFrom: nil)
+                        }
                     }.exclusively(before: SpatialTapGesture(coordinateSpace: .named("graph")).onEnded { v in
                         focused = true
                         quickAdd = nil
@@ -71,6 +75,8 @@ struct GraphView: View {
                         EdgeLabel(label: l.label, selected: store.selectedLink == l, accent: edgeStyle(l, nodes: nodes).from) {
                             focused = true
                             store.selectedLink = l
+                        } open: {
+                            store.openLink(l)
                         }
                         .scaleEffect(max(0.72, min(zoom, 1.1)))
                         .position(g.mid)
@@ -110,7 +116,7 @@ struct GraphView: View {
                 }
 
                 HStack(alignment: .bottom) {
-                    Text("Double-clic : ajouter  ·  ● glisser : relier  ·  ⌫ : supprimer")
+                    Text("Clic : sélectionner  ·  double-clic : ouvrir, ou ajouter dans le vide  ·  ● glisser : relier  ·  ⌫ : supprimer")
                         .font(.system(size: 10.5))
                         .foregroundColor(HushTheme.muted)
                         .padding(.horizontal, 10).frame(height: 26)
@@ -197,12 +203,8 @@ struct GraphView: View {
             }
             .gesture(cardDrag(item, pos: pos, nodes: nodes))
             .simultaneousGesture(TapGesture(count: 2).onEnded {
-                if item.file != nil {
-                    store.preview(item)
-                } else {
-                    renameText = item.title
-                    renaming = item.uuid
-                }
+                renaming = nil
+                store.openItem(item.uuid)
             })
             .simultaneousGesture(TapGesture().onEnded {
                 focused = renaming == nil
@@ -707,6 +709,7 @@ private struct EdgeLabel: View {
     let selected: Bool
     let accent: Color
     let tap: () -> Void
+    let open: () -> Void
     @State private var hover = false
 
     var body: some View {
@@ -729,9 +732,10 @@ private struct EdgeLabel: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture(perform: tap)
+        .simultaneousGesture(TapGesture().onEnded(tap))
+        .simultaneousGesture(TapGesture(count: 2).onEnded(open))
         .onHover { hover = $0 }
-        .help("Clique pour modifier la flèche")
+        .help("Clic : sélectionner la flèche · double-clic : la modifier")
         .animation(HushMotion.snap, value: hover)
     }
 }
@@ -818,6 +822,8 @@ struct CardMenu: View {
     var addLinked: (() -> Void)? = nil
 
     var body: some View {
+        Button("Ouvrir…") { store.openItem(item.uuid) }
+        Divider()
         if let rename { Button("Renommer", action: rename) }
         if let addLinked { Button("Ajouter une carte reliée…", action: addLinked) }
         Menu("Couleur") {

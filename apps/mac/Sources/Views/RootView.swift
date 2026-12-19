@@ -48,6 +48,7 @@ struct MainWindow: View {
         .ignoresSafeArea(edges: .top)
         .overlay(alignment: .bottom) { SyncToast() }
         .sheet(isPresented: $store.showSettings) { SettingsPage().environmentObject(store) }
+        .sheet(item: $store.opened) { OpenedSheet(target: $0).environmentObject(store) }
         .animation(.easeOut(duration: 0.2), value: store.syncNote)
     }
 }
@@ -112,6 +113,7 @@ struct Sidebar: View {
         withAnimation(HushMotion.slide) {
             store.selection = nil
             store.selectedLink = nil
+            store.opened = nil
             store.page = .home
         }
     }

@@ -1,10 +1,48 @@
 import AppKit
 import SwiftUI
 
-/// The selected item: edit it, see its links and its own history.
+/// The modal opened by a double-click: an item or an arrow.
+struct OpenedSheet: View {
+    @EnvironmentObject var store: VaultStore
+    @Environment(\.dismiss) private var dismiss
+    let target: Opened
+
+    var body: some View {
+        Group {
+            switch target {
+            case .item(let u):
+                if let item = store.item(u) {
+                    Inspector(item: item)
+                } else {
+                    gone
+                }
+            case .link:
+                if let l = store.selectedLink {
+                    LinkInspector(link: l)
+                } else {
+                    gone
+                }
+            }
+        }
+        .frame(width: 540, height: target == .link ? 400 : 640)
+        .background(Color.black)
+    }
+
+    private var gone: some View {
+        VStack(spacing: 12) {
+            Text("Cet élément n'existe plus.").font(.system(size: 13)).foregroundColor(HushTheme.secondary)
+            Button("Fermer") { dismiss() }.buttonStyle(HushButtonStyle())
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// An item in the modal: see it, edit it, personalise it, delete it; its links and its own history.
 struct Inspector: View {
     @EnvironmentObject var store: VaultStore
+    @Environment(\.dismiss) private var dismiss
     let item: Item
+    @State private var deleted = false
 
     @State private var title = ""
     @State private var text = ""
@@ -44,10 +82,12 @@ struct Inspector: View {
                     }
                     .buttonStyle(.plain)
                     .help("Mettre en avant")
-                    Button { store.selection = nil } label: {
+                    Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundColor(HushTheme.muted)
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .help("Fermer (les changements sont enregistrés)")
                 }
 
                 TextField("Titre", text: $title, axis: .vertical)
@@ -143,7 +183,7 @@ struct Inspector: View {
                     ForEach(links, id: \.self) { l in
                         let out = l.from == item.uuid
                         let other = store.item(out ? l.to : l.from)
-                        Button { store.selectedLink = l } label: {
+                        Button { store.openLink(l) } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: out ? "arrow.right" : "arrow.left").font(.system(size: 9.5, weight: .bold)).foregroundColor(HushTheme.muted)
                                 if !l.label.isEmpty {
@@ -178,14 +218,23 @@ struct Inspector: View {
                 }
 
                 Divider().overlay(HushTheme.line).padding(.vertical, 4)
-                Button("Mettre à la corbeille", role: .destructive) { store.delete(item.uuid) }
+                HStack {
+                    Button("Mettre à la corbeille", role: .destructive) {
+                        deleted = true
+                        store.delete(item.uuid)
+                        dismiss()
+                    }
                     .buttonStyle(HushButtonStyle(danger: true))
+                    Spacer()
+                    Button("Fermer") { dismiss() }.buttonStyle(HushButtonStyle(primary: true))
+                }
             }
-            .padding(16)
-            .padding(.top, 24)
+            .padding(20)
         }
         .onAppear(perform: load)
         .onChange(of: item) { _, _ in load() }
+        // closing the modal keeps what was typed
+        .onDisappear { if !deleted && dirty { save() } }
     }
 
     private func load() {
@@ -219,6 +268,7 @@ struct Inspector: View {
 /// The selected arrow: what it says, its direction, its removal.
 struct LinkInspector: View {
     @EnvironmentObject var store: VaultStore
+    @Environment(\.dismiss) private var dismiss
     let link: GraphLink
     @State private var label = ""
     @FocusState private var focus: Bool
@@ -230,10 +280,11 @@ struct LinkInspector: View {
                 HStack {
                     Label("Flèche", systemImage: "arrow.right").font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.secondary)
                     Spacer()
-                    Button { store.selectedLink = nil } label: {
+                    Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundColor(HushTheme.muted)
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
                 }
 
                 VStack(spacing: 6) {
@@ -266,12 +317,19 @@ struct LinkInspector: View {
                     Button { store.reverse(link) } label: { Label("Inverser", systemImage: "arrow.left.arrow.right") }
                         .buttonStyle(HushButtonStyle())
                     Spacer()
-                    Button("Supprimer", role: .destructive) { store.removeLink(link) }
-                        .buttonStyle(HushButtonStyle(danger: true))
+                    Button("Supprimer", role: .destructive) {
+                        store.removeLink(link)
+                        dismiss()
+                    }
+                    .buttonStyle(HushButtonStyle(danger: true))
+                    Button("Fermer") {
+                        if label != link.label { store.relabel(link, label) }
+                        dismiss()
+                    }
+                    .buttonStyle(HushButtonStyle(primary: true))
                 }
             }
-            .padding(16)
-            .padding(.top, 24)
+            .padding(20)
         }
         .onAppear {
             label = link.label
@@ -281,7 +339,7 @@ struct LinkInspector: View {
     }
 
     private func end(_ item: Item?) -> some View {
-        Button { store.selection = item?.uuid } label: {
+        Button { if let u = item?.uuid { store.openItem(u) } } label: {
             HStack(spacing: 8) {
                 Image(systemName: item?.symbol ?? "questionmark")
                     .font(.system(size: 11, weight: .semibold)).foregroundColor(item?.tint ?? HushTheme.muted)
