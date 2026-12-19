@@ -55,7 +55,7 @@ struct TorCard: View {
         case "online": "En ligne"
         case "starting": "Connexion au réseau Tor…"
         case "failed": "Tor ne répond pas : \(s?.message ?? "")"
-        default: "Arrêtée"
+        default: NetworkWatch.shared.onWifi ? "Arrêtée" : "En pause : pas de Wi‑Fi"
         }
     }
 }
@@ -212,4 +212,211 @@ struct SyncToast: View {
 
 extension UUID: @retroactive Identifiable {
     public var id: UUID { self }
+}
+
+/// Where Tor sync stands, as a bar, with the button that turns it off (or back on) just below.
+/// Sync starts by itself when a vault opens on Wi-Fi; turned off, Hush stays off Tor and
+/// shares nothing until it is turned back on.
+struct SyncBar: View {
+    @EnvironmentObject var store: VaultStore
+    @ObservedObject private var network = NetworkWatch.shared
+    @State private var showRoute = false
+
+    var body: some View {
+        let phase = store.syncPhase
+        VStack(alignment: .leading, spacing: 8) {
+            // the bar itself opens the path Tor takes
+            Button { showRoute.toggle() } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        OnionMark(size: 14, color: tint(phase))
+                        Text(title(phase))
+                            .font(.system(size: 12, weight: .semibold)).foregroundColor(HushTheme.text)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold)).foregroundColor(HushTheme.muted)
+                    }
+                    SyncTrack(phase: phase, tint: tint(phase))
+                    Text(detail(phase))
+                        .font(.system(size: 10.5)).foregroundColor(HushTheme.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Voir par où passe la connexion Tor")
+            .popover(isPresented: $showRoute, arrowEdge: .trailing) {
+                TorRouteView().environmentObject(store)
+            }
+            Button {
+                store.setTor(phase == .off)
+            } label: {
+                Label(phase == .off ? "Activer Tor" : "Désactiver Tor",
+                      systemImage: phase == .off ? "network" : "network.slash")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(HushButtonStyle())
+            .help(phase == .off
+                  ? "Reprend la synchronisation par Tor avec les autres membres"
+                  : "Coupe Tor et la synchronisation : plus rien n'est partagé avec les autres membres")
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.045)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(HushTheme.line, lineWidth: 0.75))
+        .animation(.easeOut(duration: 0.2), value: phase)
+    }
+
+    private func title(_ p: VaultStore.SyncPhase) -> String {
+        switch p {
+        case .off: "Tor désactivé"
+        case .noWifi: "Hors ligne"
+        case .connecting: "Connexion à Tor"
+        case .syncing: "Synchronisation"
+        case .upToDate: "Synchronisé"
+        case .failed: "Tor ne répond pas"
+        }
+    }
+
+    private func detail(_ p: VaultStore.SyncPhase) -> String {
+        switch p {
+        case .off: "Rien n'est partagé avec les autres membres."
+        case .noWifi: "En attente du Wi‑Fi pour synchroniser."
+        case .connecting: "Connexion au réseau Tor…"
+        case .syncing: "Échange avec les autres membres…"
+        case .upToDate(let d):
+            if let d { "À jour, \(RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date()))." } else { "En ligne, en attente des autres membres." }
+        case .failed: "Nouvel essai dans une minute."
+        }
+    }
+
+    private func tint(_ p: VaultStore.SyncPhase) -> Color {
+        switch p {
+        case .off: HushTheme.muted
+        case .noWifi: HushTheme.amber
+        case .upToDate: HushTheme.green
+        case .failed: HushTheme.red
+        default: HushTheme.accent
+        }
+    }
+}
+
+/// The bar: full when up to date, empty when off, a sliding segment while it works.
+private struct SyncTrack: View {
+    let phase: VaultStore.SyncPhase
+    let tint: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.08))
+                switch phase {
+                case .connecting, .syncing:
+                    TimelineView(.animation) { t in
+                        let x = CGFloat(t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4)
+                        Capsule().fill(tint)
+                            .frame(width: w * 0.35)
+                            .offset(x: -w * 0.35 + x * w * 1.35)
+                    }
+                    .clipShape(Capsule())
+                case .upToDate:
+                    Capsule().fill(tint)
+                case .failed:
+                    Capsule().fill(tint.opacity(0.6)).frame(width: w * 0.15)
+                case .off, .noWifi:
+                    EmptyView()
+                }
+            }
+        }
+        .frame(height: 4)
+    }
+}
+
+/// The path Tor takes: for each recent connection, the relays on our side, then the part only
+/// the other member knows.
+struct TorRouteView: View {
+    @EnvironmentObject var store: VaultStore
+
+    var body: some View {
+        let routes = store.tor?.routes ?? []
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                OnionMark(size: 18, color: HushTheme.accent)
+                Text("Le chemin par Tor").font(.system(size: 15, weight: .semibold)).foregroundColor(HushTheme.text)
+            }
+            if routes.isEmpty {
+                Text(store.tor?.tor.state == "online"
+                     ? "Aucune connexion pour l'instant. Le chemin apparaît à la première synchronisation avec un autre membre."
+                     : "Tor n'est pas connecté.")
+                    .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ForEach(Array(routes.enumerated()), id: \.offset) { _, r in route(r) }
+                    }
+                }
+                .frame(maxHeight: 420)
+            }
+            Text("Chaque relais ne connaît que le précédent et le suivant. Ton côté s'arrête au point de rendez-vous ; l'autre membre y arrive par trois relais à lui, que personne ne voit. Tor change de chemin régulièrement.")
+                .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .frame(width: 330)
+        .background(HushTheme.window)
+    }
+
+    private func route(_ r: TorInfo.Route) -> some View {
+        let who = r.peer.map { $0 == "invitation" ? "un membre (invitation)" : $0 } ?? "un membre"
+        let when = RelativeDateTimeFormatter().localizedString(for: Date(timeIntervalSince1970: TimeInterval(r.at)), relativeTo: Date())
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(r.outgoing ? "Vers \(who) · \(when)" : "\(who.prefix(1).uppercased() + who.dropFirst()) est venu · \(when)")
+                .font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.secondary)
+                .padding(.bottom, 8)
+            step("Toi", role: "ce Mac", dot: HushTheme.text)
+            ForEach(Array(r.hops.enumerated()), id: \.offset) { i, h in
+                step("\(flag(h.country)) \(h.nickname)", role: role(i, of: r.hops.count, country: h.country), dot: HushTheme.accent)
+            }
+            step("3 relais cachés", role: "choisis par l'autre membre", dot: HushTheme.muted, dashed: true)
+            step(r.peer.flatMap { $0 == "invitation" ? nil : $0 } ?? "l'autre membre", role: "son coffre .onion", dot: HushTheme.green, last: true)
+        }
+    }
+
+    private func step(_ title: String, role: String, dot: Color, dashed: Bool = false, last: Bool = false) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(spacing: 0) {
+                Circle().fill(dot).frame(width: 8, height: 8).padding(.top, 4)
+                if !last {
+                    Rectangle()
+                        .fill(dashed ? HushTheme.muted.opacity(0.5) : HushTheme.line.opacity(3))
+                        .frame(width: 1.5)
+                        .frame(maxHeight: .infinity)
+                }
+            }
+            .frame(width: 8)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12.5, weight: .medium)).foregroundColor(dashed ? HushTheme.secondary : HushTheme.text)
+                Text(role).font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+            }
+            .padding(.bottom, last ? 0 : 10)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func role(_ i: Int, of n: Int, country: String?) -> String {
+        let place = country.flatMap { Locale(identifier: "fr_FR").localizedString(forRegionCode: $0.uppercased()) }
+        let kind = i == 0 ? "garde, l'entrée dans Tor" : (i == n - 1 ? "point de rendez-vous" : "relais")
+        return place.map { "\(kind) · \($0)" } ?? kind
+    }
+
+    /// The flag emoji of a two-letter country code.
+    private func flag(_ code: String?) -> String {
+        guard let code, code.count == 2 else { return "🌐" }
+        return code.uppercased().unicodeScalars
+            .compactMap { UnicodeScalar(127397 + $0.value) }
+            .map { String($0) }.joined()
+    }
 }

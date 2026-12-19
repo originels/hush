@@ -78,6 +78,10 @@ struct HomePage: View {
         .sheet(isPresented: $joining) { JoinSheet() }
         .sheet(item: $shared) { ShareResultSheet(share: $0) }
         .sheet(item: $renaming) { RenameSheet(renaming: $0).environmentObject(store) }
+        // the home page has no sidebar: the sync bar sits in the bottom-left corner
+        .overlay(alignment: .bottomLeading) {
+            SyncBar().frame(width: 230).padding(16)
+        }
     }
 
     private var subtitle: String {

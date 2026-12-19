@@ -46,6 +46,34 @@ pub struct Event {
     pub error: Option<String>,
 }
 
+/// One relay of a Tor circuit, as the Tor directory describes it.
+#[derive(Debug, Clone, Serialize)]
+pub struct Hop {
+    /// The name its operator gave it.
+    pub nickname: String,
+    /// Two-letter country code, from Tor's own address database; none when unknown.
+    pub country: Option<String>,
+}
+
+/// The path of one connection between this vault and another member.
+///
+/// Only our half is known: to reach a `.onion`, our circuit ends at a rendezvous relay, and the
+/// other member reaches it with three relays of their own that neither side can see.
+#[derive(Debug, Clone, Serialize)]
+pub struct Route {
+    /// The member's name, or none when someone came to us.
+    pub peer: Option<String>,
+    /// We reached them (true), or they reached us.
+    pub outgoing: bool,
+    /// Unix time of the connection.
+    pub at: i64,
+    /// Our relays, entry (guard) first, rendezvous last.
+    pub hops: Vec<Hop>,
+}
+
+/// How many recent connections are kept for the app to show.
+const ROUTES_KEPT: usize = 10;
+
 /// One member reached, or not.
 #[derive(Debug, Clone, Serialize)]
 pub struct PeerResult {
@@ -60,6 +88,7 @@ struct Inner {
     client: Mutex<Option<Arc<TorClient<PreferredRuntime>>>>,
     service: Mutex<Option<Arc<tor_hsservice::RunningOnionService>>>,
     events: Mutex<Vec<Event>>,
+    routes: Mutex<Vec<Route>>,
 }
 
 /// Tor for one open vault. Dropping it leaves the network.
@@ -86,6 +115,7 @@ impl Net {
             client: Mutex::new(None),
             service: Mutex::new(None),
             events: Mutex::new(vec![]),
+            routes: Mutex::new(vec![]),
         });
         let (i, state, cache) = (inner.clone(), dir.path().join("state"), dir.path().join("cache"));
         rt.spawn(async move {
@@ -118,11 +148,16 @@ impl Net {
         std::mem::take(&mut *self.inner.events.lock().unwrap())
     }
 
+    /// The last connections' paths, most recent first.
+    pub fn routes(&self) -> Vec<Route> {
+        self.inner.routes.lock().unwrap().clone()
+    }
+
     /// Joins an investigation with an invitation. Blocks until done.
     pub fn join(&self, code: &str) -> Result<Option<Received>, String> {
         let (address, token) = parse_invite(code).map_err(|e| e.to_string())?;
         self.wait_online(CONNECT_TIMEOUT)?;
-        self.block_on(session(self.inner.clone(), address, Ask::Join(token)))
+        self.block_on(session(self.inner.clone(), None, address, Ask::Join(token)))
     }
 
     /// Syncs an investigation with every member that can be reached. Blocks until done.
@@ -131,7 +166,7 @@ impl Net {
         let peers = self.inner.vault.lock().map_err(|_| "coffre indisponible")?.peers(inv).map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for (name, address) in peers {
-            let r = self.block_on(session(self.inner.clone(), address, Ask::Investigation(inv)));
+            let r = self.block_on(session(self.inner.clone(), Some(name.clone()), address, Ask::Investigation(inv)));
             out.push(match r {
                 Ok(received) => PeerResult { name, received, error: None },
                 Err(e) => PeerResult { name, received: None, error: Some(e) },
@@ -185,6 +220,7 @@ async fn run(inner: Arc<Inner>, secret: [u8; 32], state: std::path::PathBuf, cac
         let inner = inner.clone();
         tokio::spawn(async move {
             let Ok(stream) = req.accept(Connected::new_empty()).await else { return };
+            record(&inner, None, false, &stream);
             let bridge = SyncIoBridge::new(stream);
             let vault = inner.vault.clone();
             let r = tokio::task::spawn_blocking(move || serve_peer(&vault, bridge)).await;
@@ -199,16 +235,52 @@ async fn run(inner: Arc<Inner>, secret: [u8; 32], state: std::path::PathBuf, cac
     Ok(())
 }
 
-async fn session(inner: Arc<Inner>, address: String, ask: Ask) -> Result<Option<Received>, String> {
+async fn session(inner: Arc<Inner>, peer: Option<String>, address: String, ask: Ask) -> Result<Option<Received>, String> {
     let client = inner.client.lock().unwrap().clone().ok_or("Tor n'est pas prêt")?;
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, client.connect((address.as_str(), 1)))
         .await
         .map_err(|_| OFFLINE.to_string())?
         .map_err(|_| OFFLINE.to_string())?;
+    record(&inner, Some(peer.unwrap_or_else(|| "invitation".into())), true, &stream);
     let bridge = SyncIoBridge::new(stream);
     let vault = inner.vault.clone();
     tokio::task::spawn_blocking(move || sync_with(&vault, bridge, ask))
         .await
         .map_err(|_| "erreur interne".to_string())?
         .map_err(|e| e.to_string())
+}
+
+/// Notes the relays a connection goes through, looked up in the Tor directory.
+fn record(inner: &Inner, peer: Option<String>, outgoing: bool, stream: &arti_client::DataStream) {
+    let Some(hops) = hops_of(inner, stream) else { return };
+    let mut routes = inner.routes.lock().unwrap();
+    routes.insert(0, Route { peer, outgoing, at: chrono_now(), hops });
+    routes.truncate(ROUTES_KEPT);
+}
+
+fn hops_of(inner: &Inner, stream: &arti_client::DataStream) -> Option<Vec<Hop>> {
+    use tor_geoip::HasCountryCode;
+    use tor_proto::client::stream::ClientStreamCtrl;
+    let client = inner.client.lock().unwrap().clone()?;
+    let tunnel = stream.client_stream_ctrl()?.tunnel()?;
+    let path = tunnel.as_single_circ().ok()?.all_paths().into_iter().next()?;
+    let netdir = client.dirmgr().ok()?.timely_netdir().ok()?;
+    let hops = path
+        .hops()
+        .iter()
+        // a virtual hop is the far side of a rendezvous: nothing to show
+        .filter_map(|entry| entry.as_chan_target())
+        .map(|target| match netdir.by_ids(target) {
+            Some(relay) => Hop {
+                nickname: relay.rs().nickname().to_string(),
+                country: relay.country_code().map(|c| c.as_ref().to_string()),
+            },
+            None => Hop { nickname: "relais inconnu".into(), country: None },
+        })
+        .collect::<Vec<_>>();
+    (!hops.is_empty()).then_some(hops)
+}
+
+fn chrono_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }

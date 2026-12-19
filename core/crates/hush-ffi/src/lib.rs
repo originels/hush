@@ -23,12 +23,9 @@ pub struct HushVault {
 
 impl HushVault {
     fn new(vault: Vault) -> *mut HushVault {
+        // Tor is not started here: the app starts it ("tor_resume" or "set_sync") once it knows
+        // the Mac is on Wi-Fi, and pauses it when the network goes away.
         let hv = HushVault { vault: Arc::new(Mutex::new(vault)), net: Mutex::new(None) };
-        // sync was on when the vault was closed: back online, in the background
-        let on = hv.vault.lock().map(|v| v.sync_info().enabled).unwrap_or(false);
-        if on {
-            *hv.net.lock().unwrap() = hush_net::Net::start(hv.vault.clone()).ok().map(Arc::new);
-        }
         Box::into_raw(Box::new(hv))
     }
 
@@ -257,7 +254,8 @@ fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
             let info = hv.lock()?.sync_info();
             let net = hv.net.lock().unwrap();
             let events = net.as_ref().map(|n| n.take_events()).unwrap_or_default();
-            json!({ "enabled": info.enabled, "address": info.address, "tor": status(&net), "events": events })
+            let routes = net.as_ref().map(|n| n.routes()).unwrap_or_default();
+            json!({ "enabled": info.enabled, "chosen": info.chosen, "address": info.address, "tor": status(&net), "events": events, "routes": routes })
         }
         "set_sync" => {
             let on = r.get("on").and_then(Value::as_bool).unwrap_or(false);
@@ -268,6 +266,22 @@ fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
                 *net = Some(Arc::new(hush_net::Net::start(hv.vault.clone()).map_err(net_fail)?));
             }
             json!({ "enabled": on, "tor": status(&net) })
+        }
+        // leaves Tor without changing the setting: no network for now
+        "tor_pause" => {
+            hv.net.lock().unwrap().take();
+            json!({ "tor": { "state": "off" } })
+        }
+        // back on Tor if sync is on and Tor is not running (or gave up)
+        "tor_resume" => {
+            let on = hv.lock()?.sync_info().enabled;
+            let mut net = hv.net.lock().unwrap();
+            let failed = net.as_ref().is_some_and(|n| matches!(n.status(), hush_net::Status::Failed { .. }));
+            if on && (net.is_none() || failed) {
+                *net = None;
+                *net = Some(Arc::new(hush_net::Net::start(hv.vault.clone()).map_err(net_fail)?));
+            }
+            json!({ "tor": status(&net) })
         }
         "invite" => {
             let inv = u(r, "inv")?;

@@ -314,6 +314,14 @@ fn run(cli: Cli) -> Result<()> {
                     (None, None) => println!("{} : synchronisé, rien de nouveau de son côté", p.name),
                 }
             }
+            for r in net.routes().iter().rev() {
+                let hops: Vec<String> = r.hops.iter().map(|h| match &h.country {
+                    Some(c) => format!("{} ({})", h.nickname, c.to_uppercase()),
+                    None => h.nickname.clone(),
+                }).collect();
+                println!("  chemin vers {} : toi → {} → [relais cachés de l'autre côté] → {}",
+                    r.peer.as_deref().unwrap_or("?"), hops.join(" → "), r.peer.as_deref().unwrap_or("?"));
+            }
         }
         Cmd::Conflicts { file, investigation, item, theirs, ours } => {
             let mut v = open(&file, keyfile, &author)?;

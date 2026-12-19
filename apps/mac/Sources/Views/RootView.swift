@@ -96,6 +96,8 @@ struct Sidebar: View {
             }
 
             Spacer(minLength: 0)
+            SyncBar()
+                .padding(.horizontal, 8)
             VStack(spacing: 2) {
                 SidebarItem(title: "Réglages du coffre", symbol: "gearshape", selected: store.showSettings) { store.showSettings = true }
                 SidebarItem(title: "Verrouiller", symbol: "lock", selected: false) { store.close() }

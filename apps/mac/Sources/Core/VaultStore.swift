@@ -44,6 +44,10 @@ final class VaultStore: ObservableObject {
     @Published var syncNote: String?
     private var torTimer: Timer?
     private var lastAutoSync: Date?
+    /// When the last sync round ended, for the sync bar.
+    @Published private(set) var lastSync: Date?
+    private var lastTorTry: Date?
+    let network = NetworkWatch.shared
 
     @AppStorage("author") var author: String = NSFullUserName().split(separator: " ").first.map(String.init) ?? "moi"
 
@@ -61,8 +65,9 @@ final class VaultStore: ObservableObject {
         page = .home
         RecentVaults.add(h.url)
         reload()
-        if let first = investigations.first { open(first.uuid) }
         startTorWatch()
+        network.onChange = { [weak self] _ in self?.applyNetwork() }
+        applyNetwork()
     }
 
     func close() {
@@ -72,6 +77,9 @@ final class VaultStore: ObservableObject {
         tor = nil
         syncNote = nil
         lastAutoSync = nil
+        lastSync = nil
+        lastTorTry = nil
+        network.onChange = nil
         do { try handle?.close() } catch { self.error = error.localizedDescription }
         handle = nil
         meta = nil
@@ -103,6 +111,12 @@ final class VaultStore: ObservableObject {
         }
         // someone came by: new member, new address or new items
         if info.events.contains(where: { $0.error == nil }) { reload() }
+        // Tor gave up: try again every minute while on Wi-Fi
+        if info.tor.state == "failed", info.enabled, network.onWifi,
+           Date().timeIntervalSince(lastTorTry ?? .distantPast) > 60 {
+            lastTorTry = Date()
+            attempt { try h.call("tor_resume") }
+        }
         // online: sync at once, then every 5 minutes
         if info.tor.state == "online", !syncing,
            !wasOnline || Date().timeIntervalSince(lastAutoSync ?? .distantPast) > 300 {
@@ -110,10 +124,47 @@ final class VaultStore: ObservableObject {
         }
     }
 
+    /// Turns Tor sync on or off for this vault, and remembers it. Off: no Tor, nothing shared.
     func setTor(_ on: Bool) {
         guard let h = handle else { return }
         attempt { try h.call("set_sync", ["on": on]) }
         refreshTor()
+        applyNetwork()
+    }
+
+    /// Tor runs while the Mac is on Wi-Fi and sync is on, which it is by default until the user
+    /// turns it off. Off Wi-Fi, Tor is paused without changing the setting.
+    func applyNetwork() {
+        guard let h = handle else { return }
+        refreshTor()
+        guard let info = tor else { return }
+        if network.onWifi {
+            if !info.chosen {
+                attempt { try h.call("set_sync", ["on": true]) }
+            } else if info.enabled, info.tor.state == "off" || info.tor.state == "failed" {
+                lastTorTry = Date()
+                attempt { try h.call("tor_resume") }
+            }
+        } else if info.tor.state != "off" {
+            attempt { try h.call("tor_pause") }
+        }
+        refreshTor()
+    }
+
+    /// Where sync stands, for the bar.
+    enum SyncPhase: Equatable {
+        case off, noWifi, connecting, syncing, upToDate(Date?), failed(String)
+    }
+
+    var syncPhase: SyncPhase {
+        guard let info = tor else { return .connecting }
+        if info.chosen && !info.enabled { return .off }
+        if !network.onWifi { return .noWifi }
+        switch info.tor.state {
+        case "online": return syncing ? .syncing : .upToDate(lastSync)
+        case "failed": return .failed(info.tor.message ?? "Tor ne répond pas")
+        default: return .connecting
+        }
     }
 
     /// A one-time invitation into an investigation. Waits for Tor if it is still starting.
@@ -169,6 +220,7 @@ final class VaultStore: ObservableObject {
         } else if !quiet {
             syncNote = reached > 0 ? "Tout est à jour." : "Aucun autre membre joignable par Tor pour l'instant."
         }
+        lastSync = Date()
         reload()
     }
 

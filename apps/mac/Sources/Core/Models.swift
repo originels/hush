@@ -190,10 +190,39 @@ struct TorInfo: Decodable {
         let received: Received?
         let error: String?
     }
+    /// One relay of a Tor circuit.
+    struct Hop: Decodable, Hashable {
+        let nickname: String
+        /// Two-letter country code.
+        let country: String?
+    }
+    /// The relays one connection went through, our side only.
+    struct Route: Decodable, Hashable {
+        /// The member's name; none when someone came to us.
+        let peer: String?
+        let outgoing: Bool
+        let at: Int64
+        let hops: [Hop]
+    }
     let enabled: Bool
+    /// Sync was turned on or off at least once; until then the app turns it on by itself.
+    let chosen: Bool
     let address: String?
     let tor: Status
     let events: [Event]
+    let routes: [Route]
+
+    enum CodingKeys: String, CodingKey { case enabled, chosen, address, tor, events, routes }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        enabled = try c.decode(Bool.self, forKey: .enabled)
+        chosen = try c.decode(Bool.self, forKey: .chosen)
+        address = try c.decodeIfPresent(String.self, forKey: .address)
+        tor = try c.decode(Status.self, forKey: .tor)
+        events = try c.decode([Event].self, forKey: .events)
+        routes = try c.decodeIfPresent([Route].self, forKey: .routes) ?? []
+    }
 }
 
 /// One member reached during a sync, or not.

@@ -164,3 +164,19 @@ fn invitations_are_checked() {
     assert_eq!(a, format!("{addr}.onion"));
     assert_eq!(t, "b".repeat(24));
 }
+
+#[test]
+fn the_choice_to_sync_is_remembered() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v.hush");
+    let opts = || CreateOptions { name: "v".into(), credentials: None, kdf: KdfParams::insecure_fast(), author: "moi".into() };
+    let mut v = Vault::create(&path, opts()).unwrap();
+    // nothing chosen yet: the app may turn sync on by itself
+    assert!(!v.sync_info().chosen && !v.sync_info().enabled);
+    v.set_sync_enabled(false).unwrap();
+    v.save().unwrap();
+    drop(v);
+    // turned off once: it stays off, and says so after reopening
+    let v = Vault::open(&path, Unlock::None, "moi").unwrap();
+    assert!(v.sync_info().chosen && !v.sync_info().enabled);
+}

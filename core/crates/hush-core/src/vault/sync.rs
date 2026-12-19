@@ -44,6 +44,9 @@ pub struct SyncInfo {
     pub enabled: bool,
     /// `xxxx.onion`, once the service has been started once.
     pub address: Option<String>,
+    /// Whether sync was ever turned on or off for this vault. Until then the app turns it on by
+    /// itself; after that it follows the choice.
+    pub chosen: bool,
 }
 
 /// What a session asks for.
@@ -85,7 +88,7 @@ impl Vault {
     }
 
     pub fn sync_info(&self) -> SyncInfo {
-        SyncInfo { enabled: self.sync.enabled, address: self.sync.address.clone() }
+        SyncInfo { enabled: self.sync.enabled, address: self.sync.address.clone(), chosen: self.root.sync.is_some() }
     }
 
     /// Turns Tor sync on or off. The onion address is made once and kept.
