@@ -17,6 +17,15 @@ fn vault(path: &Path, password: Option<&str>, author: &str) -> Vault {
     .unwrap()
 }
 
+/// A copy by file is for reading: renard lets hibou in as a writer, and sends the decision.
+fn let_in(a: &mut Vault, b: &mut Vault, inv: uuid::Uuid, dir: &Path) {
+    let key = b.identity().unwrap().key;
+    a.admit_member(inv, &key, "hibou", Role::Writer).unwrap();
+    let p = dir.join("entree.hush");
+    let code = a.share(inv, &p, KdfParams::insecure_fast()).unwrap();
+    b.receive(&p, &code).unwrap();
+}
+
 fn title(v: &mut Vault, inv: uuid::Uuid, item: uuid::Uuid) -> String {
     v.item(inv, item).unwrap().title
 }
@@ -88,6 +97,7 @@ fn changes_on_both_sides_are_merged() {
     let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
     let mut b = vault(&dir.path().join("hibou.hush"), Some("pw hibou"), "hibou");
     b.receive(&p1, &code).unwrap();
+    let_in(&mut a, &mut b, inv, dir.path());
 
     // hibou: a new person, a longer note
     let person = b.add_item(inv, NewItem::entity("person", "Jean Exemple")).unwrap();
@@ -137,6 +147,7 @@ fn the_same_field_changed_twice_waits_for_a_choice() {
     let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
     let mut b = vault(&dir.path().join("hibou.hush"), Some("pw hibou"), "hibou");
     b.receive(&p1, &code).unwrap();
+    let_in(&mut a, &mut b, inv, dir.path());
 
     a.update_item(inv, d, |i| i.title = "exemple.org".into()).unwrap();
     a.save().unwrap();
@@ -175,6 +186,7 @@ fn a_deleted_item_changed_elsewhere_comes_back() {
     let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
     let mut b = vault(&dir.path().join("hibou.hush"), None, "hibou");
     b.receive(&p1, &code).unwrap();
+    let_in(&mut a, &mut b, inv, dir.path());
     a.delete_item(inv, d).unwrap();
     a.save().unwrap();
     b.update_item(inv, d, |i| i.source = Some("whois".into())).unwrap();
@@ -199,6 +211,7 @@ fn unencrypted_and_encrypted_vaults_can_share() {
     let hibou = dir.path().join("hibou.hush");
     let mut b = vault(&hibou, Some("pw hibou"), "hibou");
     b.receive(&p1, &code).unwrap();
+    let_in(&mut a, &mut b, inv, dir.path());
     b.update_item(inv, d, |i| i.title = "exemple.com (vérifié)".into()).unwrap();
     b.save().unwrap();
     assert!(!std::fs::read(&hibou).unwrap().windows(7).any(|w| w == b"exemple"), "encrypted at hibou's");

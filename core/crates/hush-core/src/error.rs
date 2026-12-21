@@ -23,6 +23,9 @@ pub enum Error {
     Invalid(String),
     #[error("{0}")]
     Refused(String),
+    /// The link has a waiting room: someone has to let you in.
+    #[error("{0}")]
+    Waiting(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
@@ -43,6 +46,7 @@ impl Error {
             Error::NotFound(_) => "not_found",
             Error::Invalid(_) => "invalid",
             Error::Refused(_) => "refused",
+            Error::Waiting(_) => "waiting",
             Error::Io(_) => "io",
             Error::Json(_) => "json",
         }

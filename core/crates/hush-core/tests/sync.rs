@@ -66,9 +66,11 @@ fn an_invitation_brings_the_investigation_and_makes_a_member() {
     let hibou_member = hibou.lock().unwrap().investigation(inv).unwrap().members;
     assert!(hibou_member.iter().any(|m| m.name == "hibou" && m.onion.is_some()), "hibou's copy knows it too");
 
-    // the invitation works once
-    let (again, _) = session(&hibou, &renard, Ask::Join(token));
-    assert!(matches!(again, Err(Error::Refused(_))), "{again:?}");
+    // hibou coming back through it is fine, but the link was for one person
+    assert!(session(&hibou, &renard, Ask::Join(token.clone())).0.is_ok());
+    let loutre = vault(&dir.path().join("loutre.hush"), None, "loutre");
+    let (again, _) = session(&loutre, &renard, Ask::Join(token));
+    assert!(matches!(&again, Err(Error::Refused(m)) if m == "Ce lien n'est plus valable"), "{again:?}");
 }
 
 #[test]

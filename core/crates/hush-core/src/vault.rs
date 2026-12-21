@@ -20,10 +20,12 @@ use crate::model::*;
 use crate::shamir;
 use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
+mod gov;
 mod share;
 mod sign;
 mod sync;
-pub use sync::{parse_invite, serve_peer, sync_with, Ask, SyncInfo};
+pub use gov::{decision_id, replay, Claim, Gov, Pending, CLAIM_DELAY_DAYS};
+pub use sync::{parse_invite, serve_peer, sync_with, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use share::{normalize_code, Outcome, Received};
 pub use sign::{fingerprint, IdentityInfo, Trust};
 
@@ -202,6 +204,10 @@ pub struct Vault {
     /// Item object → its encoding-independent digest.
     digests: HashMap<Id, [u8; 32]>,
     trust: HashMap<Id, Trust>,
+    /// Who is in each investigation, for the log it was computed from.
+    govs: HashMap<Uuid, (Option<Id>, Gov)>,
+    /// For tests: the date decisions are made at.
+    clock: Option<DateTime<Utc>>,
 }
 
 /// Reads what the header says, without a password.
@@ -381,6 +387,8 @@ impl Vault {
             sync: SyncState::default(),
             digests: HashMap::new(),
             trust: HashMap::new(),
+            govs: HashMap::new(),
+            clock: None,
         }
     }
 
@@ -521,6 +529,7 @@ impl Vault {
         };
         self.work.insert(uuid, Work { tree, head: None, actions: vec![act("create", None, &title)] });
         self.commit_inv(uuid, VersionKind::Auto, String::new(), None)?;
+        self.genesis(uuid)?;
         Ok(uuid)
     }
 
@@ -537,7 +546,9 @@ impl Vault {
         summary: Option<String>,
         tags: Option<Vec<String>>,
     ) -> Result<()> {
-        let w = self.load(inv)?;
+        // renaming and the status are the admins'; the summary and tags, every writer's
+        self.require(inv, if title.is_some() || status.is_some() { Role::Admin } else { Role::Writer })?;
+        let w = self.edit(inv)?;
         if let Some(t) = title {
             w.actions.push(act("rename", None, &t));
             w.tree.title = t;
@@ -567,7 +578,7 @@ impl Vault {
 
     /// A checkpoint: freezes the investigation with a message.
     pub fn checkpoint(&mut self, inv: Uuid, message: impl Into<String>) -> Result<Id> {
-        self.load(inv)?;
+        self.edit(inv)?;
         let id = self.commit_inv(inv, VersionKind::Checkpoint, message.into(), None)?;
         self.write_root()?;
         Ok(id)
@@ -613,7 +624,7 @@ impl Vault {
     }
 
     fn insert_item(&mut self, inv: Uuid, item: Item, op: &str) -> Result<Uuid> {
-        self.load(inv)?;
+        self.edit(inv)?;
         let id = self.put_json(Some(inv), kind::ITEM, &item)?;
         let w = self.work.get_mut(&inv).unwrap();
         w.tree.items.insert(item.uuid, id);
@@ -623,7 +634,7 @@ impl Vault {
 
     /// Stores a file in pieces of 1 MiB; a 1 GB video never sits whole in memory.
     pub fn add_file(&mut self, inv: Uuid, name: &str, mime: &str, mut reader: impl Read, folder: Option<Uuid>) -> Result<Uuid> {
-        self.load(inv)?;
+        self.edit(inv)?;
         let mut chunks = Vec::new();
         let mut size = 0u64;
         let mut hasher = Sha256::new();
@@ -733,7 +744,7 @@ impl Vault {
 
     /// Moves an item to the vault's trash.
     pub fn delete_item(&mut self, inv: Uuid, uuid: Uuid) -> Result<()> {
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         let id = w.tree.items.remove(&uuid).ok_or_else(|| Error::NotFound(format!("élément {uuid}")))?;
         w.tree.trash.insert(uuid, id);
         w.actions.push(act("delete", Some(uuid), ""));
@@ -741,7 +752,7 @@ impl Vault {
     }
 
     pub fn restore_item(&mut self, inv: Uuid, uuid: Uuid) -> Result<()> {
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         let id = w.tree.trash.remove(&uuid).ok_or_else(|| Error::NotFound(format!("élément {uuid} dans la corbeille")))?;
         w.tree.items.insert(uuid, id);
         w.actions.push(act("undelete", Some(uuid), ""));
@@ -786,7 +797,7 @@ impl Vault {
 
     /// Moves a card on the graph.
     pub fn move_card(&mut self, inv: Uuid, uuid: Uuid, x: f64, y: f64) -> Result<()> {
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         if !w.tree.items.contains_key(&uuid) {
             return Err(Error::NotFound(format!("élément {uuid}")));
         }
@@ -803,7 +814,7 @@ impl Vault {
     /// Changes what an arrow says.
     pub fn relabel_link(&mut self, inv: Uuid, from: Uuid, to: Uuid, label: impl Into<String>) -> Result<()> {
         let label = label.into();
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         let l = w
             .tree
             .links
@@ -819,7 +830,7 @@ impl Vault {
 
     /// Turns an arrow around.
     pub fn reverse_link(&mut self, inv: Uuid, from: Uuid, to: Uuid) -> Result<()> {
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         let i = w
             .tree
             .links
@@ -837,7 +848,7 @@ impl Vault {
     }
 
     pub fn unlink(&mut self, inv: Uuid, from: Uuid, to: Uuid) -> Result<()> {
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         let before = w.tree.links.len();
         w.tree.links.retain(|l| !(l.from == from && l.to == to));
         if w.tree.links.len() != before {
@@ -954,7 +965,7 @@ impl Vault {
     /// Puts the investigation back as it was. Nothing is lost: this is a new version.
     pub fn restore(&mut self, inv: Uuid, version: Id) -> Result<Id> {
         let tree = self.tree_at(inv, version)?;
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         w.tree = tree;
         w.actions.push(act("restore", None, &version.short()));
         let id = self.commit_inv(inv, VersionKind::Restore, format!("restauration de {}", version.short()), None)?;
@@ -963,6 +974,23 @@ impl Vault {
     }
 
     // ── internals ────────────────────────────────────────────────────────────
+
+    /// The investigation, to change it: only for people allowed to write.
+    fn edit(&mut self, inv: Uuid) -> Result<&mut Work> {
+        self.require(inv, Role::Writer)?;
+        self.load(inv)
+    }
+
+    /// For tests: decisions are made at this date (None: now).
+    #[doc(hidden)]
+    pub fn set_clock(&mut self, at: Option<DateTime<Utc>>) {
+        self.clock = at;
+        self.govs.clear();
+    }
+
+    fn now(&self) -> DateTime<Utc> {
+        self.clock.unwrap_or_else(Utc::now)
+    }
 
     fn load(&mut self, inv: Uuid) -> Result<&mut Work> {
         if !self.work.contains_key(&inv) {
@@ -1018,10 +1046,10 @@ impl Vault {
         let w = self.work.get_mut(&inv).unwrap();
         w.head = Some(vid);
         w.actions.clear();
-        let tags = self.root.investigations.get(&inv).map(|r| r.tags.clone()).unwrap_or_default();
+        let (tags, log) = self.root.investigations.get(&inv).map(|r| (r.tags.clone(), r.log)).unwrap_or_default();
         self.root
             .investigations
-            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags });
+            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags, log });
         self.root_dirty = true;
         Ok(vid)
     }

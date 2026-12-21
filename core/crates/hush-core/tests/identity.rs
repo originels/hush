@@ -77,9 +77,12 @@ fn signatures_hold_in_every_copy_and_members_add_up() {
     a.add_file(inv, "whois.txt", "text/plain", &b"Registrar: Exemple"[..], None).unwrap();
     a.save().unwrap();
 
+    // a copy by file is for reading; to write, hibou has to be let in (with its key)
+    let mut b = vault(&dir.path().join("hibou.hush"), Some("pw"), "hibou");
+    let hibou = b.identity().unwrap().key;
+    a.admit_member(inv, &hibou, "hibou", Role::Writer).unwrap();
     let p1 = dir.path().join("p1.hush");
     let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
-    let mut b = vault(&dir.path().join("hibou.hush"), Some("pw"), "hibou");
     b.receive(&p1, &code).unwrap();
     assert!(b.history(inv).unwrap().iter().all(|v| v.trust == Trust::Verified), "renard's versions check out at hibou's");
 

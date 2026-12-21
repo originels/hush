@@ -18,6 +18,8 @@ pub mod kind {
     pub const KEYRING: u8 = 7;
     pub const IDENTITY: u8 = 8;
     pub const SYNC: u8 = 9;
+    /// The signed decisions of an investigation: admissions, roles, exclusions…
+    pub const LOG: u8 = 10;
 }
 
 /// A stored file: its pieces of at most 1 MiB.
@@ -169,16 +171,165 @@ pub struct SyncState {
     pub onion_secret: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
-    #[serde(default)]
+    /// One-time invitations of the first versions; turned into links when the vault opens.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub invites: Vec<Invite>,
+    /// Invitation links this vault made, and guards: only it admits people through them.
+    #[serde(default)]
+    pub links: Vec<InviteLink>,
+    /// People waiting at a link's door.
+    #[serde(default)]
+    pub requests: Vec<JoinRequest>,
+    #[serde(default)]
+    pub alerts: Vec<Alert>,
 }
 
-/// A one-time invitation into an investigation. Only the token's hash is kept.
+/// A one-time invitation of the first versions. Only the token's hash is kept.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Invite {
     pub investigation: Uuid,
     pub token_hash: String,
     pub expires: DateTime<Utc>,
+}
+
+/// What someone has the right to do in an investigation, from least to most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Reads, syncs to receive, leaves.
+    Reader,
+    /// Also writes, makes checkpoints, settles conflicts.
+    Writer,
+    /// Also invites readers and writers, changes their role, excludes them, renames the investigation.
+    Admin,
+    /// One person: everything, names admins, hands the investigation over.
+    Owner,
+}
+
+impl Role {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Role::Reader => "lecteur",
+            Role::Writer => "rédacteur",
+            Role::Admin => "admin",
+            Role::Owner => "propriétaire",
+        }
+    }
+}
+
+/// A seat in the first decision of an investigation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Seat {
+    pub key: String,
+    pub name: String,
+    pub role: Role,
+}
+
+/// What a decision does.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Act {
+    /// The first decision: who is there, with which role. Written by the owner.
+    Genesis { members: Vec<Seat> },
+    /// Someone comes in, through a link or by hand.
+    Admit {
+        key: String,
+        name: String,
+        role: Role,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<String>,
+    },
+    SetRole { key: String, role: Role },
+    Exclude { key: String },
+    /// The signer leaves.
+    Leave,
+    /// The owner hands the investigation over; they become admin.
+    Transfer { key: String },
+    /// A second admin agrees with an exclusion waiting for one.
+    Approve { decision: String },
+    Policy { two_admins: bool },
+    /// Who may claim the investigation if the owner disappears, and after how many days.
+    Successor {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+        days: u32,
+    },
+    /// The owner is still there.
+    Alive,
+    /// The successor claims the investigation.
+    Claim,
+}
+
+/// A signed decision about who is in an investigation. Every copy checks it and replays them all.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Decision {
+    pub investigation: Uuid,
+    /// The decisions the signer knew of (their ids), as Git parents: the order does not rest on clocks.
+    pub prev: Vec<String>,
+    /// Public key, hex.
+    pub signer: String,
+    pub date: DateTime<Utc>,
+    pub act: Act,
+    /// Ed25519 signature of the id, base64.
+    pub sig: String,
+}
+
+/// A password on a link: Argon2id of it, with its salt (base64).
+#[derive(Clone, Serialize, Deserialize)]
+pub struct LinkPassword {
+    pub salt: String,
+    pub hash: String,
+}
+
+/// An invitation link into an investigation. Its settings live only in the vault that made it.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct InviteLink {
+    pub id: String,
+    pub investigation: Uuid,
+    /// Only the token's hash is needed to recognise it.
+    pub token_hash: String,
+    /// The whole link, to copy it again (none for invitations of the first versions).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    pub name: String,
+    pub role: Role,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<LinkPassword>,
+    pub max_uses: u32,
+    pub uses: u32,
+    pub expires: DateTime<Utc>,
+    #[serde(default)]
+    pub waiting_room: bool,
+    /// Wrong passwords in a row.
+    #[serde(default)]
+    pub failed: u32,
+    #[serde(default)]
+    pub locked: bool,
+    #[serde(default)]
+    pub revoked: bool,
+    pub created: DateTime<Utc>,
+}
+
+/// Someone who came through a link with a waiting room.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct JoinRequest {
+    pub link: String,
+    pub investigation: Uuid,
+    pub key: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub onion: Option<String>,
+    pub at: DateTime<Utc>,
+    #[serde(default)]
+    pub accepted: bool,
+}
+
+/// Something the guard of a link should know.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Alert {
+    pub at: DateTime<Utc>,
+    pub investigation: Uuid,
+    pub message: String,
 }
 
 /// Who writes in this vault: a name and a signing key, made on this device. Never leaves the vault.
@@ -258,6 +409,9 @@ pub struct InvRef {
     /// Milestones (tags): name → version.
     #[serde(default)]
     pub tags: BTreeMap<String, Id>,
+    /// The signed decisions (a `Vec<Decision>`, kind LOG, sealed with the investigation's key).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log: Option<Id>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

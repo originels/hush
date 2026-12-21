@@ -129,7 +129,15 @@ impl Vault {
             pkg.keyring_dirty = true;
             let map = pkg.import_history(self, inv, r.head)?;
             let tags = r.tags.iter().filter_map(|(n, id)| map.get(id).map(|m| (n.clone(), *m))).collect();
-            pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title.clone(), status: r.status, tags });
+            // the decisions travel with the versions: who is in, with which role
+            let log = match r.log {
+                Some(id) => {
+                    let decisions: Vec<Decision> = self.get_json(id, kind::LOG)?;
+                    Some(pkg.put_json(Some(inv), kind::LOG, &decisions)?)
+                }
+                None => None,
+            };
+            pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title.clone(), status: r.status, tags, log });
             pkg.root_dirty = true;
             pkg.write_root()
         })();
@@ -183,17 +191,31 @@ impl Vault {
                     self.keyring_dirty = true;
                 }
             }
+            let their_log: Vec<Decision> = match r.log {
+                Some(id) => pkg.get_json(id, kind::LOG)?,
+                None => vec![],
+            };
             let map = self.import_history(&mut pkg, inv, r.head)?;
             let theirs = map[&r.head];
             let tags: Vec<(String, Id)> = r.tags.iter().filter_map(|(n, id)| map.get(id).map(|m| (n.clone(), *m))).collect();
             let received = if known {
+                // the decisions first: a version is judged by who is in now
+                self.merge_log(inv, their_log)?;
+                let ours = self.root.investigations[&inv].head;
+                self.check_incoming(inv, theirs, Some(ours))?;
                 self.merge_into(inv, theirs)?
             } else {
                 let tree = self.tree_at(inv, theirs)?;
                 self.root.investigations.insert(
                     inv,
-                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default() },
+                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None },
                 );
+                self.merge_log(inv, their_log)?;
+                if let Err(e) = self.check_incoming(inv, theirs, None) {
+                    self.root.investigations.remove(&inv);
+                    self.govs.remove(&inv);
+                    return Err(e);
+                }
                 self.work.remove(&inv);
                 self.root_dirty = true;
                 Received {
@@ -218,7 +240,7 @@ impl Vault {
 
     /// Settles a conflict: keep this copy's version of the item, or take the other one.
     pub fn resolve_conflict(&mut self, inv: Uuid, item: Uuid, take_theirs: bool) -> Result<()> {
-        let w = self.load(inv)?;
+        let w = self.edit(inv)?;
         let pos = w.tree.conflicts.iter().position(|c| c.item == item).ok_or_else(|| Error::NotFound("conflit".into()))?;
         let c = w.tree.conflicts.remove(pos);
         if take_theirs {
@@ -347,7 +369,7 @@ impl Vault {
 
     // ── merging ──────────────────────────────────────────────────────────────
 
-    fn ancestors(&mut self, start: Id) -> Result<HashSet<Id>> {
+    pub(super) fn ancestors(&mut self, start: Id) -> Result<HashSet<Id>> {
         let mut seen = HashSet::new();
         let mut queue = VecDeque::from([start]);
         while let Some(id) = queue.pop_front() {
@@ -376,7 +398,9 @@ impl Vault {
         }
         let other = self.ancestors(theirs)?;
         let t = self.tree_at(inv, theirs)?;
-        if other.contains(&ours) {
+        // a reader writes nothing: what only its copy has is its own merges, which add nothing
+        let reader = self.my_role(inv)? == Some(Role::Reader) && !self.governance(inv)?.open;
+        if other.contains(&ours) || reader {
             // only they changed: move forward
             let r = self.root.investigations.get_mut(&inv).unwrap();
             r.head = theirs;
