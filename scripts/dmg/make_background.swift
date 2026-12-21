@@ -57,7 +57,7 @@ brandWord.draw(at: NSPoint(x: bx + markSize + gap, y: by + (markSize - brandWord
 // Title.
 let title: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 24, weight: .bold), .foregroundColor: text,
                                             .paragraphStyle: center, .kern: -0.3]
-("Glisse Hush dans Applications" as NSString).draw(in: NSRect(x: 0, y: H - 100, width: W, height: 34), withAttributes: title)
+("Drag Hush to Applications" as NSString).draw(in: NSRect(x: 0, y: H - 100, width: W, height: 34), withAttributes: title)
 
 // The arrow between the two icons is a link of the graph: it starts at a blue point,
 // curves over in dots and ends in an arrowhead.
@@ -75,10 +75,10 @@ head.lineWidth = 3; head.lineCapStyle = .round; head.lineJoinStyle = .round; hea
 
 // Footer.
 let sub: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12.5), .foregroundColor: secondary, .paragraphStyle: center]
-("Puis ouvre Hush depuis le dossier Applications." as NSString).draw(in: NSRect(x: 0, y: 66, width: W, height: 18), withAttributes: sub)
+("Then open Hush from Applications. Encrypted investigations, shared over Tor." as NSString).draw(in: NSRect(x: 0, y: 66, width: W, height: 18), withAttributes: sub)
 let tag: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedSystemFont(ofSize: 11, weight: .medium), .foregroundColor: muted,
                                           .paragraphStyle: center]
-("enquêtes chiffrées · versionnées · partagées par Tor" as NSString).draw(in: NSRect(x: 0, y: 28, width: W, height: 16), withAttributes: tag)
+("github.com/originels/hush" as NSString).draw(in: NSRect(x: 0, y: 28, width: W, height: 16), withAttributes: tag)
 
 NSGraphicsContext.restoreGraphicsState()
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
