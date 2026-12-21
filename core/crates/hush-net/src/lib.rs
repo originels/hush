@@ -1,7 +1,8 @@
 //! Tor for Hush (docs/SYNC.md, step 3).
 //!
-//! While sync is on, the open vault answers at its own `.onion` address, and reaches the other
-//! members at theirs. Nothing about Tor is kept on disk: the onion key lives in the vault, Arti's
+//! While sync is on, each investigation shared with others answers at its own `.onion` address
+//! (so nobody can tell two investigations live in the same vault), and reaches the other members
+//! at theirs. The vault's own address stays open for investigations shared before that. Nothing about Tor is kept on disk: the onion key lives in the vault, Arti's
 //! keys stay in memory, and its directory cache sits in a temporary folder removed on close.
 //! The protocol itself is in hush-core (`sync_with`, `serve_peer`).
 
@@ -12,7 +13,9 @@ use arti_client::config::onion_service::OnionServiceConfigBuilder;
 use arti_client::config::TorClientConfigBuilder;
 use arti_client::TorClient;
 use futures::StreamExt;
-use hush_core::{parse_invite, serve_peer, sync_with, Ask, Received, Vault};
+use std::collections::HashMap;
+
+use hush_core::{parse_invite, serve_peer_at, sync_with, Ask, Door, Received, Vault};
 use uuid::Uuid;
 use safelog::DisplayRedacted;
 use serde::Serialize;
@@ -86,7 +89,8 @@ struct Inner {
     vault: Arc<Mutex<Vault>>,
     status: Mutex<Status>,
     client: Mutex<Option<Arc<TorClient<PreferredRuntime>>>>,
-    service: Mutex<Option<Arc<tor_hsservice::RunningOnionService>>>,
+    /// The open addresses: the vault's (None) and one per shared investigation.
+    services: Mutex<HashMap<Option<Uuid>, Arc<tor_hsservice::RunningOnionService>>>,
     events: Mutex<Vec<Event>>,
     routes: Mutex<Vec<Route>>,
 }
@@ -113,7 +117,7 @@ impl Net {
             vault,
             status: Mutex::new(Status::Starting),
             client: Mutex::new(None),
-            service: Mutex::new(None),
+            services: Mutex::new(HashMap::new()),
             events: Mutex::new(vec![]),
             routes: Mutex::new(vec![]),
         });
@@ -157,12 +161,25 @@ impl Net {
     pub fn join(&self, code: &str) -> Result<Option<Received>, String> {
         let (address, token) = parse_invite(code).map_err(|e| e.to_string())?;
         self.wait_online(CONNECT_TIMEOUT)?;
-        self.block_on(session(self.inner.clone(), None, address, Ask::Join(token)))
+        let r = self.block_on(session(self.inner.clone(), None, address, Ask::Join(token)));
+        // in: the investigation's own address opens, so the others can reach us
+        self.refresh()?;
+        r
+    }
+
+    /// Opens the addresses of investigations newly shared (a link made, someone let in).
+    pub fn refresh(&self) -> Result<(), String> {
+        if self.inner.client.lock().unwrap().is_none() {
+            return Ok(()); // still starting: every address opens once Tor is there
+        }
+        let _rt = self.rt.as_ref().unwrap().enter();
+        open_doors(&self.inner)
     }
 
     /// Syncs an investigation with every member that can be reached. Blocks until done.
     pub fn sync(&self, inv: Uuid) -> Result<Vec<PeerResult>, String> {
         self.wait_online(CONNECT_TIMEOUT)?;
+        self.refresh()?;
         let peers = self.inner.vault.lock().map_err(|_| "coffre indisponible")?.peers(inv).map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for (name, address) in peers {
@@ -182,7 +199,7 @@ impl Net {
 
 impl Drop for Net {
     fn drop(&mut self) {
-        self.inner.service.lock().unwrap().take();
+        self.inner.services.lock().unwrap().clear();
         self.inner.client.lock().unwrap().take();
         if let Some(rt) = self.rt.take() {
             rt.shutdown_background();
@@ -201,38 +218,69 @@ async fn run(inner: Arc<Inner>, secret: [u8; 32], state: std::path::PathBuf, cac
     let config = b.build().map_err(|e| e.to_string())?;
     let client = TorClient::create_bootstrapped(config).await.map_err(|e| format!("Tor : {e}"))?;
 
-    let keypair = tor_llcrypto::pk::ed25519::Keypair::from_bytes(&secret);
+    *inner.client.lock().unwrap() = Some(client);
+    let address = launch(&inner, Door::Vault, &secret)?;
+    inner.vault.lock().map_err(|_| "coffre indisponible")?.set_onion_address(&address).map_err(|e| e.to_string())?;
+    open_doors(&inner)?;
+    *inner.status.lock().unwrap() = Status::Online { address };
+    Ok(())
+}
+
+/// Opens one address per shared investigation that has none open yet.
+fn open_doors(inner: &Arc<Inner>) -> Result<(), String> {
+    let doors = inner.vault.lock().map_err(|_| "coffre indisponible")?.doors().map_err(|e| e.to_string())?;
+    for (inv, seed) in doors {
+        if !inner.services.lock().unwrap().contains_key(&Some(inv)) {
+            launch(inner, Door::Investigation(inv), &seed)?;
+        }
+    }
+    Ok(())
+}
+
+/// Opens an onion service with this seed, and answers what comes in at it. Returns its address.
+fn launch(inner: &Arc<Inner>, door: Door, seed: &[u8; 32]) -> Result<String, String> {
+    let client = inner.client.lock().unwrap().clone().ok_or("Tor n'est pas prêt")?;
+    let keypair = tor_llcrypto::pk::ed25519::Keypair::from_bytes(seed);
     let hsid = tor_hscrypto::pk::HsIdKeypair::from(tor_llcrypto::pk::ed25519::ExpandedKeypair::from(&keypair));
+    let nickname = match door {
+        Door::Vault => "hush".to_string(),
+        Door::Investigation(inv) => format!("hush-{}", &inv.simple().to_string()[..16]),
+    };
     let svc = OnionServiceConfigBuilder::default()
-        .nickname("hush".parse().map_err(|_| "nom de service")?)
+        .nickname(nickname.parse().map_err(|_| "nom de service")?)
         .build()
         .map_err(|e| e.to_string())?;
     let (running, requests) =
         client.launch_onion_service_with_hsid(svc, hsid).map_err(|e| format!("Tor : {e}"))?.ok_or("service désactivé")?;
     let address = running.onion_address().ok_or("adresse inconnue")?.display_unredacted().to_string();
-    inner.vault.lock().map_err(|_| "coffre indisponible")?.set_onion_address(&address).map_err(|e| e.to_string())?;
-    *inner.client.lock().unwrap() = Some(client);
-    *inner.service.lock().unwrap() = Some(running);
-    *inner.status.lock().unwrap() = Status::Online { address };
+    let key = match door {
+        Door::Vault => None,
+        Door::Investigation(inv) => Some(inv),
+    };
+    inner.services.lock().unwrap().insert(key, running);
 
-    let mut streams = Box::pin(tor_hsservice::handle_rend_requests(requests));
-    while let Some(req) = streams.next().await {
-        let inner = inner.clone();
-        tokio::spawn(async move {
-            let Ok(stream) = req.accept(Connected::new_empty()).await else { return };
-            record(&inner, None, false, &stream);
-            let bridge = SyncIoBridge::new(stream);
-            let vault = inner.vault.clone();
-            let r = tokio::task::spawn_blocking(move || serve_peer(&vault, bridge)).await;
-            let event = match r {
-                Ok(Ok(received)) => Event { received, error: None },
-                Ok(Err(e)) => Event { received: None, error: Some(e.to_string()) },
-                Err(_) => Event { received: None, error: Some("erreur interne".into()) },
-            };
-            inner.events.lock().unwrap().push(event);
-        });
-    }
-    Ok(())
+    let inner = inner.clone();
+    tokio::spawn(async move {
+        let mut streams = Box::pin(tor_hsservice::handle_rend_requests(requests));
+        while let Some(req) = streams.next().await {
+            let inner = inner.clone();
+            tokio::spawn(async move {
+                let Ok(stream) = req.accept(Connected::new_empty()).await else { return };
+                record(&inner, None, false, &stream);
+                let bridge = SyncIoBridge::new(stream);
+                let vault = inner.vault.clone();
+                // what is asked must match the address it was asked at
+                let r = tokio::task::spawn_blocking(move || serve_peer_at(&vault, bridge, door)).await;
+                let event = match r {
+                    Ok(Ok(received)) => Event { received, error: None },
+                    Ok(Err(e)) => Event { received: None, error: Some(e.to_string()) },
+                    Err(_) => Event { received: None, error: Some("erreur interne".into()) },
+                };
+                inner.events.lock().unwrap().push(event);
+            });
+        }
+    });
+    Ok(address)
 }
 
 async fn session(inner: Arc<Inner>, peer: Option<String>, address: String, ask: Ask) -> Result<Option<Received>, String> {
@@ -283,4 +331,21 @@ fn hops_of(inner: &Inner, stream: &arti_client::DataStream) -> Option<Vec<Hop>> 
 
 fn chrono_now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    /// The core computes each investigation's address on its own (to put it in links before Tor
+    /// is up): it must be the one Tor will answer at.
+    #[test]
+    fn the_core_computes_the_address_tor_uses() {
+        use safelog::DisplayRedacted;
+        for seed in [[1u8; 32], [42; 32], [200; 32]] {
+            let keypair = tor_llcrypto::pk::ed25519::Keypair::from_bytes(&seed);
+            let hsid = tor_hscrypto::pk::HsIdKeypair::from(tor_llcrypto::pk::ed25519::ExpandedKeypair::from(&keypair));
+            let id: tor_hscrypto::pk::HsId = tor_hscrypto::pk::HsIdKey::from(&hsid).id();
+            let tor = id.display_unredacted().to_string();
+            assert_eq!(hush_core::onion_address(keypair.verifying_key().as_bytes()), tor);
+        }
+    }
 }

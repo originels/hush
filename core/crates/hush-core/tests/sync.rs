@@ -28,11 +28,26 @@ fn vault(path: &Path, password: Option<&str>, author: &str) -> Mutex<Vault> {
 /// Runs one session: `client` asks, `server` answers.
 fn session(client: &Mutex<Vault>, server: &Mutex<Vault>, ask: Ask) -> (Result<Option<Received>>, Result<Option<Received>>) {
     let (a, b) = UnixStream::pair().unwrap();
+    let at = door(server, &ask);
     thread::scope(|s| {
-        let srv = s.spawn(|| serve_peer(server, b));
+        let srv = s.spawn(|| serve_peer_at(server, b, at));
         let cli = sync_with(client, a, ask);
         (cli, srv.join().unwrap())
     })
+}
+
+/// The address a session goes to: the investigation's own, found from the link for a token.
+fn door(server: &Mutex<Vault>, ask: &Ask) -> Door {
+    match ask {
+        Ask::Investigation(inv) => Door::Investigation(*inv),
+        Ask::Join(token) => {
+            let v = server.lock().unwrap();
+            v.investigations()
+                .into_iter()
+                .find(|i| v.links(i.uuid).iter().any(|l| l.code.as_deref().is_some_and(|c| c.ends_with(token.as_str()))))
+                .map_or(Door::Vault, |i| Door::Investigation(i.uuid))
+        }
+    }
 }
 
 fn titles(v: &Mutex<Vault>, inv: uuid::Uuid) -> Vec<String> {

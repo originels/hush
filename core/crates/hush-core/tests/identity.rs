@@ -54,7 +54,7 @@ fn every_new_version_is_signed() {
     v.update_item(inv, d, |i| i.starred = true).unwrap();
     v.save().unwrap();
     v.checkpoint(inv, "premier point").unwrap();
-    let key = v.identity().unwrap().key;
+    let key = v.identity_for(inv).unwrap().key;
     let h = v.history(inv).unwrap();
     assert_eq!(h.len(), 4);
     for ver in &h {
@@ -77,13 +77,16 @@ fn signatures_hold_in_every_copy_and_members_add_up() {
     a.add_file(inv, "whois.txt", "text/plain", &b"Registrar: Exemple"[..], None).unwrap();
     a.save().unwrap();
 
-    // a copy by file is for reading; to write, hibou has to be let in (with its key)
-    let mut b = vault(&dir.path().join("hibou.hush"), Some("pw"), "hibou");
-    let hibou = b.identity().unwrap().key;
-    a.admit_member(inv, &hibou, "hibou", Role::Writer).unwrap();
+    // a copy by file is for reading; to write, hibou has to be let in (with its key there)
     let p1 = dir.path().join("p1.hush");
     let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
+    let mut b = vault(&dir.path().join("hibou.hush"), Some("pw"), "hibou");
     b.receive(&p1, &code).unwrap();
+    let hibou = b.identity_for(inv).unwrap().key;
+    a.admit_member(inv, &hibou, "hibou", Role::Writer).unwrap();
+    let p0 = dir.path().join("p0.hush");
+    let code = a.share(inv, &p0, KdfParams::insecure_fast()).unwrap();
+    b.receive(&p0, &code).unwrap();
     assert!(b.history(inv).unwrap().iter().all(|v| v.trust == Trust::Verified), "renard's versions check out at hibou's");
 
     b.update_item(inv, d, |i| i.title = "exemple.com (vérifié)".into()).unwrap();
@@ -96,7 +99,7 @@ fn signatures_hold_in_every_copy_and_members_add_up() {
     a.receive(&p2, &code).unwrap();
     let h = a.history(inv).unwrap();
     assert!(h.iter().all(|v| v.trust == Trust::Verified));
-    let hibou_key = b.identity().unwrap().key;
+    let hibou_key = b.identity_for(inv).unwrap().key;
     assert_eq!(h[0].kind, VersionKind::Merge);
     assert_eq!(a.verify(h[0].parents[1]).unwrap(), Trust::Verified, "hibou's version, re-encoded, still checks out");
 

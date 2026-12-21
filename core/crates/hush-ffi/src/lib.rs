@@ -286,7 +286,10 @@ fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
         "invite" => {
             let inv = u(r, "inv")?;
             wait_online(hv)?;
-            json!({ "code": hv.lock()?.invite(inv)? })
+            let code = hv.lock()?.invite(inv)?;
+            // the link names the investigation's own address: open it now
+            with_net(hv, |n| n.refresh())?;
+            json!({ "code": code })
         }
         "join" => {
             let code = s(r, "code")?.to_string();

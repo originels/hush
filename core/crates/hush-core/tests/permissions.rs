@@ -25,11 +25,26 @@ fn vault(path: &Path, author: &str) -> Mutex<Vault> {
 
 fn session_pw(client: &Mutex<Vault>, server: &Mutex<Vault>, ask: Ask, pw: Option<&str>) -> (Result<Option<Received>>, Result<Option<Received>>) {
     let (a, b) = UnixStream::pair().unwrap();
+    let at = door(server, &ask);
     thread::scope(|s| {
-        let srv = s.spawn(|| serve_peer(server, b));
+        let srv = s.spawn(|| serve_peer_at(server, b, at));
         let cli = sync_with_password(client, a, ask, pw.map(String::from));
         (cli, srv.join().unwrap())
     })
+}
+
+/// The address a session goes to: the investigation's own, found from the link for a token.
+fn door(server: &Mutex<Vault>, ask: &Ask) -> Door {
+    match ask {
+        Ask::Investigation(inv) => Door::Investigation(*inv),
+        Ask::Join(token) => {
+            let v = server.lock().unwrap();
+            v.investigations()
+                .into_iter()
+                .find(|i| v.links(i.uuid).iter().any(|l| l.code.as_deref().is_some_and(|c| c.ends_with(token.as_str()))))
+                .map_or(Door::Vault, |i| Door::Investigation(i.uuid))
+        }
+    }
 }
 
 fn session(client: &Mutex<Vault>, server: &Mutex<Vault>, ask: Ask) -> (Result<Option<Received>>, Result<Option<Received>>) {
@@ -51,8 +66,8 @@ fn setup(dir: &Path, o: LinkOptions) -> (Mutex<Vault>, Uuid, String) {
     (renard, inv, token)
 }
 
-fn key(v: &Mutex<Vault>) -> String {
-    v.lock().unwrap().identity().unwrap().key
+fn key(v: &Mutex<Vault>, inv: Uuid) -> String {
+    v.lock().unwrap().identity_for(inv).unwrap().key
 }
 
 fn refused(r: &Result<Option<Received>>, msg: &str) -> bool {
@@ -67,7 +82,8 @@ fn a_new_investigation_belongs_to_its_author() {
     let inv = v.create_investigation("x").unwrap();
     let g = v.governance(inv).unwrap();
     assert!(!g.implicit && !g.open);
-    assert_eq!(g.owner, v.my_key());
+    assert_eq!(g.owner, v.key_for(inv));
+    assert_ne!(v.key_for(inv), v.my_key(), "its own key, not the vault's");
     assert_eq!(v.my_role(inv).unwrap(), Some(Role::Owner));
     assert_eq!(v.decisions(inv).unwrap().len(), 1);
 }
@@ -84,7 +100,7 @@ fn a_reader_reads_and_a_writer_does_not_rename() {
         assert_eq!(h.items(inv).unwrap().len(), 1, "a reader reads");
         assert!(matches!(h.add_item(inv, NewItem::text("x", "y")), Err(Error::Refused(_))));
         assert!(matches!(h.set_investigation(inv, Some("autre".into()), None, None, None), Err(Error::Refused(_))));
-        assert!(matches!(h.exclude(inv, &key(&renard)), Err(Error::Refused(_))));
+        assert!(matches!(h.exclude(inv, &key(&renard, inv)), Err(Error::Refused(_))));
     }
     // news still reach the reader
     {
@@ -96,7 +112,7 @@ fn a_reader_reads_and_a_writer_does_not_rename() {
     assert_eq!(hibou.lock().unwrap().items(inv).unwrap().len(), 2);
 
     // a writer writes, but renaming is for admins
-    let hk = key(&hibou);
+    let hk = key(&hibou, inv);
     renard.lock().unwrap().set_role(inv, &hk, Role::Writer).unwrap();
     session(&hibou, &renard, Ask::Investigation(inv)).0.unwrap();
     let mut h = hibou.lock().unwrap();
@@ -183,7 +199,7 @@ fn an_excluded_member_gets_nothing_new() {
     let (renard, inv, token) = setup(dir.path(), LinkOptions::default());
     let hibou = vault(&dir.path().join("hibou.hush"), "hibou");
     session(&hibou, &renard, Ask::Join(token)).0.unwrap();
-    let hk = key(&hibou);
+    let hk = key(&hibou, inv);
     renard.lock().unwrap().exclude(inv, &hk).unwrap();
     {
         let mut r = renard.lock().unwrap();
@@ -215,7 +231,7 @@ fn a_copy_by_file_is_for_reading_and_ownership_can_be_handed_over() {
     x.receive(&p, &code).unwrap();
     assert!(matches!(x.add_item(inv, NewItem::text("faux", "x")), Err(Error::Refused(_))), "a copy by file is for reading");
     // ownership: renard hands it to hibou
-    let hk = key(&hibou);
+    let hk = key(&hibou, inv);
     let mut r = renard.lock().unwrap();
     r.transfer(inv, &hk).unwrap();
     let g = r.governance(inv).unwrap();

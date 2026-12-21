@@ -115,11 +115,15 @@ enum Msg {
         nonce: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         password: Option<String>,
+        /// The decisions the asker knows (to a member only), so a change of key is understood.
+        #[serde(default)]
+        log: Vec<Decision>,
     },
     /// No title: nothing about the investigation is said before the other side has proved who it is.
     Welcome { investigation: Uuid, key: String, nonce: String, sig: String },
     Proof { sig: String },
-    Admitted,
+    /// In; the decisions this side knows follow, so the asker can check who it talks to.
+    Admitted { log: Vec<Decision> },
     /// The link has a waiting room: come back once someone has let you in.
     Waiting { message: String },
     /// A copy of the investigation follows: `size` bytes, opened with `code`. Size 0: no copy.
@@ -241,8 +245,10 @@ impl Vault {
         if o.max_uses == 0 || o.days == 0 {
             return Err(Error::Invalid("un lien sert au moins une fois, au moins un jour".into()));
         }
+        // the link names the investigation's own address, never the vault's
+        self.ensure_persona(inv)?;
         let address = self
-            .my_onion()
+            .persona_onion(inv)
             .ok_or_else(|| Error::Invalid("active la synchronisation par Tor pour inviter quelqu'un".into()))?;
         let token = base32(&crypto::random_bytes::<15>());
         let password = match o.password.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
@@ -274,6 +280,11 @@ impl Vault {
         });
         self.store_sync()?;
         Ok(id)
+    }
+
+    pub(super) fn has_valid_link(&self, inv: Uuid) -> bool {
+        let now = self.now();
+        self.sync.links.iter().any(|l| l.investigation == inv && l.valid(now))
     }
 
     /// The links this vault made for an investigation.
@@ -386,7 +397,7 @@ impl Vault {
         }
         // the guard must still have the right to let people in with this role
         let need = if link.role == Role::Admin { Role::Owner } else { Role::Admin };
-        let me = self.my_key();
+        let me = self.key_for(link.investigation);
         if !self.governance(link.investigation)?.can(me.as_deref(), need) {
             return Err(Error::Refused(LINK_INVALID.into()));
         }
@@ -420,7 +431,7 @@ impl Vault {
     /// Adds someone to an investigation's members, or updates their address.
     fn admit(&mut self, inv: Uuid, m: Member) -> Result<()> {
         // the members' directory is in the versions: only someone who writes updates it
-        let me = self.my_key();
+        let me = self.key_for(inv);
         if !self.governance(inv)?.can(me.as_deref(), Role::Writer) {
             return Ok(());
         }
@@ -441,15 +452,23 @@ impl Vault {
 
     /// Other members of an investigation, still in it, that can be reached over Tor: (name, address).
     pub fn peers(&mut self, inv: Uuid) -> Result<Vec<(String, String)>> {
-        let me = self.my_key();
+        let me = self.key_for(inv);
         let g = self.governance(inv)?;
         let tree = self.investigation(inv)?;
-        Ok(tree
-            .members
-            .into_iter()
-            .filter(|m| Some(&m.key) != me.as_ref() && g.can(Some(&m.key), Role::Reader))
-            .filter_map(|m| m.onion.map(|o| (m.name, o)))
-            .collect())
+        // by the key each one signs with now; their newest address first
+        let mut out: Vec<(String, String, String)> = Vec::new();
+        for m in tree.members.iter().rev() {
+            let k = g.current(&m.key);
+            if Some(&k) == me.as_ref() || !g.can(Some(&k), Role::Reader) || out.iter().any(|(x, _, _)| *x == k) {
+                continue;
+            }
+            let newest = tree.members.iter().find(|x| x.key == k && x.onion.is_some()).or(Some(m).filter(|m| m.onion.is_some()));
+            if let Some(n) = newest {
+                out.push((k, n.name.clone(), n.onion.clone().unwrap()));
+            }
+        }
+        out.reverse();
+        Ok(out.into_iter().map(|(_, n, o)| (n, o)).collect())
     }
 }
 
@@ -467,6 +486,17 @@ pub fn parse_invite(code: &str) -> Result<(String, String)> {
     Ok((format!("{addr}.onion"), token.to_string()))
 }
 
+/// Which address a connection came in at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Door {
+    /// The vault's own address, from before each investigation had one: only investigations
+    /// shared back then are answered there.
+    Vault,
+    /// An investigation's own address: only that investigation is answered there, so nobody
+    /// learns that two investigations live in the same vault.
+    Investigation(Uuid),
+}
+
 /// Asks another vault for news: sends our copy, takes back the merged one.
 /// Returns what changed here (None if the other side had nothing new for us).
 pub fn sync_with<S: Read + Write>(vault: &Mutex<Vault>, s: S, ask: Ask) -> Result<Option<Received>> {
@@ -480,23 +510,33 @@ pub fn sync_with_password<S: Read + Write>(
     ask: Ask,
     password: Option<String>,
 ) -> Result<Option<Received>> {
-    let (name, key, onion) = {
+    // who I am here: the investigation's own face, or the one made to come in through the link
+    let (name, key, onion, log, joining) = {
         let mut v = lock(vault)?;
         let id = v.identity()?;
-        if let Ask::Investigation(inv) = ask {
-            // an investigation this vault does not have: the other side will say no
-            if v.root.investigations.contains_key(&inv) {
-                if v.my_role(inv)?.is_none() && !v.governance(inv)?.open {
+        match &ask {
+            Ask::Investigation(inv) if v.root.investigations.contains_key(inv) => {
+                if v.my_role(*inv)?.is_none() && !v.governance(*inv)?.open {
                     return Err(Error::Refused("tu ne fais plus partie de cette enquête".into()));
                 }
-                v.keep_alive(inv)?;
+                v.ensure_persona(*inv)?;
+                v.keep_alive(*inv)?;
+                let (name, _) = v.signing_for(*inv)?;
+                (name, v.key_for(*inv).unwrap(), v.persona_onion(*inv), v.decisions(*inv)?, None)
+            }
+            // an investigation this vault does not have: the other side will say no
+            Ask::Investigation(_) => (id.name, id.key, v.my_onion(), vec![], None),
+            Ask::Join(token) => {
+                let h = token_hash(token);
+                let (key, seed) = v.joining_persona(&h)?;
+                let onion = if v.sync.enabled { super::sign::onion_of(&seed) } else { None };
+                (id.name, key, onion, vec![], Some(h))
             }
         }
-        (id.name, id.key, v.my_onion())
     };
     let nonce = nonce();
-    send(&mut s, &Msg::Hello { proto: PROTO, ask: ask.clone(), name, key: key.clone(), onion, nonce: nonce.clone(), password })?;
-    let inv = match recv(&mut s)? {
+    send(&mut s, &Msg::Hello { proto: PROTO, ask: ask.clone(), name, key: key.clone(), onion, nonce: nonce.clone(), password, log })?;
+    let (inv, theirs) = match recv(&mut s)? {
         Msg::Welcome { investigation, key: theirs, nonce: their_nonce, sig } => {
             if !verify_bytes(&theirs, &server_says(&nonce, investigation), &sig) {
                 return Err(Error::Refused("l'autre coffre n'a pas prouvé qui il est".into()));
@@ -505,23 +545,41 @@ pub fn sync_with_password<S: Read + Write>(
                 return Err(Error::Refused("c'est ton propre coffre".into()));
             }
             if let Ask::Investigation(want) = ask {
-                let g = lock(vault)?.governance(want)?;
-                if want != investigation || !g.can(Some(&theirs), Role::Reader) {
-                    return Err(Error::Refused("ce coffre ne fait pas partie de l'enquête".into()));
+                if want != investigation {
+                    return Err(unexpected());
                 }
             }
-            let sig = lock(vault)?.sign_bytes(&client_says(&their_nonce, investigation, &theirs))?;
+            let v = lock(vault)?;
+            if joining.is_some() && v.root.investigations.contains_key(&investigation) && v.key_for(investigation) != Some(key.clone()) {
+                return Err(Error::Refused("tu fais déjà partie de cette enquête".into()));
+            }
+            let sig = v.sign_as(&key, &client_says(&their_nonce, investigation, &theirs))?;
+            drop(v);
             send(&mut s, &Msg::Proof { sig })?;
-            investigation
+            (investigation, theirs)
         }
         _ => return Err(unexpected()),
     };
-    match recv(&mut s)? {
-        Msg::Admitted => {}
+    let their_log = match recv(&mut s)? {
+        Msg::Admitted { log } => log,
         Msg::Waiting { message } => return Err(Error::Waiting(message)),
         _ => return Err(unexpected()),
-    }
-    let have = lock(vault)?.root.investigations.contains_key(&inv);
+    };
+    let have = {
+        let mut v = lock(vault)?;
+        if let Some(h) = &joining {
+            v.bind_persona(h, inv)?;
+        }
+        let have = v.root.investigations.contains_key(&inv);
+        if have {
+            // their decisions first (a change of key, someone let in…), then: are they still in?
+            v.merge_log(inv, their_log)?;
+            if !v.governance(inv)?.can(Some(&theirs), Role::Reader) {
+                return Err(Error::Refused("ce coffre ne fait pas partie de l'enquête".into()));
+            }
+        }
+        have
+    };
     if have {
         send_copy(vault, inv, &mut s)?;
     } else {
@@ -530,9 +588,15 @@ pub fn sync_with_password<S: Read + Write>(
     recv_copy(vault, inv, &mut s)
 }
 
-/// Answers a session started by another vault. Returns what changed here.
-pub fn serve_peer<S: Read + Write>(vault: &Mutex<Vault>, mut s: S) -> Result<Option<Received>> {
-    let Msg::Hello { proto, ask, name, key, onion, nonce: their_nonce, password } = recv(&mut s)? else {
+/// Answers a session started by another vault at its own address (tests, and investigations
+/// shared before each one had an address). Returns what changed here.
+pub fn serve_peer<S: Read + Write>(vault: &Mutex<Vault>, s: S) -> Result<Option<Received>> {
+    serve_peer_at(vault, s, Door::Vault)
+}
+
+/// Answers a session that came in at `door`. Returns what changed here.
+pub fn serve_peer_at<S: Read + Write>(vault: &Mutex<Vault>, mut s: S, door: Door) -> Result<Option<Received>> {
+    let Msg::Hello { proto, ask, name, key, onion, nonce: their_nonce, password, log } = recv(&mut s)? else {
         return Err(unexpected());
     };
     let checked = (|| {
@@ -545,23 +609,44 @@ pub fn serve_peer<S: Read + Write>(vault: &Mutex<Vault>, mut s: S) -> Result<Opt
         }
         let (inv, link) = match &ask {
             Ask::Investigation(inv) => {
-                let known = v.root.investigations.contains_key(inv);
-                if !known || !v.governance(*inv)?.can(Some(&key), Role::Reader) {
+                let at_its_door = match door {
+                    Door::Investigation(d) => d == *inv,
+                    Door::Vault => v.legacy_door(*inv),
+                };
+                if !at_its_door || !v.root.investigations.contains_key(inv) {
+                    return Err(Error::Refused("tu ne fais pas partie de cette enquête".into()));
+                }
+                // decisions they know and we may not (their change of key, for one)
+                v.merge_log(*inv, log)?;
+                if !v.governance(*inv)?.can(Some(&key), Role::Reader) {
                     return Err(Error::Refused("tu ne fais pas partie de cette enquête".into()));
                 }
                 if v.my_role(*inv)?.is_none() && !v.governance(*inv)?.open {
                     return Err(Error::Refused("ce coffre ne fait plus partie de cette enquête".into()));
+                }
+                // answer as we are known there: with the vault's key at the old door until the
+                // investigation has a face of its own
+                if door != Door::Vault {
+                    v.ensure_persona(*inv)?;
                 }
                 v.keep_alive(*inv)?;
                 (*inv, None)
             }
             Ask::Join(token) => {
                 let (link, member) = v.check_link(token, &key, password.as_deref())?;
+                let at_its_door = match door {
+                    Door::Investigation(d) => d == link.investigation,
+                    // links of the first versions named the vault's address
+                    Door::Vault => link.code.is_none(),
+                };
+                if !at_its_door {
+                    return Err(Error::Refused(LINK_INVALID.into()));
+                }
                 (link.investigation, if member { None } else { Some(link) })
             }
         };
-        let mine = v.identity()?.key;
-        Ok((inv, link, mine, v.sign_bytes(&server_says(&their_nonce, inv))?))
+        let mine = v.key_for(inv).ok_or_else(|| Error::Invalid("pas d'identité".into()))?;
+        Ok((inv, link, mine.clone(), v.sign_as(&mine, &server_says(&their_nonce, inv))?))
     })();
     let (inv, link, mine, sig) = match checked {
         Ok(x) => x,
@@ -592,7 +677,9 @@ pub fn serve_peer<S: Read + Write>(vault: &Mutex<Vault>, mut s: S) -> Result<Opt
         }
         Err(e) => return refuse(&mut s, e),
     }
-    send(&mut s, &Msg::Admitted)?;
+    // the decisions travel first, so the other side knows who we are now
+    let log = lock(vault)?.decisions(inv)?;
+    send(&mut s, &Msg::Admitted { log })?;
     let got = recv_copy(vault, inv, &mut s)?;
     send_copy(vault, inv, &mut s)?;
     Ok(got)
@@ -700,7 +787,7 @@ fn token_hash(token: &str) -> String {
     hex(&crypto::sha256(format!("hush-invitation\n{token}").as_bytes()))
 }
 
-fn base32(bytes: &[u8]) -> String {
+pub(super) fn base32(bytes: &[u8]) -> String {
     let mut out = String::new();
     let (mut acc, mut bits) = (0u32, 0);
     for b in bytes {

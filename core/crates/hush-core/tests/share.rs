@@ -19,7 +19,7 @@ fn vault(path: &Path, password: Option<&str>, author: &str) -> Vault {
 
 /// A copy by file is for reading: renard lets hibou in as a writer, and sends the decision.
 fn let_in(a: &mut Vault, b: &mut Vault, inv: uuid::Uuid, dir: &Path) {
-    let key = b.identity().unwrap().key;
+    let key = b.identity_for(inv).unwrap().key;
     a.admit_member(inv, &key, "hibou", Role::Writer).unwrap();
     let p = dir.join("entree.hush");
     let code = a.share(inv, &p, KdfParams::insecure_fast()).unwrap();

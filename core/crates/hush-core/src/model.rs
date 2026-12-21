@@ -258,6 +258,9 @@ pub enum Act {
     Alive,
     /// The successor claims the investigation.
     Claim,
+    /// The signer now signs with `new` (a key of its own for this investigation). `proof`: `new`'s
+    /// signature of the change, so nobody moves a role to a key they do not hold.
+    Rekey { new: String, proof: String },
 }
 
 /// A signed decision about who is in an investigation. Every copy checks it and replays them all.
@@ -338,6 +341,33 @@ pub struct Identity {
     pub name: String,
     /// Ed25519 secret key, base64.
     pub secret: String,
+    pub created: DateTime<Utc>,
+    /// One face per investigation: its own key and Tor address.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub personas: Vec<Persona>,
+}
+
+/// This vault's face in one investigation: its own signing key and its own Tor address, so that
+/// members of two investigations cannot tell they deal with the same person, nor follow when
+/// they are online from one to the other.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Persona {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub investigation: Option<Uuid>,
+    /// While joining through a link, before the investigation is known: the link's token hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token_hash: Option<String>,
+    /// Ed25519 secret key, base64.
+    pub secret: String,
+    /// The onion service's Ed25519 seed, base64.
+    pub onion_secret: String,
+    /// A name for this investigation only (the vault's name otherwise).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Replaces the vault's own key in an investigation shared before: its members knew that key,
+    /// and may still knock at the vault's address.
+    #[serde(default)]
+    pub legacy: bool,
     pub created: DateTime<Utc>,
 }
 

@@ -25,9 +25,9 @@ mod share;
 mod sign;
 mod sync;
 pub use gov::{decision_id, replay, Claim, Gov, Pending, CLAIM_DELAY_DAYS};
-pub use sync::{parse_invite, serve_peer, sync_with, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
+pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use share::{normalize_code, Outcome, Received};
-pub use sign::{fingerprint, IdentityInfo, Trust};
+pub use sign::{fingerprint, onion_address, IdentityInfo, Trust};
 
 const CHUNK_SIZE: usize = 1 << 20;
 const PAD: usize = 4096;
@@ -1004,6 +1004,7 @@ impl Vault {
 
     fn commit_inv(&mut self, inv: Uuid, kind_: VersionKind, message: String, extra_parent: Option<Id>) -> Result<Id> {
         self.ensure_identity()?;
+        self.ensure_persona(inv)?;
         self.enlist(inv)?;
         let (tree, head, actions) = {
             let w = self.work.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;

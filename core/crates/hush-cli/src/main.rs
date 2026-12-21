@@ -271,9 +271,13 @@ fn run(cli: Cli) -> Result<()> {
             let v = Arc::new(Mutex::new(open(&file, keyfile, &author)?));
             let net = start_tor(&v)?;
             if let Some(q) = invite {
-                let mut g = v.lock().unwrap();
-                let inv = g.resolve_investigation(&q)?;
-                println!("Invitation (une seule fois, 2 jours) :\n\n  {}\n", g.invite(inv)?);
+                let code = {
+                    let mut g = v.lock().unwrap();
+                    let inv = g.resolve_investigation(&q)?;
+                    g.invite(inv)?
+                };
+                net.refresh().map_err(anyhow::Error::msg)?;
+                println!("Invitation (une personne, 7 jours) :\n\n  {code}\n");
             }
             println!("En ligne. Ctrl-C pour arrêter.");
             loop {
@@ -360,7 +364,7 @@ fn run(cli: Cli) -> Result<()> {
             let id = v.identity()?;
             println!("{} · {}", id.name, id.fingerprint);
             println!("Empreinte : {}", id.fingerprint_long);
-            println!("Chaque version que tu écris est signée avec cette clé, gardée dans le coffre.");
+            println!("La clé du coffre. Chaque enquête a en plus sa propre clé et sa propre adresse Tor (voir « hush members »), pour qu'on ne puisse pas relier tes enquêtes entre elles.");
         }
         Cmd::Members { file, investigation } => {
             let mut v = open(&file, keyfile, &author)?;

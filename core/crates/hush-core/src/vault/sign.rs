@@ -22,6 +22,7 @@ use crate::model::*;
 pub(super) struct Me {
     pub name: String,
     pub signing: SigningKey,
+    pub personas: Vec<Persona>,
 }
 
 /// How far a version can be trusted.
@@ -82,7 +83,7 @@ impl Vault {
             let bytes: [u8; 32] =
                 raw.as_slice().try_into().map_err(|_| Error::Corrupt("identité de mauvaise taille".into()))?;
             self.author = ident.name.clone();
-            self.me = Some(Me { name: ident.name, signing: SigningKey::from_bytes(&bytes) });
+            self.me = Some(Me { name: ident.name, signing: SigningKey::from_bytes(&bytes), personas: ident.personas });
         }
         Ok(())
     }
@@ -91,14 +92,20 @@ impl Vault {
     pub(super) fn ensure_identity(&mut self) -> Result<()> {
         if self.me.is_none() {
             let signing = SigningKey::from_bytes(&crypto::random_bytes::<32>());
-            self.store_identity(self.author.clone(), &signing)?;
-            self.me = Some(Me { name: self.author.clone(), signing });
+            self.me = Some(Me { name: self.author.clone(), signing, personas: vec![] });
+            self.store_identity()?;
         }
         Ok(())
     }
 
-    fn store_identity(&mut self, name: String, signing: &SigningKey) -> Result<()> {
-        let ident = Identity { name, secret: B64.encode(signing.to_bytes()), created: Utc::now() };
+    fn store_identity(&mut self) -> Result<()> {
+        let me = self.me.as_ref().ok_or_else(|| Error::Invalid("pas d'identité".into()))?;
+        let ident = Identity {
+            name: me.name.clone(),
+            secret: B64.encode(me.signing.to_bytes()),
+            created: Utc::now(),
+            personas: me.personas.clone(),
+        };
         let id = self.put_json(None, kind::IDENTITY, &ident)?;
         self.root.identity = Some(id);
         self.root_dirty = true;
@@ -123,20 +130,17 @@ impl Vault {
             return Err(Error::Invalid("le nom ne peut pas être vide".into()));
         }
         self.ensure_identity()?;
-        let signing = self.me.as_ref().unwrap().signing.clone();
-        self.store_identity(name.clone(), &signing)?;
         self.me.as_mut().unwrap().name = name.clone();
+        self.store_identity()?;
         self.author = name;
         self.write_root()
     }
 
     /// Puts this vault's identity in the investigation's members, or updates its name there.
     pub(super) fn enlist(&mut self, inv: Uuid) -> Result<()> {
-        let (name, key) = {
-            let me = self.me.as_ref().unwrap();
-            (me.name.clone(), hex(me.signing.verifying_key().as_bytes()))
-        };
-        let onion = self.my_onion();
+        let (name, signing) = self.signing_for(inv)?;
+        let key = hex(signing.verifying_key().as_bytes());
+        let onion = self.persona_onion(inv);
         if let Some(w) = self.work.get_mut(&inv) {
             match w.tree.members.iter_mut().find(|m| m.key == key) {
                 Some(m) => {
@@ -154,10 +158,150 @@ impl Vault {
         self.me.as_ref().map(|m| hex(m.signing.verifying_key().as_bytes()))
     }
 
-    pub(super) fn sign_bytes(&self, msg: &[u8]) -> Result<String> {
-        let me = self.me.as_ref().ok_or_else(|| Error::Invalid("pas d'identité".into()))?;
-        Ok(B64.encode(me.signing.sign(msg).to_bytes()))
+    // ── one face per investigation ───────────────────────────────────────────
+
+    pub(super) fn persona(&self, inv: Uuid) -> Option<&Persona> {
+        self.me.as_ref()?.personas.iter().find(|p| p.investigation == Some(inv))
     }
+
+    /// The name and key this vault signs with in an investigation: its own face there, or the
+    /// vault's key for an investigation that has none yet.
+    pub(super) fn signing_for(&self, inv: Uuid) -> Result<(String, SigningKey)> {
+        let me = self.me.as_ref().ok_or_else(|| Error::Invalid("pas d'identité".into()))?;
+        Ok(match self.persona(inv) {
+            Some(p) => (p.name.clone().unwrap_or_else(|| me.name.clone()), persona_key(&p.secret)?),
+            None => (me.name.clone(), me.signing.clone()),
+        })
+    }
+
+    /// This vault's public key (hex) in an investigation.
+    pub fn key_for(&self, inv: Uuid) -> Option<String> {
+        self.signing_for(inv).ok().map(|(_, k)| hex(k.verifying_key().as_bytes()))
+    }
+
+    pub(super) fn sign_for(&self, inv: Uuid, msg: &[u8]) -> Result<String> {
+        Ok(B64.encode(self.signing_for(inv)?.1.sign(msg).to_bytes()))
+    }
+
+    /// Signs with whichever of this vault's keys is `key` (the vault's, or one of its faces).
+    pub(super) fn sign_as(&self, key: &str, msg: &[u8]) -> Result<String> {
+        let me = self.me.as_ref().ok_or_else(|| Error::Invalid("pas d'identité".into()))?;
+        let k = if hex(me.signing.verifying_key().as_bytes()) == key {
+            me.signing.clone()
+        } else {
+            let p = me.personas.iter().find(|p| persona_key(&p.secret).is_ok_and(|k| hex(k.verifying_key().as_bytes()) == key));
+            persona_key(&p.ok_or_else(|| Error::Invalid("clé inconnue".into()))?.secret)?
+        };
+        Ok(B64.encode(k.sign(msg).to_bytes()))
+    }
+
+    /// This vault's face in an investigation, as shown to people (made if needed).
+    pub fn identity_for(&mut self, inv: Uuid) -> Result<IdentityInfo> {
+        self.ensure_persona(inv)?;
+        let (name, k) = self.signing_for(inv)?;
+        let key = hex(k.verifying_key().as_bytes());
+        Ok(IdentityInfo { name, fingerprint: fingerprint(&key), fingerprint_long: long_fingerprint(&key), key })
+    }
+
+    /// A name shown in this investigation only (None: the vault's name).
+    pub fn set_persona_name(&mut self, inv: Uuid, name: Option<String>) -> Result<()> {
+        self.ensure_persona(inv)?;
+        let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+        let me = self.me.as_mut().unwrap();
+        if let Some(p) = me.personas.iter_mut().find(|p| p.investigation == Some(inv)) {
+            p.name = name;
+        }
+        self.store_identity()?;
+        self.write_root()
+    }
+
+    /// Gives this vault a face of its own in an investigation, the first time it acts there. In an
+    /// investigation where the vault's key already had a role, a decision signed by that key moves
+    /// the role to the new one.
+    pub(super) fn ensure_persona(&mut self, inv: Uuid) -> Result<()> {
+        self.ensure_identity()?;
+        if self.persona(inv).is_some() {
+            return Ok(());
+        }
+        let mut p = new_persona(Some(inv), None);
+        let old = self.my_key().unwrap();
+        if self.root.investigations.contains_key(&inv) {
+            let g = self.governance(inv)?;
+            if !g.open && g.role(&old).is_some() {
+                let new_key = persona_key(&p.secret)?;
+                let new = hex(new_key.verifying_key().as_bytes());
+                let proof = B64.encode(new_key.sign(&rekey_message(inv, &old, &new)).to_bytes());
+                self.decide(inv, Act::Rekey { new, proof })?;
+                p.legacy = true;
+            }
+        }
+        self.me.as_mut().unwrap().personas.push(p);
+        self.store_identity()?;
+        self.govs.remove(&inv);
+        self.write_root()
+    }
+
+    /// The face used to come in through a link (kept while waiting at the door).
+    pub(super) fn joining_persona(&mut self, token_hash: &str) -> Result<(String, String)> {
+        self.ensure_identity()?;
+        let me = self.me.as_mut().unwrap();
+        // coming back through the same link: the same face
+        if !me.personas.iter().any(|p| p.token_hash.as_deref() == Some(token_hash)) {
+            me.personas.push(new_persona(None, Some(token_hash.to_string())));
+            self.store_identity()?;
+            self.write_root()?;
+        }
+        let me = self.me.as_ref().unwrap();
+        let p = me.personas.iter().find(|p| p.token_hash.as_deref() == Some(token_hash)).unwrap();
+        Ok((hex(persona_key(&p.secret)?.verifying_key().as_bytes()), p.onion_secret.clone()))
+    }
+
+    /// Once in, the face used at the door becomes the one of this investigation.
+    pub(super) fn bind_persona(&mut self, token_hash: &str, inv: Uuid) -> Result<()> {
+        let me = self.me.as_mut().unwrap();
+        if let Some(p) = me.personas.iter_mut().find(|p| p.token_hash.as_deref() == Some(token_hash) && p.investigation.is_none()) {
+            p.investigation = Some(inv);
+        }
+        self.store_identity()?;
+        self.govs.remove(&inv);
+        self.write_root()
+    }
+
+    /// The investigation's own `.onion` address, while sync is on.
+    pub(super) fn persona_onion(&self, inv: Uuid) -> Option<String> {
+        if !self.sync_info().enabled {
+            return None;
+        }
+        self.persona(inv).and_then(|p| onion_of(&p.onion_secret))
+    }
+
+    /// Whether this vault answered at its own address in the investigation before it had a face there.
+    pub(super) fn legacy_door(&self, inv: Uuid) -> bool {
+        self.persona(inv).is_none_or(|p| p.legacy)
+    }
+
+    /// The Tor addresses to open: one per investigation with other members or a link still valid,
+    /// as (investigation, onion seed).
+    pub fn doors(&mut self) -> Result<Vec<(Uuid, zeroize::Zeroizing<[u8; 32]>)>> {
+        if !self.sync_info().enabled {
+            return Ok(vec![]);
+        }
+        let invs: Vec<Uuid> = self.root.investigations.keys().copied().collect();
+        let mut out = Vec::new();
+        for inv in invs {
+            let g = self.governance(inv)?;
+            let mine = self.key_for(inv);
+            let others = g.roles.keys().any(|k| Some(k) != mine.as_ref());
+            if !(others || self.has_valid_link(inv)) || !g.can(mine.as_deref(), Role::Reader) {
+                continue;
+            }
+            self.ensure_persona(inv)?;
+            let p = self.persona(inv).unwrap();
+            out.push((inv, decode_seed(&p.onion_secret)?));
+        }
+        Ok(out)
+    }
+
 
     // ── digests and signatures ───────────────────────────────────────────────
 
@@ -210,10 +354,7 @@ impl Vault {
     }
 
     pub(super) fn sign_version(&mut self, v: &mut Version, tree: &Tree) -> Result<()> {
-        let (name, signing) = {
-            let me = self.me.as_ref().ok_or_else(|| Error::Invalid("pas d'identité".into()))?;
-            (me.name.clone(), me.signing.clone())
-        };
+        let (name, signing) = self.signing_for(v.investigation)?;
         v.author = name;
         v.signer = Some(hex(signing.verifying_key().as_bytes()));
         let d = self.version_digest(v, tree)?;
@@ -255,6 +396,52 @@ pub(super) fn verify_bytes(key_hex: &str, msg: &[u8], sig: &str) -> bool {
         (Some(k), Some(s)) => k.verify(msg, &s).is_ok(),
         _ => false,
     }
+}
+
+fn new_persona(investigation: Option<Uuid>, token_hash: Option<String>) -> Persona {
+    Persona {
+        investigation,
+        token_hash,
+        secret: B64.encode(crypto::random_bytes::<32>()),
+        onion_secret: B64.encode(crypto::random_bytes::<32>()),
+        name: None,
+        legacy: false,
+        created: Utc::now(),
+    }
+}
+
+fn persona_key(secret: &str) -> Result<SigningKey> {
+    Ok(SigningKey::from_bytes(&*decode_seed(secret)?))
+}
+
+fn decode_seed(s: &str) -> Result<zeroize::Zeroizing<[u8; 32]>> {
+    let raw = zeroize::Zeroizing::new(B64.decode(s).map_err(|_| Error::Corrupt("clé illisible".into()))?);
+    Ok(zeroize::Zeroizing::new(raw.as_slice().try_into().map_err(|_| Error::Corrupt("clé de mauvaise taille".into()))?))
+}
+
+/// What the new key signs when a role moves to it.
+pub(super) fn rekey_message(inv: Uuid, old: &str, new: &str) -> Vec<u8> {
+    crypto::sha256(format!("hush-rekey-1\n{inv}\n{old}\n{new}").as_bytes()).to_vec()
+}
+
+/// The v3 `.onion` address of an onion service whose Ed25519 seed is `seed` (base64).
+pub(super) fn onion_of(seed: &str) -> Option<String> {
+    let k = SigningKey::from_bytes(&*decode_seed(seed).ok()?);
+    Some(onion_address(k.verifying_key().as_bytes()))
+}
+
+/// rend-spec-v3: base32(key | checksum | version), checksum = SHA3-256(".onion checksum" | key | version)[..2].
+pub fn onion_address(public: &[u8; 32]) -> String {
+    use sha3::Digest;
+    let mut h = sha3::Sha3_256::new();
+    h.update(b".onion checksum");
+    h.update(public);
+    h.update([3u8]);
+    let sum = h.finalize();
+    let mut raw = public.to_vec();
+    raw.extend_from_slice(&sum[..2]);
+    raw.push(3);
+    format!("{}.onion", super::sync::base32(&raw))
 }
 
 fn decode_pub(h: &str) -> Option<VerifyingKey> {

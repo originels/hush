@@ -16,7 +16,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::sign::verify_bytes;
+use super::sign::{rekey_message, verify_bytes};
 use super::Vault;
 use crate::crypto;
 use crate::error::{Error, Result};
@@ -65,6 +65,8 @@ pub struct Gov {
     pub names: BTreeMap<String, String>,
     pub excluded: BTreeSet<String>,
     pub left: BTreeSet<String>,
+    /// Old key → the key the same person signs with now (a face of its own per investigation).
+    pub moved: BTreeMap<String, String>,
     /// Everyone who was ever allowed to write: their versions stay valid after they leave.
     pub ever_writers: BTreeSet<String>,
     /// Everyone who was ever allowed to rename the investigation or change its status.
@@ -100,6 +102,18 @@ impl Gov {
     /// Whether `key` may do what needs `need`.
     pub fn can(&self, key: Option<&str>, need: Role) -> bool {
         self.open || key.and_then(|k| self.role(k)).is_some_and(|r| r >= need)
+    }
+
+    /// The key someone signs with now, following their changes of key.
+    pub fn current(&self, key: &str) -> String {
+        let mut k = key.to_string();
+        for _ in 0..64 {
+            match self.moved.get(&k) {
+                Some(n) => k = n.clone(),
+                None => break,
+            }
+        }
+        k
     }
 
     fn set(&mut self, key: &str, role: Role) {
@@ -356,6 +370,7 @@ fn apply(g: &mut Gov, id: &str, d: &Decision, effects: &mut Vec<(String, String)
             true
         }
         Act::SetRole { key, role } => {
+            let key = &g.current(key);
             let Some(t) = g.role(key) else { return false };
             let allowed = is_owner || (is_admin && t < Role::Admin && *role < Role::Admin);
             if !allowed || key == s || t == Role::Owner || *role == Role::Owner {
@@ -368,6 +383,7 @@ fn apply(g: &mut Gov, id: &str, d: &Decision, effects: &mut Vec<(String, String)
             true
         }
         Act::Exclude { key } => {
+            let key = &g.current(key);
             let Some(t) = g.role(key) else { return false };
             let allowed = is_owner || (is_admin && t < Role::Admin);
             if !allowed || key == s || t == Role::Owner {
@@ -382,7 +398,8 @@ fn apply(g: &mut Gov, id: &str, d: &Decision, effects: &mut Vec<(String, String)
         }
         Act::Approve { decision } => {
             let Some(i) = g.pending.iter().position(|p| &p.decision == decision) else { return false };
-            let p = g.pending[i].clone();
+            let mut p = g.pending[i].clone();
+            p.key = g.current(&p.key);
             let t = g.role(&p.key);
             let allowed = is_owner || (is_admin && t.is_some_and(|t| t < Role::Admin));
             if !allowed || p.by == s || p.key == s {
@@ -403,6 +420,7 @@ fn apply(g: &mut Gov, id: &str, d: &Decision, effects: &mut Vec<(String, String)
             true
         }
         Act::Transfer { key } => {
+            let key = &g.current(key);
             if !is_owner || key == s || !g.roles.contains_key(key) {
                 return false;
             }
@@ -433,6 +451,7 @@ fn apply(g: &mut Gov, id: &str, d: &Decision, effects: &mut Vec<(String, String)
             if !is_owner || *days == 0 {
                 return false;
             }
+            let key = &key.as_ref().map(|k| g.current(k));
             match key {
                 Some(k) if k == s || !g.roles.contains_key(k) => false,
                 _ => {
@@ -443,6 +462,31 @@ fn apply(g: &mut Gov, id: &str, d: &Decision, effects: &mut Vec<(String, String)
             }
         }
         Act::Alive => is_owner,
+        Act::Rekey { new, proof } => {
+            let Some(r) = r else { return false };
+            if new == s || g.excluded.contains(new) || !verify_bytes(new, &rekey_message(d.investigation, s, new), proof) {
+                return false;
+            }
+            let role = g.role(new).map_or(r, |x| x.max(r));
+            g.roles.remove(s);
+            if let Some(n) = g.names.get(s).cloned() {
+                g.names.entry(new.clone()).or_insert(n);
+            }
+            g.moved.insert(s.to_string(), new.clone());
+            if let Some((k, _)) = g.successor.as_mut().filter(|(k, _)| k == s) {
+                *k = new.clone();
+            }
+            if let Some(c) = g.claim.as_mut().filter(|c| c.key == s) {
+                c.key = new.clone();
+            }
+            for p in &mut g.pending {
+                if p.by == s {
+                    p.by = new.clone();
+                }
+            }
+            g.set(new, role);
+            true
+        }
         Act::Claim => {
             let Some((k, days)) = g.successor.clone() else { return false };
             let silent_since = g.last_owner.is_none_or(|l| d.date >= l + Duration::days(days as i64));
@@ -556,7 +600,7 @@ impl Vault {
 
     /// This vault's role in the investigation (None: not in it, or not anymore).
     pub fn my_role(&mut self, inv: Uuid) -> Result<Option<Role>> {
-        let me = self.my_key();
+        let me = self.key_for(inv);
         let g = self.governance(inv)?;
         Ok(me.and_then(|k| g.role(&k)))
     }
@@ -564,7 +608,7 @@ impl Vault {
     /// Refuses when this vault's role is below `need`.
     pub(super) fn require(&mut self, inv: Uuid, need: Role) -> Result<()> {
         self.ensure_identity()?;
-        let me = self.my_key();
+        let me = self.key_for(inv);
         let g = self.governance(inv)?;
         if g.can(me.as_deref(), need) {
             return Ok(());
@@ -578,6 +622,10 @@ impl Vault {
     /// Signs a decision, adds it to the log, and checks it counts. If it does not, nothing is kept.
     pub(super) fn decide(&mut self, inv: Uuid, act: Act) -> Result<String> {
         self.ensure_identity()?;
+        // every decision but the change of key itself is signed with the investigation's own key
+        if !matches!(act, Act::Rekey { .. }) {
+            self.ensure_persona(inv)?;
+        }
         let g = self.governance(inv)?;
         let log = self.decisions(inv)?;
         let by_id: HashMap<String, &Decision> = log.iter().map(|d| (decision_id(d), d)).collect();
@@ -588,13 +636,13 @@ impl Vault {
         let mut d = Decision {
             investigation: inv,
             prev,
-            signer: self.my_key().unwrap(),
+            signer: self.key_for(inv).unwrap(),
             date: latest.map_or(self.now(), |l| l.max(self.now())),
             act,
             sig: String::new(),
         };
         let id = decision_id(&d);
-        d.sig = self.sign_bytes(id.as_bytes())?;
+        d.sig = self.sign_for(inv, id.as_bytes())?;
         let mut new_log = log.clone();
         new_log.push(d);
         let has_genesis = new_log.iter().any(|d| matches!(d.act, Act::Genesis { .. }));
@@ -660,8 +708,8 @@ impl Vault {
 
     /// The first decision of a new investigation: this vault owns it.
     pub(super) fn genesis(&mut self, inv: Uuid) -> Result<()> {
-        self.ensure_identity()?;
-        let (name, key) = (self.author.clone(), self.my_key().unwrap());
+        self.ensure_persona(inv)?;
+        let (name, key) = (self.author.clone(), self.key_for(inv).unwrap());
         self.decide(inv, Act::Genesis { members: vec![Seat { key, name, role: Role::Owner }] })?;
         Ok(())
     }
@@ -669,7 +717,7 @@ impl Vault {
     /// The owner says they are there when a successor is set and it has been more than a day.
     pub(super) fn keep_alive(&mut self, inv: Uuid) -> Result<()> {
         let g = self.governance(inv)?;
-        let me = self.my_key();
+        let me = self.key_for(inv);
         if g.successor.is_some() && me.is_some() && g.owner == me && g.last_owner.is_none_or(|l| self.now() - l > Duration::days(1)) {
             self.alive(inv)?;
         }
@@ -762,5 +810,126 @@ mod tests {
         assert!(matches!(a.receive(&back, &code), Err(Error::Refused(_))));
         assert_eq!(a.history(inv).unwrap().len(), before);
         assert_eq!(a.investigation(inv).unwrap().title, "Hébergeur");
+    }
+}
+
+#[cfg(test)]
+mod legacy {
+    use super::super::{CreateOptions, NewItem, Work};
+    use super::*;
+    use crate::crypto::KdfParams;
+
+    /// An investigation as the versions before roles and faces made it: signed with the vault's
+    /// key, no decisions, the members listed in the versions.
+    fn old_style(v: &mut Vault, members: Vec<Member>) -> Uuid {
+        let inv = Uuid::new_v4();
+        v.inv_codecs.insert(inv, crate::crypto::Codec::Plain);
+        let tree = Tree {
+            uuid: inv,
+            title: "Ancienne".into(),
+            status: Status::Open,
+            summary: String::new(),
+            tags: vec![],
+            created: Utc::now(),
+            items: Default::default(),
+            trash: Default::default(),
+            links: vec![],
+            layout: Default::default(),
+            conflicts: vec![],
+            members,
+        };
+        let tree_id = v.put_json(Some(inv), kind::TREE, &tree).unwrap();
+        let mut version = Version {
+            investigation: inv,
+            tree: tree_id,
+            parents: vec![],
+            author: v.author.clone(),
+            date: Utc::now(),
+            kind: VersionKind::Auto,
+            message: String::new(),
+            actions: vec![],
+            digest: None,
+            signer: None,
+            signature: None,
+        };
+        v.sign_version(&mut version, &tree).unwrap();
+        let vid = v.put_json(Some(inv), kind::VERSION, &version).unwrap();
+        v.root.investigations.insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None });
+        v.work.insert(inv, Work { tree, head: Some(vid), actions: vec![] });
+        v.root_dirty = true;
+        v.write_root().unwrap();
+        inv
+    }
+
+    fn vault(path: &std::path::Path, author: &str) -> Vault {
+        let o = CreateOptions { name: author.into(), credentials: None, kdf: KdfParams::insecure_fast(), author: author.into() };
+        let mut v = Vault::create(path, o).unwrap();
+        v.ensure_identity().unwrap();
+        v
+    }
+
+    #[test]
+    fn a_shared_investigation_moves_to_its_own_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = vault(&dir.path().join("a.hush"), "renard");
+        let mut b = vault(&dir.path().join("b.hush"), "hibou");
+        let (ka, kb) = (a.my_key().unwrap(), b.my_key().unwrap());
+        let m = |name: &str, key: &str| Member { name: name.into(), key: key.into(), since: Utc::now(), onion: None };
+        let inv = old_style(&mut a, vec![m("renard", &ka), m("hibou", &kb)]);
+        assert_eq!(a.governance(inv).unwrap().owner.as_deref(), Some(ka.as_str()), "the first author owns it");
+
+        let p = dir.path().join("p.hush");
+        let code = a.share(inv, &p, KdfParams::insecure_fast()).unwrap();
+        b.receive(&p, &code).unwrap();
+        assert_eq!(b.my_role(inv).unwrap(), Some(Role::Writer));
+        // hibou writes: first a change of key, signed by its old key
+        b.add_item(inv, NewItem::text("de hibou", "x")).unwrap();
+        b.save().unwrap();
+        let nb = b.key_for(inv).unwrap();
+        assert_ne!(nb, kb);
+        let back = dir.path().join("back.hush");
+        let code = b.share(inv, &back, KdfParams::insecure_fast()).unwrap();
+        a.receive(&back, &code).unwrap();
+
+        let g = a.governance(inv).unwrap();
+        assert_eq!(g.moved.get(&kb), Some(&nb));
+        assert_eq!(g.role(&nb), Some(Role::Writer));
+        assert_eq!(g.role(&kb), None);
+        assert!(g.ever_writers.contains(&kb) && g.ever_writers.contains(&nb), "old versions stay valid");
+        assert!(a.items(inv).unwrap().iter().any(|i| i.title == "de hibou"));
+
+        // renard acts: ownership moves to its own key too
+        a.add_item(inv, NewItem::text("de renard", "y")).unwrap();
+        a.save().unwrap();
+        let na = a.key_for(inv).unwrap();
+        let g = a.governance(inv).unwrap();
+        assert_eq!(g.owner.as_deref(), Some(na.as_str()));
+        assert!(a.persona(inv).unwrap().legacy, "old members may still knock at the vault's address");
+        // an exclusion that names the old key reaches the new one
+        a.exclude(inv, &kb).unwrap();
+        assert_eq!(a.governance(inv).unwrap().role(&nb), None);
+    }
+
+    #[test]
+    fn nobody_can_move_a_role_to_a_key_they_do_not_hold() {
+        let inv = Uuid::new_v4();
+        let o = ed25519_dalek::SigningKey::from_bytes(&[1; 32]);
+        let ok = hex(o.verifying_key().as_bytes());
+        let stolen = hex(ed25519_dalek::SigningKey::from_bytes(&[9; 32]).verifying_key().as_bytes());
+        let seats = vec![Seat { key: ok.clone(), name: String::new(), role: Role::Owner }];
+        let mut d = Decision {
+            investigation: inv,
+            prev: vec![],
+            signer: ok.clone(),
+            date: Utc::now(),
+            act: Act::Rekey { new: stolen.clone(), proof: "AAAA".into() },
+            sig: String::new(),
+        };
+        use ed25519_dalek::Signer;
+        use base64::Engine;
+        d.sig = super::super::B64.encode(o.sign(decision_id(&d).as_bytes()).to_bytes());
+        let g = replay(inv, &[d], &seats, Utc::now());
+        assert_eq!(g.owner.as_deref(), Some(ok.as_str()));
+        assert!(g.role(&stolen).is_none());
     }
 }
