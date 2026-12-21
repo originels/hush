@@ -32,7 +32,7 @@ extension VaultStore {
         let alerts: [AlertInfo] = ((try? h.get("alerts")) ?? [AlertInfo]()).filter { $0.investigation == inv }
         guard requests != d.requests || alerts != d.alerts else { return }
         if requests.count > d.requests.count, let r = requests.last {
-            syncNote = "\(r.name) attend en salle d'attente."
+            syncNote = tr("\(r.name) attend en salle d'attente.")
         }
         d.requests = requests
         d.alerts = alerts

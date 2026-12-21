@@ -52,10 +52,10 @@ struct TorCard: View {
 
     private func label(_ s: TorInfo.Status?) -> String {
         switch s?.state {
-        case "online": "En ligne"
-        case "starting": "Connexion au réseau Tor…"
-        case "failed": "Tor ne répond pas : \(s?.message ?? "")"
-        default: NetworkWatch.shared.onWifi ? "Arrêtée" : "En pause : pas de Wi‑Fi"
+        case "online": tr("En ligne")
+        case "starting": tr("Connexion au réseau Tor…")
+        case "failed": tr("Tor ne répond pas : \(s?.message ?? "")")
+        default: NetworkWatch.shared.onWifi ? tr("Arrêtée") : tr("En pause : pas de Wi‑Fi")
         }
     }
 }
@@ -143,10 +143,10 @@ struct JoinSheet: View {
                     result = r
                     waiting = nil
                 } else {
-                    failure = "L'autre coffre n'a rien envoyé."
+                    failure = tr("L'autre coffre n'a rien envoyé.")
                 }
             } catch let e as HushError where e.code == "waiting" {
-                waiting = e.message
+                waiting = e.localizedDescription
             } catch {
                 failure = error.localizedDescription
             }
@@ -245,24 +245,24 @@ struct SyncBar: View {
 
     private func title(_ p: VaultStore.SyncPhase) -> String {
         switch p {
-        case .off: "Tor désactivé"
-        case .noWifi: "Hors ligne"
-        case .connecting: "Connexion à Tor"
-        case .syncing: "Synchronisation"
-        case .upToDate: "Synchronisé"
-        case .failed: "Tor ne répond pas"
+        case .off: tr("Tor désactivé")
+        case .noWifi: tr("Hors ligne")
+        case .connecting: tr("Connexion à Tor")
+        case .syncing: tr("Synchronisation")
+        case .upToDate: tr("Synchronisé")
+        case .failed: tr("Tor ne répond pas")
         }
     }
 
     private func detail(_ p: VaultStore.SyncPhase) -> String {
         switch p {
-        case .off: "Rien n'est partagé avec les autres membres."
-        case .noWifi: "En attente du Wi‑Fi pour synchroniser."
-        case .connecting: "Connexion au réseau Tor…"
-        case .syncing: "Échange avec les autres membres…"
+        case .off: tr("Rien n'est partagé avec les autres membres.")
+        case .noWifi: tr("En attente du Wi‑Fi pour synchroniser.")
+        case .connecting: tr("Connexion au réseau Tor…")
+        case .syncing: tr("Échange avec les autres membres…")
         case .upToDate(let d):
-            if let d { "À jour, \(RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date()))." } else { "En ligne, en attente des autres membres." }
-        case .failed: "Nouvel essai dans une minute."
+            if let d { tr("À jour, \(RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date())).") } else { tr("En ligne, en attente des autres membres.") }
+        case .failed: tr("Nouvel essai dans une minute.")
         }
     }
 
@@ -345,18 +345,19 @@ struct TorRouteView: View {
     }
 
     private func route(_ r: TorInfo.Route) -> some View {
-        let who = r.peer.map { $0 == "invitation" ? "un membre (invitation)" : $0 } ?? "un membre"
+        let who = r.peer.map { $0 == "invitation" ? tr("un membre (invitation)") : $0 } ?? tr("un membre")
         let when = RelativeDateTimeFormatter().localizedString(for: Date(timeIntervalSince1970: TimeInterval(r.at)), relativeTo: Date())
+        let capitalized = who.prefix(1).uppercased() + who.dropFirst()
         return VStack(alignment: .leading, spacing: 0) {
-            Text(r.outgoing ? "Vers \(who) · \(when)" : "\(who.prefix(1).uppercased() + who.dropFirst()) est venu · \(when)")
+            Text(r.outgoing ? "Vers \(who) · \(when)" : "\(capitalized) est venu · \(when)")
                 .font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.secondary)
                 .padding(.bottom, 8)
-            step("Toi", role: "ce Mac", dot: HushTheme.text)
+            step(tr("Toi"), role: tr("ce Mac"), dot: HushTheme.text)
             ForEach(Array(r.hops.enumerated()), id: \.offset) { i, h in
                 step("\(flag(h.country)) \(h.nickname)", role: role(i, of: r.hops.count, country: h.country), dot: HushTheme.accent)
             }
-            step("3 relais cachés", role: "choisis par l'autre membre", dot: HushTheme.muted, dashed: true)
-            step(r.peer.flatMap { $0 == "invitation" ? nil : $0 } ?? "l'autre membre", role: "son coffre .onion", dot: HushTheme.green, last: true)
+            step(tr("3 relais cachés"), role: tr("choisis par l'autre membre"), dot: HushTheme.muted, dashed: true)
+            step(r.peer.flatMap { $0 == "invitation" ? nil : $0 } ?? tr("l'autre membre"), role: tr("son coffre .onion"), dot: HushTheme.green, last: true)
         }
     }
 
@@ -382,8 +383,8 @@ struct TorRouteView: View {
     }
 
     private func role(_ i: Int, of n: Int, country: String?) -> String {
-        let place = country.flatMap { Locale(identifier: "fr_FR").localizedString(forRegionCode: $0.uppercased()) }
-        let kind = i == 0 ? "garde, l'entrée dans Tor" : (i == n - 1 ? "point de rendez-vous" : "relais")
+        let place = country.flatMap { appLocale.localizedString(forRegionCode: $0.uppercased()) }
+        let kind = i == 0 ? tr("garde, l'entrée dans Tor") : (i == n - 1 ? tr("point de rendez-vous") : tr("relais"))
         return place.map { "\(kind) · \($0)" } ?? kind
     }
 

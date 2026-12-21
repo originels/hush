@@ -85,7 +85,7 @@ struct WelcomeView: View {
 
     private func newVault() {
         let p = NSSavePanel()
-        p.nameFieldStringValue = "Enquêtes.hush"
+        p.nameFieldStringValue = tr("Enquêtes.hush")
         p.allowedContentTypes = [UTType(filenameExtension: "hush") ?? .data]
         if p.runModal() == .OK, let u = p.url {
             try? FileManager.default.removeItem(at: u)
@@ -165,7 +165,7 @@ struct UnlockView: View {
                             let p = NSOpenPanel()
                             if p.runModal() == .OK { keyfile = p.url }
                         } label: {
-                            Label(keyfile?.lastPathComponent ?? "Choisir le fichier clé…", systemImage: "key.fill")
+                            Label(keyfile?.lastPathComponent ?? tr("Choisir le fichier clé…"), systemImage: "key.fill")
                         }
                         .buttonStyle(HushButtonStyle())
                     }
@@ -209,7 +209,7 @@ struct UnlockView: View {
                 password = ""
                 store.adopt(h)
             } catch let e as HushError {
-                failure = e.message
+                failure = e.localizedDescription
                 if e.code == "factor_required" { needsKeyfile = true }
             } catch {
                 failure = error.localizedDescription
@@ -303,7 +303,7 @@ struct CreateVaultView: View {
             do {
                 let h = try VaultHandle.create(
                     at: url,
-                    name: name.isEmpty ? "Mes enquêtes" : name,
+                    name: name.isEmpty ? tr("Mes enquêtes") : name,
                     password: encrypt ? password : nil,
                     keyfile: nil,
                     author: author,
@@ -335,7 +335,7 @@ struct StrengthBar: View {
                 }
             }
             .frame(height: 4)
-            Text("\(strength.label.capitalized) · cassage estimé : \(strength.crackTime)")
+            Text("\(strength.shownLabel.capitalized(with: .current)) · cassage estimé : \(strength.shownCrackTime)")
                 .font(.system(size: 11)).foregroundColor(color)
         }
         .animation(HushMotion.snap, value: strength.bits)

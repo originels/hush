@@ -19,12 +19,12 @@ enum CardColor: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .blue: "Bleu"
-        case .violet: "Violet"
-        case .green: "Vert"
-        case .amber: "Ambre"
-        case .red: "Rouge"
-        case .grey: "Gris"
+        case .blue: tr("Bleu")
+        case .violet: tr("Violet")
+        case .green: tr("Vert")
+        case .amber: tr("Ambre")
+        case .red: tr("Rouge")
+        case .grey: tr("Gris")
         }
     }
 }
@@ -49,8 +49,25 @@ enum EntityTypes {
         }
     }
 
+    /// The type in the app's language. Types are stored in French in the vault, so every member's
+    /// Hush shows them in its own language; a type typed by hand stays as written.
     static func label(_ t: String) -> String {
-        t.count <= 3 ? t.uppercased() : t.prefix(1).uppercased() + t.dropFirst()
+        let s: String = switch t.lowercased() {
+        case "personne": tr("personne")
+        case "pseudo": tr("pseudo")
+        case "organisation": tr("organisation")
+        case "domaine", "domain": tr("domaine")
+        case "ip": tr("ip")
+        case "e-mail", "email": tr("e-mail")
+        case "téléphone", "phone": tr("téléphone")
+        case "lieu", "place": tr("lieu")
+        case "compte": tr("compte")
+        case "véhicule": tr("véhicule")
+        case "crypto": tr("crypto")
+        case "autre": tr("autre")
+        default: t
+        }
+        return s.count <= 3 ? s.uppercased() : s.prefix(1).uppercased() + s.dropFirst()
     }
 }
 
@@ -92,5 +109,9 @@ extension Item {
 }
 
 enum LinkPresets {
-    static let all = ["résout vers", "appartient à", "possède", "a écrit", "connaît", "utilise", "mentionne", "même personne que", "hébergé par", "publié sur"]
+    /// Suggested names for an arrow, in the app's language: the name chosen is stored as written.
+    static var all: [String] {
+        [tr("résout vers"), tr("appartient à"), tr("possède"), tr("a écrit"), tr("connaît"), tr("utilise"),
+         tr("mentionne"), tr("même personne que"), tr("hébergé par"), tr("publié sur")]
+    }
 }

@@ -121,7 +121,7 @@ struct Inspector: View {
                             }
                             Spacer()
                         }
-                        Text("SHA-256 \(f.sha256.prefix(16))…")
+                        Text(verbatim: "SHA-256 \(f.sha256.prefix(16))…")
                             .font(.system(size: 10, design: .monospaced)).foregroundColor(HushTheme.muted)
                             .textSelection(.enabled)
                             .help(f.sha256)
@@ -209,7 +209,7 @@ struct Inspector: View {
                         HStack(alignment: .top, spacing: 8) {
                             Text(v.short.prefix(7)).font(.system(size: 10, design: .monospaced)).foregroundColor(HushTheme.muted)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(state.map { "« \($0.title) »" } ?? "supprimé").font(.system(size: 11)).foregroundColor(HushTheme.body)
+                                Text(state.map { "« \($0.title) »" } ?? tr("supprimé")).font(.system(size: 11)).foregroundColor(HushTheme.body)
                                 Text("\(v.date.formatted(date: .abbreviated, time: .shortened)) · \(v.author)")
                                     .font(.system(size: 10)).foregroundColor(HushTheme.muted)
                             }
@@ -291,7 +291,7 @@ struct LinkInspector: View {
                     end(from)
                     HStack(spacing: 6) {
                         Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 14)
-                        Text(link.label.isEmpty ? "sans libellé" : link.label)
+                        Text(link.label.isEmpty ? tr("sans libellé") : link.label)
                             .font(.system(size: 11, weight: .medium)).foregroundColor(HushTheme.secondary)
                         Image(systemName: "arrow.down").font(.system(size: 9, weight: .bold)).foregroundColor(HushTheme.muted)
                     }

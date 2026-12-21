@@ -12,6 +12,7 @@ struct HushApp: App {
                 .environmentObject(store)
                 .frame(minWidth: 980, minHeight: 640)
                 .preferredColorScheme(.dark)
+                .environment(\.layoutDirection, appLayoutDirection)
                 .onAppear { delegate.store = store }
         }
         .windowStyle(.hiddenTitleBar)
@@ -26,6 +27,9 @@ struct HushApp: App {
                 Button("Verrouiller") { store.close() }
                     .keyboardShortcut("l", modifiers: [.command, .control])
                     .disabled(!store.isOpen)
+            }
+            CommandGroup(after: .appSettings) {
+                LanguagePicker()
             }
         }
     }

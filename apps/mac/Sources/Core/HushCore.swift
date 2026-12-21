@@ -1,13 +1,25 @@
 import Foundation
 
-/// An error from the Rust core, with its French message.
+/// An error from the Rust core, with its French message, shown in the app's language.
 struct HushError: Error, LocalizedError, Decodable {
     let code: String
     let message: String
-    var errorDescription: String? { message }
+    var errorDescription: String? { HushError.translate(message) }
+
+    /// The core writes `kind : detail` for some errors: both halves are looked up in the catalog.
+    static func translate(_ m: String) -> String {
+        let whole = trDynamic(m)
+        if whole != m { return whole }
+        for kind in ["le fichier est abîmé : ", "introuvable : ", "invalide : ", "ce coffre demande aussi : ",
+                     "version du format non prise en charge "] where m.hasPrefix(kind) {
+            let detail = String(m.dropFirst(kind.count))
+            return String(format: trDynamic(kind + "%@"), trDynamic(detail))
+        }
+        return m
+    }
 
     static func last() -> HushError {
-        guard let p = hush_last_error() else { return HushError(code: "unknown", message: "erreur inconnue") }
+        guard let p = hush_last_error() else { return HushError(code: "unknown", message: tr("erreur inconnue")) }
         defer { hush_string_free(p) }
         let data = Data(String(cString: p).utf8)
         return (try? JSONDecoder().decode(HushError.self, from: data)) ?? HushError(code: "unknown", message: String(cString: p))
@@ -118,7 +130,7 @@ final class VaultHandle {
 
     /// The same as `call`, on a background thread: for operations that wait on Tor.
     func callInBackground(_ op: String, _ args: [String: Any?] = [:]) async throws -> Data {
-        guard let h = handle else { throw HushError(code: "closed", message: "coffre fermé") }
+        guard let h = handle else { throw HushError(code: "closed", message: tr("coffre fermé")) }
         let body = try request(op, args)
         let raw = RawHandle(p: h)
         inflight += 1
@@ -139,7 +151,7 @@ final class VaultHandle {
     /// One operation of the core: `op` plus its arguments.
     @discardableResult
     func call(_ op: String, _ args: [String: Any?] = [:]) throws -> Data {
-        guard let h = handle else { throw HushError(code: "closed", message: "coffre fermé") }
+        guard let h = handle else { throw HushError(code: "closed", message: tr("coffre fermé")) }
         return try take(hush_call(h, request(op, args)))
     }
 

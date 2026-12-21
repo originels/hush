@@ -10,7 +10,7 @@ struct FilesPage: View {
     var body: some View {
         let files = store.items.filter { $0.file != nil }
         let total = files.reduce(UInt64(0)) { $0 + ($1.file?.size ?? 0) }
-        PageFrame(title: "Fichiers", subtitle: "\(files.count) fichier\(files.count > 1 ? "s" : "") · \(total.humanSize) · \(store.current?.tree.title ?? "") · Espace pour un aperçu") {
+        PageFrame(title: tr("Fichiers"), subtitle: [tr("\(files.count) fichiers"), total.humanSize, store.current?.tree.title ?? "", tr("Espace pour un aperçu")].joined(separator: " · ")) {
             if files.isEmpty {
                 EmptyState(title: "Aucun fichier", detail: "Glisse des fichiers ou des dossiers sur l'enquête : ils sont découpés, compressés et chiffrés dans le coffre.")
             } else {
@@ -95,7 +95,7 @@ struct HistoryPage: View {
     @State private var open: String?
 
     var body: some View {
-        PageFrame(title: "Historique", subtitle: "\(store.history.count) versions · \(store.current?.tree.title ?? "")") {
+        PageFrame(title: tr("Historique"), subtitle: tr("\(store.history.count) versions") + " · " + (store.current?.tree.title ?? "")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(store.history.enumerated()), id: \.element.id) { i, v in
@@ -173,21 +173,21 @@ private struct VersionRow: View {
 
     private func confirmRestore() {
         let a = NSAlert()
-        a.messageText = "Revenir à cette version ?"
-        a.informativeText = "L'enquête redevient comme le \(version.date.formatted(date: .long, time: .shortened)). Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière."
-        a.addButton(withTitle: "Revenir")
-        a.addButton(withTitle: "Annuler")
+        a.messageText = tr("Revenir à cette version ?")
+        a.informativeText = tr("L'enquête redevient comme le \(version.date.formatted(date: .long, time: .shortened)). Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.")
+        a.addButton(withTitle: tr("Revenir"))
+        a.addButton(withTitle: tr("Annuler"))
         if a.runModal() == .alertFirstButtonReturn { store.restore(version.id) }
     }
 
     private func askTag() {
         let a = NSAlert()
-        a.messageText = "Poser un jalon"
-        a.informativeText = "Un nom pour retrouver cet état, par exemple « rapport-client »."
+        a.messageText = tr("Poser un jalon")
+        a.informativeText = tr("Un nom pour retrouver cet état, par exemple « rapport-client ».")
         let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         a.accessoryView = f
-        a.addButton(withTitle: "Poser")
-        a.addButton(withTitle: "Annuler")
+        a.addButton(withTitle: tr("Poser"))
+        a.addButton(withTitle: tr("Annuler"))
         a.window.initialFirstResponder = f
         if a.runModal() == .alertFirstButtonReturn, !f.stringValue.isEmpty { store.tag(f.stringValue) }
     }
@@ -200,18 +200,18 @@ struct DiffSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Depuis cette version :").font(.system(size: 10.5, weight: .semibold)).foregroundColor(HushTheme.muted)
-            if diff.isEmpty { line("=", "aucun changement", HushTheme.muted) }
+            if diff.isEmpty { line("=", tr("aucun changement"), HushTheme.muted) }
             ForEach(diff.added) { line("+", $0.title, HushTheme.green) }
             ForEach(diff.removed) { line("−", $0.title, HushTheme.red) }
             ForEach(diff.changed, id: \.after.uuid) { c in
                 line("~", c.after.title, HushTheme.amber)
                 ForEach(Array(c.text.filter { $0.tag != " " }.prefix(6).enumerated()), id: \.offset) { _, l in
-                    Text("\(l.tag) \(l.text)").font(.system(size: 10.5, design: .monospaced))
+                    Text(verbatim: "\(l.tag) \(l.text)").font(.system(size: 10.5, design: .monospaced))
                         .foregroundColor(l.tag == "+" ? HushTheme.green : HushTheme.red).padding(.leading, 16)
                 }
             }
-            ForEach(diff.linksAdded, id: \.self) { line("+", "lien \($0.label)", HushTheme.green) }
-            ForEach(diff.linksRemoved, id: \.self) { line("−", "lien \($0.label)", HushTheme.red) }
+            ForEach(diff.linksAdded, id: \.self) { line("+", tr("lien \($0.label)"), HushTheme.green) }
+            ForEach(diff.linksRemoved, id: \.self) { line("−", tr("lien \($0.label)"), HushTheme.red) }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -231,7 +231,7 @@ struct TrashPage: View {
 
     var body: some View {
         let trash = store.current?.trash ?? []
-        PageFrame(title: "Corbeille", subtitle: "Ce qui a été retiré de l'enquête reste récupérable.") {
+        PageFrame(title: tr("Corbeille"), subtitle: tr("Ce qui a été retiré de l'enquête reste récupérable.")) {
             if trash.isEmpty {
                 EmptyState(title: "La corbeille est vide", detail: "Rien n'a été retiré de cette enquête.", symbol: "trash")
             } else {
@@ -301,6 +301,7 @@ struct SettingsPage: View {
                     }
 
                     IdentityCard()
+                    LanguageCard()
                     TorCard()
 
                     if let m = store.meta {
@@ -311,7 +312,7 @@ struct SettingsPage: View {
                                     .font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
                             }
                             if m.encrypted {
-                                Text("XChaCha20-Poly1305 · Argon2id \(m.header.kdfMemKib / 1024) Mio, \(m.header.kdfPasses) passes · fichier clé : \(m.header.keyfile ? "oui" : "non")")
+                                Text("XChaCha20-Poly1305 · Argon2id \(m.header.kdfMemKib / 1024) Mio, \(m.header.kdfPasses) passes · fichier clé : \(m.header.keyfile ? tr("oui") : tr("non"))")
                                     .font(.system(size: 11)).foregroundColor(HushTheme.secondary)
                             } else {
                                 Text("Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire.")
@@ -329,7 +330,7 @@ struct SettingsPage: View {
                                     if store.changePassword(newPassword) {
                                         newPassword = ""
                                         confirm = ""
-                                        done = "Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak."
+                                        done = tr("Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak.")
                                     }
                                 }
                                 .buttonStyle(HushButtonStyle(primary: true))

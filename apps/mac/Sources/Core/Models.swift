@@ -18,6 +18,24 @@ struct Strength: Decodable {
     let label: String
     let crackTime: String
     let acceptable: Bool
+
+    /// `très faible`, `fort`… in the app's language.
+    var shownLabel: String { trDynamic(label) }
+
+    /// The core writes `12 jours` or `des milliers d'années`: the number keeps its plural.
+    var shownCrackTime: String {
+        let parts = crackTime.split(separator: " ", maxSplits: 1).map(String.init)
+        if parts.count == 2, let n = Int(parts[0].split(separator: ".").first ?? "") {
+            switch parts[1] {
+            case "minutes": return tr("\(n) minutes")
+            case "heures": return tr("\(n) heures")
+            case "jours": return tr("\(n) jours")
+            case "ans": return tr("\(n) ans")
+            default: break
+            }
+        }
+        return trDynamic(crackTime)
+    }
 }
 
 enum Status: String, Codable, CaseIterable {
@@ -25,9 +43,9 @@ enum Status: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .open: "En cours"
-        case .paused: "En pause"
-        case .closed: "Close"
+        case .open: tr("En cours")
+        case .paused: tr("En pause")
+        case .closed: tr("Close")
         }
     }
 }
@@ -48,12 +66,12 @@ enum ItemKind: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .folder: "Dossier"
-        case .image: "Image"
-        case .file: "Fichier"
-        case .text: "Note"
-        case .link: "Lien"
-        case .entity: "Entité"
+        case .folder: tr("Dossier")
+        case .image: tr("Image")
+        case .file: tr("Fichier")
+        case .text: tr("Note")
+        case .link: tr("Lien")
+        case .entity: tr("Entité")
         }
     }
 }
@@ -245,14 +263,14 @@ struct Received: Decodable, Identifiable, Sendable {
     var id: UUID { investigation }
 
     var sentence: String {
-        let counts = [added > 0 ? "\(added) ajouté\(added > 1 ? "s" : "")" : nil,
-                      changed > 0 ? "\(changed) modifié\(changed > 1 ? "s" : "")" : nil]
+        let counts = [added > 0 ? tr("\(added) ajoutés") : nil,
+                      changed > 0 ? tr("\(changed) modifiés") : nil]
             .compactMap { $0 }.joined(separator: ", ")
         switch outcome {
-        case .new: return "Nouvelle enquête, \(added) élément\(added > 1 ? "s" : "")"
-        case .upToDate: return "Déjà à jour : rien de nouveau"
-        case .fastForward: return counts.isEmpty ? "Mise à jour" : "Mise à jour : \(counts)"
-        case .merged: return counts.isEmpty ? "Fusionnée avec ta version" : "Fusionnée avec ta version : \(counts)"
+        case .new: return tr("Nouvelle enquête, \(added) éléments")
+        case .upToDate: return tr("Déjà à jour : rien de nouveau")
+        case .fastForward: return counts.isEmpty ? tr("Mise à jour") : tr("Mise à jour : \(counts)")
+        case .merged: return counts.isEmpty ? tr("Fusionnée avec ta version") : tr("Fusionnée avec ta version : \(counts)")
         }
     }
 }
@@ -261,18 +279,18 @@ struct Received: Decodable, Identifiable, Sendable {
 enum FieldNames {
     static func label(_ f: String) -> String {
         switch f {
-        case "title": "Titre"
-        case "text": "Notes"
-        case "url": "Adresse"
-        case "source": "Source"
-        case "entity_type": "Type"
-        case "color": "Couleur"
-        case "starred": "Étoile"
-        case "tags": "Étiquettes"
-        case "date": "Date"
-        case "place": "Lieu"
-        case "folder": "Dossier"
-        case "file": "Fichier"
+        case "title": tr("Titre")
+        case "text": tr("Notes")
+        case "url": tr("Adresse")
+        case "source": tr("Source")
+        case "entity_type": tr("Type")
+        case "color": tr("Couleur")
+        case "starred": tr("Étoile")
+        case "tags": tr("Étiquettes")
+        case "date": tr("Date")
+        case "place": tr("Lieu")
+        case "folder": tr("Dossier")
+        case "file": tr("Fichier")
         default: f
         }
     }
@@ -285,12 +303,12 @@ enum FieldNames {
         case "source": i.source
         case "entity_type": i.entityType.map { EntityTypes.label($0) }
         case "color": i.color
-        case "starred": (i.starred ?? false) ? "oui" : "non"
+        case "starred": (i.starred ?? false) ? tr("oui") : tr("non")
         case "tags": i.tags?.joined(separator: ", ")
         case "file": i.file?.name
         default: nil
         }
-        guard let v, !v.isEmpty else { return "(vide)" }
+        guard let v, !v.isEmpty else { return tr("(vide)") }
         return v
     }
 }
@@ -336,19 +354,19 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
         if !message.isEmpty { return message }
         let parts = actions.map { a -> String in
             let verb = switch a.op {
-            case "create": "Création"
-            case "add": "Ajout"
-            case "edit": "Modification"
-            case "delete": "Corbeille"
-            case "restore_item": "Récupération"
-            case "link": "Lien"
-            case "unlink": "Lien retiré"
-            case "move": "Déplacement"
-            case "relabel": "Flèche renommée"
-            case "reverse": "Flèche inversée"
-            case "rename": "Renommage"
-            case "merge": "Fusion"
-            case "resolve": "Conflit tranché"
+            case "create": tr("Création")
+            case "add": tr("Ajout")
+            case "edit": tr("Modification")
+            case "delete": tr("Corbeille")
+            case "restore_item": tr("Récupération")
+            case "link": tr("Lien")
+            case "unlink": tr("Lien retiré")
+            case "move": tr("Déplacement")
+            case "relabel": tr("Flèche renommée")
+            case "reverse": tr("Flèche inversée")
+            case "rename": tr("Renommage")
+            case "merge": tr("Fusion")
+            case "resolve": tr("Conflit tranché")
             default: a.op.capitalized
             }
             return a.detail.isEmpty ? verb : "\(verb) · \(a.detail)"
@@ -397,19 +415,19 @@ enum Role: String, Codable, CaseIterable, Comparable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .reader: "Lecteur"
-        case .writer: "Rédacteur"
-        case .admin: "Admin"
-        case .owner: "Propriétaire"
+        case .reader: tr("Lecteur")
+        case .writer: tr("Rédacteur")
+        case .admin: tr("Admin")
+        case .owner: tr("Propriétaire")
         }
     }
 
     var detail: String {
         switch self {
-        case .reader: "Lit et reçoit les changements, n'écrit rien."
-        case .writer: "Écrit, fait des points de sauvegarde, tranche les conflits."
-        case .admin: "Invite, change les rôles, exclut les lecteurs et rédacteurs."
-        case .owner: "Tout, nomme les admins, transmet l'enquête."
+        case .reader: tr("Lit et reçoit les changements, n'écrit rien.")
+        case .writer: tr("Écrit, fait des points de sauvegarde, tranche les conflits.")
+        case .admin: tr("Invite, change les rôles, exclut les lecteurs et rédacteurs.")
+        case .owner: tr("Tout, nomme les admins, transmet l'enquête.")
         }
     }
 

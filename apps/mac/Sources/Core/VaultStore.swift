@@ -53,7 +53,7 @@ final class VaultStore: ObservableObject {
     private var lastTorTry: Date?
     let network = NetworkWatch.shared
 
-    @AppStorage("author") var author: String = NSFullUserName().split(separator: " ").first.map(String.init) ?? "moi"
+    @AppStorage("author") var author: String = NSFullUserName().split(separator: " ").first.map(String.init) ?? tr("moi")
 
     var isOpen: Bool { handle != nil }
 
@@ -168,7 +168,7 @@ final class VaultStore: ObservableObject {
         if !network.onWifi { return .noWifi }
         switch info.tor.state {
         case "online": return syncing ? .syncing : .upToDate(lastSync)
-        case "failed": return .failed(info.tor.message ?? "Tor ne répond pas")
+        case "failed": return .failed(info.tor.message ?? tr("Tor ne répond pas"))
         default: return .connecting
         }
     }
@@ -201,7 +201,7 @@ final class VaultStore: ObservableObject {
     func sync(_ only: UUID? = nil, quiet: Bool = false) async {
         guard let h = handle, !syncing else { return }
         guard tor?.enabled == true else {
-            if !quiet { syncNote = "Active la synchronisation par Tor dans les réglages du coffre." }
+            if !quiet { syncNote = tr("Active la synchronisation par Tor dans les réglages du coffre.") }
             return
         }
         syncing = true
@@ -213,11 +213,11 @@ final class VaultStore: ObservableObject {
             guard let results: [PeerResult] = try? await h.getInBackground("sync", ["inv": inv]) else { continue }
             for r in results {
                 if let e = r.error {
-                    if !quiet { lines.append("\(r.name) : \(e)") }
+                    if !quiet { lines.append("\(r.name) : \(HushError.translate(e))") }
                 } else {
                     reached += 1
                     if let rec = r.received, rec.outcome != .upToDate {
-                        lines.append("\(rec.title) : \(rec.sentence), avec \(r.name)")
+                        lines.append(tr("\(rec.title) : \(rec.sentence), avec \(r.name)"))
                     }
                 }
             }
@@ -225,7 +225,7 @@ final class VaultStore: ObservableObject {
         if !lines.isEmpty {
             syncNote = lines.joined(separator: "\n")
         } else if !quiet {
-            syncNote = reached > 0 ? "Tout est à jour." : "Aucun autre membre joignable par Tor pour l'instant."
+            syncNote = reached > 0 ? tr("Tout est à jour.") : tr("Aucun autre membre joignable par Tor pour l'instant.")
         }
         lastSync = Date()
         reload()
@@ -472,7 +472,7 @@ final class VaultStore: ObservableObject {
     func share(_ inv: UUID, to url: URL) -> String? {
         guard let h = handle else { return nil }
         if url.standardizedFileURL == h.url.standardizedFileURL {
-            error = "Choisis un autre nom : c'est le fichier du coffre ouvert."
+            error = tr("Choisis un autre nom : c'est le fichier du coffre ouvert.")
             return nil
         }
         do {

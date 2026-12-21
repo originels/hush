@@ -57,10 +57,10 @@ enum InvestigationActions {
     /// Asks before taking an investigation out of the vault.
     static func confirmDelete(_ title: String) -> Bool {
         let a = NSAlert()
-        a.messageText = "Supprimer « \(title) » ?"
-        a.informativeText = "L'enquête disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage."
-        a.addButton(withTitle: "Supprimer")
-        a.addButton(withTitle: "Annuler")
+        a.messageText = tr("Supprimer « \(title) » ?")
+        a.informativeText = tr("L'enquête disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.")
+        a.addButton(withTitle: tr("Supprimer"))
+        a.addButton(withTitle: tr("Annuler"))
         a.buttons.first?.hasDestructiveAction = true
         return a.runModal() == .alertFirstButtonReturn
     }

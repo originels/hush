@@ -634,7 +634,7 @@ struct GraphCard: View {
                             .foregroundColor(HushTheme.secondary)
                             .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 15)
                             .background(Capsule().fill(Color.white.opacity(0.07)))
-                            .help("\(links) lien\(links > 1 ? "s" : "")")
+                            .help("\(links) liens")
                     }
                 }
             }
@@ -802,9 +802,9 @@ private struct QuickAddPanel: View {
 
     private var placeholder: String {
         switch kind {
-        case .entity: "Nom, domaine, adresse…"
+        case .entity: tr("Nom, domaine, adresse…")
         case .link: "https://…"
-        default: "Titre de la note"
+        default: tr("Titre de la note")
         }
     }
 
@@ -917,7 +917,7 @@ private struct GraphControls: View {
 
             HStack(spacing: 0) {
                 control("minus") { zoom = max(0.3, zoom / 1.2) }
-                Text("\(Int(zoom * 100)) %").font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                Text(verbatim: "\(Int(zoom * 100)) %").font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundColor(HushTheme.secondary).frame(width: 46, height: 28)
                 control("plus") { zoom = min(2.5, zoom * 1.2) }
                 Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1, height: 16)

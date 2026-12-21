@@ -92,7 +92,7 @@ struct InvestigationPage: View {
     private func subtitle(_ d: InvestigationData) -> String {
         let n = d.items.count
         let l = d.tree.links.count
-        let base = "\(n) élément\(n > 1 ? "s" : "") · \(l) lien\(l > 1 ? "s" : "")"
+        let base = tr("\(n) éléments") + " · " + tr("\(l) liens")
         return d.tree.summary.isEmpty ? base : "\(base) · \(d.tree.summary)"
     }
 }
@@ -142,8 +142,9 @@ struct AddBar: View {
         .fixedSize()
     }
 
-    private func button(_ title: String, _ symbol: String, _ labels: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func button(_ key: String.LocalizationValue, _ symbol: String, _ labels: Bool, _ action: @escaping () -> Void) -> some View {
+        let title = String(localized: key)
+        return Button(action: action) {
             if labels {
                 Label(title, systemImage: symbol).labelStyle(.titleAndIcon)
             } else {
@@ -151,7 +152,7 @@ struct AddBar: View {
             }
         }
         .buttonStyle(HushButtonStyle())
-        .help("Ajouter : \(title.lowercased())")
+        .help(tr("Ajouter : \(title.lowercased())"))
         .accessibilityLabel(title)
     }
 }
@@ -167,7 +168,7 @@ struct AddItemSheet: View {
     @State private var entityType = "personne"
     @State private var source = ""
 
-    static let entityTypes = ["personne", "pseudo", "organisation", "domaine", "ip", "e-mail", "téléphone", "lieu", "compte", "véhicule", "autre"]
+    static let entityTypes = EntityTypes.all
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -178,7 +179,7 @@ struct AddItemSheet: View {
             switch kind {
             case .entity:
                 Picker("Type", selection: $entityType) {
-                    ForEach(Self.entityTypes, id: \.self) { Text($0.capitalized).tag($0) }
+                    ForEach(Self.entityTypes, id: \.self) { Text(verbatim: EntityTypes.label($0)).tag($0) }
                 }
                 .pickerStyle(.menu)
                 HushField(placeholder: "Valeur (nom, domaine, adresse…)", text: $title)
@@ -211,9 +212,9 @@ struct AddItemSheet: View {
 
     private var heading: String {
         switch kind {
-        case .entity: "Nouvelle entité"
-        case .link: "Nouveau lien"
-        default: "Nouvelle note"
+        case .entity: tr("Nouvelle entité")
+        case .link: tr("Nouveau lien")
+        default: tr("Nouvelle note")
         }
     }
 
@@ -343,7 +344,7 @@ struct ChronologyView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(days.keys.sorted(by: >), id: \.self) { day in
                         VStack(alignment: .leading, spacing: 6) {
-                            HushLabel(day.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+                            HushLabel(verbatim: day.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
                             ForEach(days[day]!.sorted { $0.created > $1.created }) { item in
                                 HStack(alignment: .top, spacing: 10) {
                                     Text(item.created, format: .dateTime.hour().minute())

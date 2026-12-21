@@ -76,21 +76,21 @@ struct Sidebar: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    SidebarItem(title: "Retour", symbol: "arrow.uturn.backward", selected: store.page == .home) { goHome() }
+                    SidebarItem(title: tr("Retour"), symbol: "arrow.uturn.backward", selected: store.page == .home) { goHome() }
 
                     if store.currentInvestigation != nil || store.page == .files || store.page == .history || store.page == .trash || store.page == .members {
                         HushLabel("Cette enquête")
                             .padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
-                        SidebarItem(title: "Graphe", symbol: "point.3.connected.trianglepath.dotted", selected: store.currentInvestigation != nil) {
+                        SidebarItem(title: tr("Graphe"), symbol: "point.3.connected.trianglepath.dotted", selected: store.currentInvestigation != nil) {
                             if let inv = store.current?.tree.uuid {
                                 store.tab = .graph
                                 store.open(inv)
                             }
                         }
-                        SidebarItem(title: "Fichiers", symbol: "folder", badge: badge(store.items.filter { $0.file != nil }.count), selected: store.page == .files) { store.page = .files }
-                        SidebarItem(title: "Historique", symbol: "clock.arrow.circlepath", badge: badge(store.history.count), selected: store.page == .history) { store.page = .history }
-                        SidebarItem(title: "Corbeille", symbol: "trash", badge: badge(store.current?.trash.count ?? 0), selected: store.page == .trash) { store.page = .trash }
-                        SidebarItem(title: "Membres", symbol: "person.2", dot: (store.membersData?.requests.isEmpty == false || store.membersData?.view.pending.isEmpty == false || store.membersData?.alerts.isEmpty == false) ? HushTheme.amber : nil, badge: badge(store.membersData?.view.members.filter { $0.status == "in" }.count ?? store.current?.tree.members.count ?? 0), selected: store.page == .members) { store.page = .members }
+                        SidebarItem(title: tr("Fichiers"), symbol: "folder", badge: badge(store.items.filter { $0.file != nil }.count), selected: store.page == .files) { store.page = .files }
+                        SidebarItem(title: tr("Historique"), symbol: "clock.arrow.circlepath", badge: badge(store.history.count), selected: store.page == .history) { store.page = .history }
+                        SidebarItem(title: tr("Corbeille"), symbol: "trash", badge: badge(store.current?.trash.count ?? 0), selected: store.page == .trash) { store.page = .trash }
+                        SidebarItem(title: tr("Membres"), symbol: "person.2", dot: (store.membersData?.requests.isEmpty == false || store.membersData?.view.pending.isEmpty == false || store.membersData?.alerts.isEmpty == false) ? HushTheme.amber : nil, badge: badge(store.membersData?.view.members.filter { $0.status == "in" }.count ?? store.current?.tree.members.count ?? 0), selected: store.page == .members) { store.page = .members }
                     }
                 }
                 .padding(.horizontal, 8)
@@ -100,8 +100,8 @@ struct Sidebar: View {
             SyncBar()
                 .padding(.horizontal, 8)
             VStack(spacing: 2) {
-                SidebarItem(title: "Réglages du coffre", symbol: "gearshape", selected: store.showSettings) { store.showSettings = true }
-                SidebarItem(title: "Verrouiller", symbol: "lock", selected: false) { store.close() }
+                SidebarItem(title: tr("Réglages du coffre"), symbol: "gearshape", selected: store.showSettings) { store.showSettings = true }
+                SidebarItem(title: tr("Verrouiller"), symbol: "lock", selected: false) { store.close() }
             }
             .padding(8)
         }

@@ -232,7 +232,7 @@ struct QuickLookOverlay: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.file?.name ?? item.title)
                     .font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(1)
-                Text([item.file?.size.humanSize, index.map { "\($0 + 1) sur \(files.count)" }].compactMap { $0 }.joined(separator: " · "))
+                Text([item.file?.size.humanSize, index.map { tr("\($0 + 1) sur \(files.count)") }].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 11)).foregroundColor(HushTheme.secondary)
             }
             Spacer()
@@ -268,7 +268,7 @@ struct QuickLookOverlay: View {
         return ["md", "markdown", "mdown", "mkd"].contains(ext) || f.mime == "text/markdown"
     }
 
-    private func noPreview(_ item: Item, _ why: String) -> some View {
+    private func noPreview(_ item: Item, _ why: LocalizedStringKey) -> some View {
         VStack(spacing: 12) {
             Image(systemName: "doc.fill").font(.system(size: 54, weight: .light)).foregroundColor(HushTheme.secondary)
             Text(why).font(.system(size: 13)).foregroundColor(HushTheme.secondary)

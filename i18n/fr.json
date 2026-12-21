@@ -1,0 +1,22 @@
+{
+  "%@ · %lld personnes · jusqu'au %@": {"one": "%@ · %lld personne · jusqu'au %@", "other": "%@ · %lld personnes · jusqu'au %@"},
+  "%@ · %lld/%lld utilisés · %@": {"one": "%@ · %lld/%lld utilisé · %@", "other": "%@ · %lld/%lld utilisés · %@"},
+  "%lld ajoutés": {"one": "%lld ajouté", "other": "%lld ajoutés"},
+  "%lld ans": {"one": "%lld an", "other": "%lld ans"},
+  "%lld conflits à trancher : vous avez modifié la même chose tous les deux.": {"one": "%lld conflit à trancher : vous avez modifié la même chose tous les deux.", "other": "%lld conflits à trancher : vous avez modifié la même chose tous les deux."},
+  "%lld enquêtes, %lld en cours.": {"one": "%lld enquête, %lld en cours.", "other": "%lld enquêtes, %lld en cours."},
+  "%lld fichiers": {"one": "%lld fichier", "other": "%lld fichiers"},
+  "%lld heures": {"one": "%lld heure", "other": "%lld heures"},
+  "%lld jours": {"one": "%lld jour", "other": "%lld jours"},
+  "%lld liens": {"one": "%lld lien", "other": "%lld liens"},
+  "%lld liens terminés": {"one": "%lld lien terminé", "other": "%lld liens terminés"},
+  "%lld membres": {"one": "%lld membre", "other": "%lld membres"},
+  "%lld minutes": {"one": "%lld minute", "other": "%lld minutes"},
+  "%lld modifiés": {"one": "%lld modifié", "other": "%lld modifiés"},
+  "%lld personnes": {"one": "%lld personne", "other": "%lld personnes"},
+  "%lld versions": {"one": "%lld version", "other": "%lld versions"},
+  "%lld éléments": {"one": "%lld élément", "other": "%lld éléments"},
+  "%lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder.": {"one": "%lld élément modifié des deux côtés (toi et %@) : choisis quelle version garder.", "other": "%lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder."},
+  "Nouvelle enquête, %lld éléments": {"one": "Nouvelle enquête, %lld élément", "other": "Nouvelle enquête, %lld éléments"},
+  "désigne %@ comme successeur (%lld jours)": {"one": "désigne %@ comme successeur (%lld jour)", "other": "désigne %@ comme successeur (%lld jours)"}
+}

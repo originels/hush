@@ -2,11 +2,14 @@ import SwiftUI
 
 /// Small caps section label (Nook's HubLabel).
 struct HushLabel: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: Text
+    init(_ key: LocalizedStringKey) { text = Text(key) }
+    /// A label already in the app's language, such as a field name.
+    init(verbatim s: String) { text = Text(verbatim: s) }
 
     var body: some View {
-        Text(text.uppercased())
+        text
+            .textCase(.uppercase)
             .font(.system(size: 10.5, weight: .bold))
             .tracking(1.1)
             .foregroundColor(HushTheme.muted)
@@ -90,7 +93,7 @@ struct HushCard<Content: View>: View {
 
 /// A text field in the Hub style.
 struct HushField: View {
-    let placeholder: String
+    let placeholder: LocalizedStringKey
     @Binding var text: String
     var secure = false
 
@@ -153,12 +156,13 @@ extension HushHero where Trailing == EmptyView {
 
 /// Pill tabs, the active one in white (Nook's HubSegmentedTabs).
 struct PillTabs<Tab: Hashable>: View {
-    let tabs: [(Tab, String, String)]
+    let tabs: [(Tab, LocalizedStringKey, String)]
     @Binding var selection: Tab
 
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(tabs, id: \.0) { tab, label, symbol in
+            ForEach(tabs.map { PillTab(tab: $0.0, label: $0.1, symbol: $0.2) }, id: \.tab) { t in
+                let (tab, label, symbol) = (t.tab, t.label, t.symbol)
                 let active = selection == tab
                 Button {
                     withAnimation(HushMotion.snap) { selection = tab }
@@ -182,6 +186,12 @@ struct PillTabs<Tab: Hashable>: View {
     }
 }
 
+private struct PillTab<Tab: Hashable> {
+    let tab: Tab
+    let label: LocalizedStringKey
+    let symbol: String
+}
+
 /// The lock of the open file: blue when encrypted, amber and open when not.
 struct LockBadge: View {
     let encrypted: Bool
@@ -194,8 +204,8 @@ struct LockBadge: View {
 
 /// An empty state: an invitation, not an apology.
 struct EmptyState: View {
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     var symbol: String = "tray"
 
     var body: some View {

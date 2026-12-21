@@ -11,7 +11,7 @@ struct HomePage: View {
     @State private var renaming: Renaming?
 
     var body: some View {
-        PageFrame(title: "Bonjour \(store.identity?.name ?? store.author)", subtitle: subtitle, trailing: {
+        PageFrame(title: tr("Bonjour \(store.identity?.name ?? store.author)"), subtitle: subtitle, trailing: {
             HStack(spacing: 6) {
                 Button {
                     joining = true
@@ -85,16 +85,15 @@ struct HomePage: View {
     }
 
     private var subtitle: String {
-        let lock = store.meta?.encrypted == false ? "non chiffré" : "chiffré"
+        let lock = store.meta?.encrypted == false ? tr("non chiffré") : tr("chiffré")
         return "\(store.meta?.name ?? "Hush") (\(lock)) · " + count
     }
 
     private var count: String {
         let open = store.investigations.filter { $0.status == .open }.count
         switch store.investigations.count {
-        case 0: return "Ton coffre est prêt."
-        case 1: return "1 enquête, \(open) en cours."
-        default: return "\(store.investigations.count) enquêtes, \(open) en cours."
+        case 0: return tr("Ton coffre est prêt.")
+        default: return tr("\(store.investigations.count) enquêtes, \(open) en cours.")
         }
     }
 
@@ -188,7 +187,7 @@ private struct InvestigationCard: View {
                     .font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
                     .lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Text("Version \(inv.head.prefix(7))")
+                Text("Version \(String(inv.head.prefix(7)))")
                     .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
             }
             .padding(14)

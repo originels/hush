@@ -11,9 +11,9 @@ enum SharePanels {
     /// Where to write the share of `title`.
     @MainActor static func askDestination(title: String) -> URL? {
         let p = NSSavePanel()
-        p.title = "Partager « \(title) »"
-        p.message = "Le partage contient seulement cette enquête et son historique, fermés par un code."
-        p.nameFieldStringValue = "\(title) — partage.hush"
+        p.title = tr("Partager « \(title) »")
+        p.message = tr("Le partage contient seulement cette enquête et son historique, fermés par un code.")
+        p.nameFieldStringValue = tr("\(title) — partage.hush")
         p.allowedContentTypes = [hushType]
         p.canCreateDirectories = true
         return p.runModal() == .OK ? p.url : nil
@@ -22,8 +22,8 @@ enum SharePanels {
     /// A share received from someone.
     @MainActor static func askShare() -> URL? {
         let p = NSOpenPanel()
-        p.title = "Recevoir un partage"
-        p.message = "Choisis le fichier .hush qu'on t'a donné."
+        p.title = tr("Recevoir un partage")
+        p.message = tr("Choisis le fichier .hush qu'on t'a donné.")
         p.allowedContentTypes = [hushType]
         p.allowsMultipleSelection = false
         return p.runModal() == .OK ? p.url : nil
@@ -99,7 +99,7 @@ struct ShareResultSheet: View {
         .background(HushTheme.window)
     }
 
-    private func bullet(_ symbol: String, _ text: String) -> some View {
+    private func bullet(_ symbol: String, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             Image(systemName: symbol).font(.system(size: 11)).foregroundColor(HushTheme.muted).frame(width: 14)
             Text(text).font(.system(size: 12)).foregroundColor(HushTheme.secondary).fixedSize(horizontal: false, vertical: true)
@@ -137,7 +137,7 @@ struct ReceiveSheet: View {
                                 Text(r.title).font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
                                 Text(r.sentence).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                                 if r.conflicts > 0 {
-                                    Text("\(r.conflicts) conflit\(r.conflicts > 1 ? "s" : "") à trancher : vous avez modifié la même chose tous les deux.")
+                                    Text("\(r.conflicts) conflits à trancher : vous avez modifié la même chose tous les deux.")
                                         .font(.system(size: 11.5)).foregroundColor(HushTheme.amber)
                                 }
                             }
@@ -198,7 +198,7 @@ struct ReceiveSheet: View {
                 let r = try store.receive(file, code: c)
                 withAnimation(HushMotion.snap) { results = r }
             } catch let e as HushError where e.code == "bad_credentials" {
-                problem = "Ce code n'ouvre pas ce partage. Vérifie-le avec la personne qui te l'a donné."
+                problem = tr("Ce code n'ouvre pas ce partage. Vérifie-le avec la personne qui te l'a donné.")
             } catch {
                 problem = error.localizedDescription
             }
@@ -227,7 +227,7 @@ struct ConflictBanner: View {
     private var text: String {
         let who = Set(conflicts.map(\.theirsAuthor)).sorted().joined(separator: ", ")
         let n = conflicts.count
-        return "\(n) élément\(n > 1 ? "s" : "") modifié\(n > 1 ? "s" : "") des deux côtés (toi et \(who)) : choisis quelle version garder."
+        return tr("\(n) éléments modifiés des deux côtés (toi et \(who)) : choisis quelle version garder.")
     }
 }
 
@@ -276,7 +276,7 @@ private struct ConflictCard: View {
             }
             ForEach(conflict.fields, id: \.self) { f in
                 VStack(alignment: .leading, spacing: 6) {
-                    HushLabel(FieldNames.label(f))
+                    HushLabel(verbatim: FieldNames.label(f))
                     HStack(alignment: .top, spacing: 8) {
                         side("Ta version", FieldNames.value(f, of: conflict.ours), HushTheme.accent)
                         side("Version de \(conflict.theirsAuthor)", FieldNames.value(f, of: conflict.theirs), HushTheme.amber)
@@ -296,7 +296,7 @@ private struct ConflictCard: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
     }
 
-    private func side(_ title: String, _ value: String, _ tint: Color) -> some View {
+    private func side(_ title: LocalizedStringKey, _ value: String, _ tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(size: 10.5, weight: .semibold)).foregroundColor(tint)
             Text(value).font(.system(size: 12)).foregroundColor(HushTheme.text)

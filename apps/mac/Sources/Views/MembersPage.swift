@@ -13,7 +13,7 @@ struct MembersPage: View {
 
     var body: some View {
         let d = store.membersData
-        PageFrame(title: "Membres", subtitle: subtitle(d), trailing: { trailing(d) }) {
+        PageFrame(title: tr("Membres"), subtitle: subtitle(d), trailing: { trailing(d) }) {
             ScrollView {
                 if let d {
                     VStack(alignment: .leading, spacing: 18) {
@@ -43,10 +43,10 @@ struct MembersPage: View {
     // MARK: - Header
 
     private func subtitle(_ d: MembersPageData?) -> String {
-        guard let d else { return "Qui travaille sur cette enquête" }
+        guard let d else { return tr("Qui travaille sur cette enquête") }
         let n = d.view.members.filter { $0.status == "in" }.count
-        let you = d.view.myRole.map { " · tu es \($0.label.lowercased())" } ?? ""
-        return "\(n) membre\(n > 1 ? "s" : "")\(you)"
+        let you = d.view.myRole.map { tr(" · tu es \($0.label.lowercased())") } ?? ""
+        return tr("\(n) membres") + you
     }
 
     @ViewBuilder
@@ -146,7 +146,7 @@ struct MembersPage: View {
         }
     }
 
-    private func note(symbol: String, color: Color, text: String) -> some View {
+    private func note(symbol: String, color: Color, text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol).foregroundColor(color).font(.system(size: 12))
             Text(text).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
@@ -154,7 +154,7 @@ struct MembersPage: View {
         }
     }
 
-    private func banner<A: View>(color: Color, symbol: String, title: String, text: String, @ViewBuilder action: () -> A) -> some View {
+    private func banner<A: View>(color: Color, symbol: String, title: LocalizedStringKey, text: LocalizedStringKey, @ViewBuilder action: () -> A) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 16)).foregroundColor(color)
             VStack(alignment: .leading, spacing: 2) {
@@ -195,7 +195,7 @@ struct MembersPage: View {
     }
 
     private func linkName(_ id: String, _ d: MembersPageData) -> String {
-        d.links.first { $0.id == id }?.name ?? "lien"
+        d.links.first { $0.id == id }?.name ?? tr("lien")
     }
 
     // MARK: - Members
@@ -250,12 +250,12 @@ struct MembersPage: View {
 
     private func rolePill(_ m: MemberInfo) -> some View {
         let (text, color): (String, Color) = switch (m.role, m.status) {
-        case (.owner?, _): ("Propriétaire", HushTheme.accent)
-        case (.admin?, _): ("Admin", HushTheme.green)
-        case (.writer?, _): ("Rédacteur", HushTheme.text)
-        case (.reader?, _): ("Lecteur", HushTheme.secondary)
-        case (nil, "excluded"): ("Exclu", HushTheme.red)
-        default: ("Parti", HushTheme.muted)
+        case (.owner?, _): (Role.owner.label, HushTheme.accent)
+        case (.admin?, _): (Role.admin.label, HushTheme.green)
+        case (.writer?, _): (Role.writer.label, HushTheme.text)
+        case (.reader?, _): (Role.reader.label, HushTheme.secondary)
+        case (nil, "excluded"): (tr("Exclu"), HushTheme.red)
+        default: (tr("Parti"), HushTheme.muted)
         }
         return Text(text)
             .font(.system(size: 11, weight: .semibold)).foregroundColor(color)
@@ -290,20 +290,20 @@ struct MembersPage: View {
                             }
                         }
                         Button("Transmettre l'enquête…") {
-                            confirm = Confirm(title: "Transmettre l'enquête à \(m.name) ?",
-                                              message: "\(m.name) devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre l'enquête.",
-                                              button: "Transmettre") { store.transfer(m.key) }
+                            confirm = Confirm(title: tr("Transmettre l'enquête à \(m.name) ?"),
+                                              message: tr("\(m.name) devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre l'enquête."),
+                                              button: tr("Transmettre")) { store.transfer(m.key) }
                         }
                     }
                 }
                 if exclude {
                     Divider()
                     Button("Exclure \(m.name)…", role: .destructive) {
-                        confirm = Confirm(title: "Exclure \(m.name) ?",
+                        confirm = Confirm(title: tr("Exclure \(m.name) ?"),
                                           message: d.view.twoAdmins && !isOwner(d) && (m.role ?? .reader) >= .writer
-                                              ? "Un second admin devra l'accepter. \(m.name) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé."
-                                              : "\(m.name) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.",
-                                          button: "Exclure") { store.exclude(m.key) }
+                                              ? tr("Un second admin devra l'accepter. \(m.name) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.")
+                                              : tr("\(m.name) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé."),
+                                          button: tr("Exclure")) { store.exclude(m.key) }
                     }
                 }
             } label: {
@@ -338,7 +338,7 @@ struct MembersPage: View {
                 Button {
                     withAnimation(HushMotion.snap) { oldLinks.toggle() }
                 } label: {
-                    Label("\(old.count) lien\(old.count > 1 ? "s" : "") terminé\(old.count > 1 ? "s" : "")", systemImage: oldLinks ? "chevron.down" : "chevron.right")
+                    Label("\(old.count) liens terminés", systemImage: oldLinks ? "chevron.down" : "chevron.right")
                         .font(.system(size: 11.5, weight: .medium)).foregroundColor(HushTheme.secondary)
                 }
                 .buttonStyle(.plain)
@@ -361,7 +361,7 @@ struct MembersPage: View {
                     if l.hasPassword { tag("mot de passe", "key.fill") }
                     if l.waitingRoom { tag("salle d'attente", "person.crop.circle.badge.clock") }
                 }
-                Text("\(l.role.label) · \(l.uses)/\(l.maxUses) utilisé\(l.uses > 1 ? "s" : "") · \(linkState(l))")
+                Text("\(l.role.label) · \(l.uses)/\(l.maxUses) utilisés · \(linkState(l))")
                     .font(.system(size: 11)).foregroundColor(l.locked ? HushTheme.red : HushTheme.muted)
             }
             Spacer()
@@ -375,7 +375,7 @@ struct MembersPage: View {
                 }
                 if !l.revoked && (l.valid || l.locked) {
                     Button("Révoquer") {
-                        confirm = Confirm(title: "Révoquer « \(l.name) » ?", message: "Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres.", button: "Révoquer") {
+                        confirm = Confirm(title: tr("Révoquer « \(l.name) » ?"), message: tr("Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres."), button: tr("Révoquer")) {
                             store.revokeLink(l.id)
                         }
                     }
@@ -386,14 +386,14 @@ struct MembersPage: View {
     }
 
     private func linkState(_ l: LinkInfo) -> String {
-        if l.revoked { return "révoqué" }
-        if l.locked { return "bloqué après trop de mots de passe faux" }
-        if l.uses >= l.maxUses { return "plus de place" }
-        if l.expires < Date() { return "expiré le \(l.expires.formatted(date: .abbreviated, time: .omitted))" }
-        return "jusqu'au \(l.expires.formatted(date: .abbreviated, time: .omitted))"
+        if l.revoked { return tr("révoqué") }
+        if l.locked { return tr("bloqué après trop de mots de passe faux") }
+        if l.uses >= l.maxUses { return tr("plus de place") }
+        if l.expires < Date() { return tr("expiré le \(l.expires.formatted(date: .abbreviated, time: .omitted))") }
+        return tr("jusqu'au \(l.expires.formatted(date: .abbreviated, time: .omitted))")
     }
 
-    private func tag(_ text: String, _ symbol: String) -> some View {
+    private func tag(_ text: LocalizedStringKey, _ symbol: String) -> some View {
         Label(text, systemImage: symbol)
             .font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.secondary)
     }
@@ -428,7 +428,7 @@ struct MembersPage: View {
                     }
                     Spacer()
                     Button("Quitter…") {
-                        confirm = Confirm(title: "Quitter l'enquête ?", message: "Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation.", button: "Quitter") {
+                        confirm = Confirm(title: tr("Quitter l'enquête ?"), message: tr("Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation."), button: tr("Quitter")) {
                             store.leave()
                         }
                     }
@@ -465,7 +465,7 @@ struct MembersPage: View {
                 }
                 if let s = d.view.successor, s.key == d.view.myKey, d.view.claim == nil {
                     Button("Réclamer l'enquête…") {
-                        confirm = Confirm(title: "Réclamer l'enquête ?", message: "Si le propriétaire ne donne pas de nouvelles dans les 7 jours, elle sera à toi. S'il répond, rien ne change.", button: "Réclamer") {
+                        confirm = Confirm(title: tr("Réclamer l'enquête ?"), message: tr("Si le propriétaire ne donne pas de nouvelles dans les 7 jours, elle sera à toi. S'il répond, rien ne change."), button: tr("Réclamer")) {
                             store.claimInvestigation()
                         }
                     }
@@ -494,7 +494,7 @@ struct MembersPage: View {
                         stateBadge(x.state)
                     }
                     .padding(.vertical, 7)
-                    .help("Décision \(x.id.prefix(12)), signée par \(Fingerprint.short(x.signer))")
+                    .help("Décision \(String(x.id.prefix(12))), signée par \(Fingerprint.short(x.signer))")
                     if x.id != shown.last?.id { Divider().overlay(HushTheme.line) }
                 }
             }
@@ -513,18 +513,18 @@ struct MembersPage: View {
     private func sentence(_ a: ActInfo, _ d: MembersPageData) -> String {
         let who = { (k: String?) in k.map { d.view.name($0) } ?? "?" }
         switch a.op {
-        case "genesis": return "crée l'enquête"
-        case "admit": return "fait entrer \(a.name ?? who(a.key)) comme \(a.role?.label.lowercased() ?? "membre")"
-        case "set_role": return "fait passer \(who(a.key)) \(a.role?.label.lowercased() ?? "")"
-        case "exclude": return "exclut \(who(a.key))"
-        case "approve": return "accepte une exclusion"
-        case "leave": return "quitte l'enquête"
-        case "transfer": return "transmet l'enquête à \(who(a.key))"
-        case "policy": return a.twoAdmins == true ? "exige deux admins pour exclure" : "n'exige plus deux admins pour exclure"
-        case "successor": return a.key == nil ? "retire le successeur" : "désigne \(who(a.key)) comme successeur (\(a.days ?? 0) jours)"
-        case "alive": return "est toujours là"
-        case "claim": return "réclame l'enquête"
-        case "rekey": return "passe à une clé propre à cette enquête"
+        case "genesis": return tr("crée l'enquête")
+        case "admit": return tr("fait entrer \(a.name ?? who(a.key)) comme \(a.role?.label.lowercased() ?? tr("membre"))")
+        case "set_role": return tr("fait passer \(who(a.key)) \(a.role?.label.lowercased() ?? "")")
+        case "exclude": return tr("exclut \(who(a.key))")
+        case "approve": return tr("accepte une exclusion")
+        case "leave": return tr("quitte l'enquête")
+        case "transfer": return tr("transmet l'enquête à \(who(a.key))")
+        case "policy": return a.twoAdmins == true ? tr("exige deux admins pour exclure") : tr("n'exige plus deux admins pour exclure")
+        case "successor": return a.key == nil ? tr("retire le successeur") : tr("désigne \(who(a.key)) comme successeur (\(a.days ?? 0) jours)")
+        case "alive": return tr("est toujours là")
+        case "claim": return tr("réclame l'enquête")
+        case "rekey": return tr("passe à une clé propre à cette enquête")
         default: return a.op
         }
     }
@@ -542,7 +542,7 @@ struct MembersPage: View {
 
     // MARK: - Pieces
 
-    private func section<C: View, T: View>(_ title: String, count: Int? = nil, @ViewBuilder trailing: () -> T, @ViewBuilder content: () -> C) -> some View {
+    private func section<C: View, T: View>(_ title: LocalizedStringKey, count: Int? = nil, @ViewBuilder trailing: () -> T, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 HushLabel(title)
@@ -556,7 +556,7 @@ struct MembersPage: View {
         }
     }
 
-    private func section<C: View>(_ title: String, count: Int? = nil, @ViewBuilder content: () -> C) -> some View {
+    private func section<C: View>(_ title: LocalizedStringKey, count: Int? = nil, @ViewBuilder content: () -> C) -> some View {
         section(title, count: count, trailing: { EmptyView() }, content: content)
     }
 
@@ -576,7 +576,7 @@ struct MembersPage: View {
         .frame(width: 34, height: 34)
     }
 
-    private func hint(_ s: String) -> some View {
+    private func hint(_ s: LocalizedStringKey) -> some View {
         Text(s).font(.system(size: 11)).foregroundColor(HushTheme.muted)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -647,7 +647,7 @@ private struct PersonaCard: View {
 struct LinkSheet: View {
     @EnvironmentObject var store: VaultStore
     @Environment(\.dismiss) private var dismiss
-    @State private var name = "Invitation"
+    @State private var name = tr("Invitation")
     @State private var role: Role = .writer
     @State private var uses = 1
     @State private var days = 7
@@ -689,10 +689,10 @@ struct LinkSheet: View {
             }
             HStack(spacing: 16) {
                 Stepper(value: $uses, in: 1...50) {
-                    Text("\(uses) personne\(uses > 1 ? "s" : "")").font(.system(size: 12.5)).foregroundColor(HushTheme.text)
+                    Text("\(uses) personnes").font(.system(size: 12.5)).foregroundColor(HushTheme.text)
                 }
                 Stepper(value: $days, in: 1...90) {
-                    Text("\(days) jour\(days > 1 ? "s" : "")").font(.system(size: 12.5)).foregroundColor(HushTheme.text)
+                    Text("\(days) jours").font(.system(size: 12.5)).foregroundColor(HushTheme.text)
                 }
             }
             option("Salle d'attente", "Chaque personne attend que tu la laisses entrer.", $waitingRoom)
@@ -726,9 +726,13 @@ struct LinkSheet: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.05)))
-            Text("\(l.role.label) · \(l.maxUses) personne\(l.maxUses > 1 ? "s" : "") · jusqu'au \(l.expires.formatted(date: .long, time: .omitted))\(l.hasPassword ? " · mot de passe" : "")\(l.waitingRoom ? " · salle d'attente" : "")")
+            Text(verbatim: [tr("\(l.role.label) · \(l.maxUses) personnes · jusqu'au \(l.expires.formatted(date: .long, time: .omitted))"),
+                            l.hasPassword ? tr("mot de passe") : nil,
+                            l.waitingRoom ? tr("salle d'attente") : nil].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-            Text("Envoie-le par un canal sûr (Signal, en main propre)\(l.hasPassword ? ", et le mot de passe par un autre" : ""). Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres.")
+            Text(l.hasPassword
+                 ? "Envoie-le par un canal sûr (Signal, en main propre), et le mot de passe par un autre. Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres."
+                 : "Envoie-le par un canal sûr (Signal, en main propre). Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres.")
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -743,7 +747,7 @@ struct LinkSheet: View {
         }
     }
 
-    private func option(_ title: String, _ detail: String, _ on: Binding<Bool>) -> some View {
+    private func option(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ on: Binding<Bool>) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 12.5)).foregroundColor(HushTheme.text)
@@ -754,7 +758,7 @@ struct LinkSheet: View {
         }
     }
 
-    private func field<C: View>(_ label: String, @ViewBuilder _ c: () -> C) -> some View {
+    private func field<C: View>(_ label: LocalizedStringKey, @ViewBuilder _ c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label).font(.system(size: 11.5, weight: .medium)).foregroundColor(HushTheme.secondary)
             c()
@@ -765,7 +769,7 @@ struct LinkSheet: View {
         working = true
         Task {
             let n = name.trimmingCharacters(in: .whitespaces)
-            made = await store.createLink(name: n.isEmpty ? "Invitation" : n, role: role, uses: uses, days: days,
+            made = await store.createLink(name: n.isEmpty ? tr("Invitation") : n, role: role, uses: uses, days: days,
                                           password: usePassword ? password : nil, waitingRoom: waitingRoom)
             working = false
         }
