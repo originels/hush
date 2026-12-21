@@ -3,22 +3,55 @@ import SwiftUI
 
 struct FilesPage: View {
     @EnvironmentObject var store: VaultStore
+    /// The file under the pointer: Space shows it large, like the Finder.
+    @State private var hovered: UUID?
+    @State private var looking: UUID?
 
     var body: some View {
         let files = store.items.filter { $0.file != nil }
         let total = files.reduce(UInt64(0)) { $0 + ($1.file?.size ?? 0) }
-        PageFrame(title: "Fichiers", subtitle: "\(files.count) fichier\(files.count > 1 ? "s" : "") · \(total.humanSize) · \(store.current?.tree.title ?? "")") {
+        PageFrame(title: "Fichiers", subtitle: "\(files.count) fichier\(files.count > 1 ? "s" : "") · \(total.humanSize) · \(store.current?.tree.title ?? "") · Espace pour un aperçu") {
             if files.isEmpty {
                 EmptyState(title: "Aucun fichier", detail: "Glisse des fichiers ou des dossiers sur l'enquête : ils sont découpés, compressés et chiffrés dans le coffre.")
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                         ForEach(files) { item in
-                            FileTile(item: item)
+                            FileTile(item: item, hovered: $hovered) { look(item.uuid) }
                         }
                     }
                 }
             }
+        }
+        .overlay {
+            if looking != nil {
+                QuickLookOverlay(files: files, current: $looking)
+            }
+        }
+        .background(PreviewKeys { key in keyDown(key, files) })
+    }
+
+    private func look(_ u: UUID?) {
+        withAnimation(HushMotion.snap) { looking = u }
+        if let u { store.selection = u }
+    }
+
+    /// Space opens the file under the pointer (or the selected one) and closes the preview; the arrows move.
+    private func keyDown(_ key: UInt16, _ files: [Item]) -> Bool {
+        switch key {
+        case KeyCode.space:
+            look(looking == nil ? (hovered ?? store.selection.flatMap { s in files.first { $0.uuid == s }?.uuid }) : nil)
+            return true
+        case KeyCode.escape where looking != nil:
+            look(nil)
+            return true
+        case KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down:
+            guard looking != nil, let i = files.firstIndex(where: { $0.uuid == looking }) else { return false }
+            let j = i + ((key == KeyCode.left || key == KeyCode.up) ? -1 : 1)
+            if files.indices.contains(j) { look(files[j].uuid) }
+            return true
+        default:
+            return false
         }
     }
 }
@@ -26,17 +59,15 @@ struct FilesPage: View {
 private struct FileTile: View {
     @EnvironmentObject var store: VaultStore
     let item: Item
+    @Binding var hovered: UUID?
+    let look: () -> Void
     @State private var hover = false
 
     private var selected: Bool { store.selection == item.uuid }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: item.kind == .image ? "photo.fill" : "doc.fill")
-                .font(.system(size: 24))
-                .foregroundColor(item.kind == .image ? HushTheme.accent : HushTheme.secondary)
-                .frame(maxWidth: .infinity, minHeight: 60)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03)))
+            FileThumbnail(item: item)
             Text(item.title).font(.system(size: 12, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1)
             Text(item.file?.size.humanSize ?? "").font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
         }
@@ -44,10 +75,17 @@ private struct FileTile: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(selected ? 0.09 : (hover ? 0.05 : 0.02))))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? HushTheme.accent : Color.white.opacity(0.08), lineWidth: selected ? 1.2 : 0.75))
         .contentShape(Rectangle())
-        .onHover { hover = $0 }
+        .onHover { h in
+            hover = h
+            if h { hovered = item.uuid } else if hovered == item.uuid { hovered = nil }
+        }
         .simultaneousGesture(TapGesture().onEnded { store.selection = item.uuid })
         .simultaneousGesture(TapGesture(count: 2).onEnded { store.openItem(item.uuid) })
-        .contextMenu { CardMenu(item: item) }
+        .contextMenu {
+            Button("Aperçu") { look() }
+            Divider()
+            CardMenu(item: item)
+        }
     }
 }
 

@@ -75,6 +75,7 @@ final class VaultStore: ObservableObject {
     }
 
     func close() {
+        PreviewCache.shared.clear()
         showSettings = false
         torTimer?.invalidate()
         torTimer = nil

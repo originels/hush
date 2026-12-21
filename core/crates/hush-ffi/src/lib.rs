@@ -10,6 +10,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
 use hush_core::*;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -498,6 +499,18 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             let dest = s(r, "path")?;
             let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
             json!(v.read_file(inv, item, &mut f)?)
+        }
+        // a stored file read into memory, for previews: nothing decrypted touches the disk
+        "read_file" => {
+            let (inv, item) = (u(r, "inv")?, u(r, "item")?);
+            let max = r.get("max").and_then(Value::as_u64).unwrap_or(64 << 20);
+            let size = v.item(inv, item)?.file.map(|f| f.size).ok_or_else(|| invalid("ce n'est pas un fichier"))?;
+            if size > max {
+                return Err(invalid("fichier trop gros pour un aperçu"));
+            }
+            let mut buf = Vec::with_capacity(size as usize);
+            v.read_file(inv, item, &mut buf)?;
+            json!({ "data": base64::engine::general_purpose::STANDARD.encode(&buf) })
         }
         "checkpoint" => json!(v.checkpoint(u(r, "inv")?, s(r, "message")?)?),
         "history" => serde_json::to_value(v.history(u(r, "inv")?)?)?,
