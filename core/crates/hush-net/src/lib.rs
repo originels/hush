@@ -15,7 +15,7 @@ use arti_client::TorClient;
 use futures::StreamExt;
 use std::collections::HashMap;
 
-use hush_core::{parse_invite, serve_peer_at, sync_with, Ask, Door, Received, Vault};
+use hush_core::{parse_invite, serve_peer_at, sync_with_password, Ask, Door, Error, Received, Vault};
 use uuid::Uuid;
 use safelog::DisplayRedacted;
 use serde::Serialize;
@@ -76,6 +76,16 @@ pub struct Route {
 
 /// How many recent connections are kept for the app to show.
 const ROUTES_KEPT: usize = 10;
+
+/// What came of knocking at an invitation link.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum Joined {
+    /// In: the investigation came (None if this vault already had it all).
+    In { received: Option<Received> },
+    /// The link has a waiting room: try again once someone has let you in.
+    Waiting { message: String },
+}
 
 /// One member reached, or not.
 #[derive(Debug, Clone, Serialize)]
@@ -159,12 +169,25 @@ impl Net {
 
     /// Joins an investigation with an invitation. Blocks until done.
     pub fn join(&self, code: &str) -> Result<Option<Received>, String> {
+        match self.join_with(code, None)? {
+            Joined::In { received } => Ok(received),
+            Joined::Waiting { message } => Err(message),
+        }
+    }
+
+    /// The same, with the link's password if it has one; a waiting room is not an error.
+    pub fn join_with(&self, code: &str, password: Option<String>) -> Result<Joined, String> {
         let (address, token) = parse_invite(code).map_err(|e| e.to_string())?;
         self.wait_online(CONNECT_TIMEOUT)?;
-        let r = self.block_on(session(self.inner.clone(), None, address, Ask::Join(token)));
+        let r = self.block_on(session(self.inner.clone(), None, address, Ask::Join(token), password));
+        let joined = match r {
+            Ok(received) => Joined::In { received },
+            Err(Fault::Waiting(message)) => Joined::Waiting { message },
+            Err(Fault::Other(e)) => return Err(e),
+        };
         // in: the investigation's own address opens, so the others can reach us
         self.refresh()?;
-        r
+        Ok(joined)
     }
 
     /// Opens the addresses of investigations newly shared (a link made, someone let in).
@@ -183,7 +206,8 @@ impl Net {
         let peers = self.inner.vault.lock().map_err(|_| "coffre indisponible")?.peers(inv).map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for (name, address) in peers {
-            let r = self.block_on(session(self.inner.clone(), Some(name.clone()), address, Ask::Investigation(inv)));
+            let r = self.block_on(session(self.inner.clone(), Some(name.clone()), address, Ask::Investigation(inv), None))
+                .map_err(Fault::message);
             out.push(match r {
                 Ok(received) => PeerResult { name, received, error: None },
                 Err(e) => PeerResult { name, received: None, error: Some(e) },
@@ -283,19 +307,34 @@ fn launch(inner: &Arc<Inner>, door: Door, seed: &[u8; 32]) -> Result<String, Str
     Ok(address)
 }
 
-async fn session(inner: Arc<Inner>, peer: Option<String>, address: String, ask: Ask) -> Result<Option<Received>, String> {
-    let client = inner.client.lock().unwrap().clone().ok_or("Tor n'est pas prêt")?;
+enum Fault {
+    Waiting(String),
+    Other(String),
+}
+
+impl Fault {
+    fn message(self) -> String {
+        match self {
+            Fault::Waiting(m) | Fault::Other(m) => m,
+        }
+    }
+}
+
+async fn session(inner: Arc<Inner>, peer: Option<String>, address: String, ask: Ask, password: Option<String>) -> Result<Option<Received>, Fault> {
+    let client = inner.client.lock().unwrap().clone().ok_or(Fault::Other("Tor n'est pas prêt".into()))?;
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, client.connect((address.as_str(), 1)))
         .await
-        .map_err(|_| OFFLINE.to_string())?
-        .map_err(|_| OFFLINE.to_string())?;
+        .map_err(|_| Fault::Other(OFFLINE.into()))?
+        .map_err(|_| Fault::Other(OFFLINE.into()))?;
     record(&inner, Some(peer.unwrap_or_else(|| "invitation".into())), true, &stream);
     let bridge = SyncIoBridge::new(stream);
     let vault = inner.vault.clone();
-    tokio::task::spawn_blocking(move || sync_with(&vault, bridge, ask))
-        .await
-        .map_err(|_| "erreur interne".to_string())?
-        .map_err(|e| e.to_string())
+    match tokio::task::spawn_blocking(move || sync_with_password(&vault, bridge, ask, password)).await {
+        Err(_) => Err(Fault::Other("erreur interne".into())),
+        Ok(Err(Error::Waiting(m))) => Err(Fault::Waiting(m)),
+        Ok(Err(e)) => Err(Fault::Other(e.to_string())),
+        Ok(Ok(r)) => Ok(r),
+    }
 }
 
 /// Notes the relays a connection goes through, looked up in the Tor directory.

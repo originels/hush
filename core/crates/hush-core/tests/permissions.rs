@@ -376,3 +376,32 @@ fn investigations_from_before_roles_get_them_from_their_history() {
     // nobody at all: nothing is checked
     assert!(replay(inv, &[], &[], Utc::now()).open);
 }
+
+#[test]
+fn the_members_page_and_the_decisions_read_well() {
+    let dir = tempfile::tempdir().unwrap();
+    let (renard, inv, token) = setup(dir.path(), LinkOptions { role: Role::Reader, ..Default::default() });
+    let hibou = vault(&dir.path().join("hibou.hush"), "hibou");
+    session(&hibou, &renard, Ask::Join(token)).0.unwrap();
+    let hk = key(&hibou, inv);
+    let mut r = renard.lock().unwrap();
+    // by name, by fingerprint, by the start of the key
+    assert_eq!(r.resolve_member(inv, "HIBOU").unwrap(), hk);
+    assert_eq!(r.resolve_member(inv, &fingerprint(&hk).to_lowercase()).unwrap(), hk);
+    assert_eq!(r.resolve_member(inv, &hk[..10]).unwrap(), hk);
+    assert!(r.resolve_member(inv, "loutre").is_err());
+    r.set_successor(inv, Some(&hk), 30).unwrap();
+    r.exclude(inv, &hk).unwrap();
+    let m = r.members_view(inv).unwrap();
+    assert_eq!(m.my_role, Some(Role::Owner));
+    assert_eq!(m.members[0].role, Some(Role::Owner));
+    assert!(m.members[0].me);
+    let h = m.members.iter().find(|x| x.key == hk).unwrap();
+    assert_eq!((h.name.as_str(), h.role, h.status), ("hibou", None, "excluded"));
+    assert!(m.successor.is_none(), "an excluded successor is no successor");
+    let log = r.decision_log(inv).unwrap();
+    assert_eq!(log.len(), 4);
+    assert!(matches!(log[0].act, Act::Exclude { .. }), "newest first");
+    assert!(matches!(log[3].act, Act::Genesis { .. }));
+    assert!(log.iter().all(|d| d.state == "applied" && d.signer_name == "renard"));
+}

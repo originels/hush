@@ -298,12 +298,27 @@ fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
                 hv.lock()?.set_sync_enabled(true)?;
                 *hv.net.lock().unwrap() = Some(Arc::new(hush_net::Net::start(hv.vault.clone()).map_err(net_fail)?));
             }
-            let received = with_net(hv, |n| n.join(&code))?;
-            serde_json::to_value(received)?
+            // a link with a waiting room answers « waiting »: try again once let in
+            match with_net(hv, |n| n.join_with(&code, os(r, "password")))? {
+                hush_net::Joined::In { received } => serde_json::to_value(received)?,
+                hush_net::Joined::Waiting { message } => return Err(Fail { code: "waiting".into(), message }),
+            }
         }
         "sync" => {
             let inv = u(r, "inv")?;
             serde_json::to_value(with_net(hv, |n| n.sync(inv))?)?
+        }
+        // a link with its settings: { inv, name?, role?, password?, max_uses?, days?, waiting_room? }
+        "create_link" => {
+            let inv = u(r, "inv")?;
+            let o: LinkOptions = serde_json::from_value(r.clone())?;
+            let id = hv.lock()?.create_link(inv, o)?;
+            // the link names the investigation's own address: open it if Tor is there
+            if let Some(n) = hv.net.lock().unwrap().clone() {
+                n.refresh().map_err(net_fail)?;
+            }
+            let links = hv.lock()?.links(inv);
+            json!({ "id": id, "link": links.into_iter().find(|l| l.id == id) })
         }
         _ => return Ok(None),
     }))
@@ -336,6 +351,12 @@ fn ou(v: &Value, k: &str) -> R<Option<Uuid>> {
         None | Some("") => Ok(None),
         Some(x) => Uuid::parse_str(x).map(Some).map_err(|_| invalid(format!("« {k} » n'est pas un uuid"))),
     }
+}
+
+/// « reader », « writer », « admin » or « owner ».
+fn role(v: &Value) -> R<Role> {
+    serde_json::from_value(Value::String(s(v, "role")?.to_string()))
+        .map_err(|_| invalid("« role » vaut reader, writer, admin ou owner"))
 }
 
 fn id(v: &Value, k: &str) -> R<Id> {
@@ -510,6 +531,52 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             json!(v.create_recovery(t, n)?)
         }
         "identity" => serde_json::to_value(v.identity()?)?,
+        // this vault's face in one investigation: its own key, and a name for there only
+        "identity_for" => serde_json::to_value(v.identity_for(u(r, "inv")?)?)?,
+        "set_persona_name" => {
+            let inv = u(r, "inv")?;
+            v.set_persona_name(inv, os(r, "name"))?;
+            serde_json::to_value(v.identity_for(inv)?)?
+        }
+        // ── members, roles and decisions ──
+        "members" => serde_json::to_value(v.members_view(u(r, "inv")?)?)?,
+        "decisions" => serde_json::to_value(v.decision_log(u(r, "inv")?)?)?,
+        "admit_member" => json!(v.admit_member(u(r, "inv")?, s(r, "key")?, s(r, "name")?, role(r)?)?),
+        "set_role" => json!(v.set_role(u(r, "inv")?, s(r, "key")?, role(r)?)?),
+        "exclude" => json!(v.exclude(u(r, "inv")?, s(r, "key")?)?),
+        "approve" => json!(v.approve(u(r, "inv")?, s(r, "decision")?)?),
+        "leave" => json!(v.leave(u(r, "inv")?)?),
+        "transfer" => json!(v.transfer(u(r, "inv")?, s(r, "key")?)?),
+        "set_two_admins" => json!(v.set_two_admins(u(r, "inv")?, r.get("on").and_then(Value::as_bool).unwrap_or(false))?),
+        "set_successor" => {
+            let days = r.get("days").and_then(Value::as_u64).unwrap_or(90) as u32;
+            json!(v.set_successor(u(r, "inv")?, os(r, "key").as_deref(), days)?)
+        }
+        "claim" => json!(v.claim(u(r, "inv")?)?),
+        // ── invitation links (made with "create_link", which also opens the address) ──
+        "links" => serde_json::to_value(v.links(u(r, "inv")?))?,
+        "revoke_link" => {
+            v.revoke_link(s(r, "id")?)?;
+            json!(true)
+        }
+        "unlock_link" => {
+            v.unlock_link(s(r, "id")?)?;
+            json!(true)
+        }
+        "requests" => serde_json::to_value(v.requests(u(r, "inv")?))?,
+        "accept_request" => {
+            v.accept_request(s(r, "link")?, s(r, "key")?)?;
+            json!(true)
+        }
+        "refuse_request" => {
+            v.refuse_request(s(r, "link")?, s(r, "key")?)?;
+            json!(true)
+        }
+        "alerts" => serde_json::to_value(v.alerts())?,
+        "clear_alerts" => {
+            v.clear_alerts()?;
+            json!(true)
+        }
         "set_identity_name" => {
             v.set_identity_name(s(r, "name")?)?;
             serde_json::to_value(v.identity()?)?

@@ -161,15 +161,98 @@ enum Cmd {
         #[arg(long, requires = "item", conflicts_with = "theirs")]
         ours: bool,
     },
-    /// Ton identité dans ce coffre : le nom et la clé qui signent tes versions.
+    /// Ton identité : celle du coffre, ou celle d'une enquête (sa propre clé et son adresse Tor).
     Identity {
         file: PathBuf,
-        /// Change le nom (la clé reste la même).
+        /// Change le nom (la clé reste la même) : du coffre, ou de l'enquête avec --investigation.
         #[arg(long)]
         name: Option<String>,
+        /// L'identité dans cette enquête.
+        #[arg(long)]
+        investigation: Option<String>,
     },
-    /// Les membres d'une enquête : qui y a écrit, avec sa clé.
+    /// Les membres d'une enquête : rôles, exclusions, successeur, demandes en attente.
     Members { file: PathBuf, investigation: String },
+    /// Change le rôle d'un membre : lecteur, redacteur, admin.
+    Role { file: PathBuf, investigation: String, who: String, role: String },
+    /// Exclut un membre : il garde ce qu'il a reçu, il ne reçoit plus rien.
+    Exclude { file: PathBuf, investigation: String, who: String },
+    /// Accepte, comme second admin, une exclusion en attente (son id, ou le début de son id).
+    Approve { file: PathBuf, investigation: String, decision: String },
+    /// Quitte l'enquête (le propriétaire la transmet d'abord).
+    Leave { file: PathBuf, investigation: String },
+    /// Transmet l'enquête à un membre : tu deviens admin.
+    Transfer { file: PathBuf, investigation: String, who: String },
+    /// Fait entrer quelqu'un sans lien, avec sa clé pour cette enquête.
+    Admit {
+        file: PathBuf,
+        investigation: String,
+        key: String,
+        name: String,
+        #[arg(long, default_value = "redacteur")]
+        role: String,
+    },
+    /// Exiger deux admins (ou le propriétaire) pour exclure un rédacteur.
+    TwoAdmins {
+        file: PathBuf,
+        investigation: String,
+        #[arg(long, conflicts_with = "off")]
+        on: bool,
+        #[arg(long)]
+        off: bool,
+    },
+    /// Désigne qui peut réclamer l'enquête si tu ne donnes plus de nouvelles.
+    Successor {
+        file: PathBuf,
+        investigation: String,
+        /// Le successeur (sans : plus de successeur).
+        who: Option<String>,
+        #[arg(long, default_value_t = 90)]
+        days: u32,
+    },
+    /// Réclame l'enquête comme successeur : elle est à toi dans 7 jours si le propriétaire ne dit rien.
+    Claim { file: PathBuf, investigation: String },
+    /// L'historique des décisions : entrées, rôles, exclusions…
+    Decisions { file: PathBuf, investigation: String },
+    /// Crée un lien d'invitation.
+    Invite {
+        file: PathBuf,
+        investigation: String,
+        #[arg(long, default_value = "Invitation")]
+        name: String,
+        /// lecteur, redacteur ou admin.
+        #[arg(long, default_value = "redacteur")]
+        role: String,
+        /// Combien de personnes peuvent l'utiliser.
+        #[arg(long, default_value_t = 1)]
+        uses: u32,
+        #[arg(long, default_value_t = 7)]
+        days: u32,
+        /// Demande un mot de passe (tapé ensuite, jamais en clair dans la commande).
+        #[arg(long)]
+        password: bool,
+        /// Chaque personne attend qu'on la laisse entrer.
+        #[arg(long)]
+        waiting_room: bool,
+    },
+    /// Les liens d'invitation d'une enquête ; en révoque ou en débloque un.
+    Links {
+        file: PathBuf,
+        investigation: String,
+        #[arg(long, conflicts_with = "unlock")]
+        revoke: Option<String>,
+        #[arg(long)]
+        unlock: Option<String>,
+    },
+    /// Les personnes en salle d'attente ; en accepte ou en refuse une.
+    Requests {
+        file: PathBuf,
+        investigation: String,
+        #[arg(long, conflicts_with = "refuse")]
+        accept: Option<String>,
+        #[arg(long)]
+        refuse: Option<String>,
+    },
     /// Reste en ligne sur Tor pour que les autres membres puissent synchroniser (Ctrl-C pour arrêter).
     Serve {
         file: PathBuf,
@@ -178,7 +261,13 @@ enum Cmd {
         invite: Option<String>,
     },
     /// Rejoint une enquête avec une invitation reçue d'un membre.
-    Join { file: PathBuf, code: String },
+    Join {
+        file: PathBuf,
+        code: String,
+        /// Le lien a un mot de passe (tapé ensuite).
+        #[arg(long)]
+        password: bool,
+    },
     /// Synchronise une enquête avec les membres joignables par Tor.
     Sync { file: PathBuf, investigation: String },
     /// Active ou désactive la synchronisation par Tor pour ce coffre.
@@ -280,8 +369,25 @@ fn run(cli: Cli) -> Result<()> {
                 println!("Invitation (une personne, 7 jours) :\n\n  {code}\n");
             }
             println!("En ligne. Ctrl-C pour arrêter.");
+            let mut seen_requests = std::collections::HashSet::new();
+            let mut seen_alerts = 0;
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(1));
+                {
+                    let g = v.lock().unwrap();
+                    for i in g.investigations() {
+                        for r in g.requests(i.uuid) {
+                            if seen_requests.insert((r.link.clone(), r.key.clone())) {
+                                println!("{} attend en salle d'attente de « {} » : hush requests --accept {}", r.name, i.title, fingerprint(&r.key));
+                            }
+                        }
+                    }
+                    let alerts = g.alerts();
+                    for a in alerts.iter().skip(seen_alerts) {
+                        println!("Alerte : {}", a.message);
+                    }
+                    seen_alerts = alerts.len();
+                }
                 for e in net.take_events() {
                     match (e.received, e.error) {
                         (Some(r), _) => println!("{} — {}", r.title, outcome(&r)),
@@ -291,14 +397,20 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
         }
-        Cmd::Join { file, code } => {
+        Cmd::Join { file, code, password } => {
+            parse_invite(&code)?;
+            let pw = if password { Some(read_password("Mot de passe du lien : ")?) } else { None };
             let v = Arc::new(Mutex::new(open(&file, keyfile, &author)?));
             v.lock().unwrap().set_sync_enabled(true)?;
             let net = start_tor(&v)?;
             println!("Connexion à l'autre coffre…");
-            match net.join(&code).map_err(anyhow::Error::msg)? {
-                Some(r) => println!("{} — {}", r.title, outcome(&r)),
-                None => println!("rien reçu"),
+            match net.join_with(&code, pw).map_err(anyhow::Error::msg)? {
+                hush_net::Joined::In { received: Some(r) } => println!("{} — {}", r.title, outcome(&r)),
+                hush_net::Joined::In { received: None } => println!("rien reçu"),
+                hush_net::Joined::Waiting { message } => {
+                    println!("{message}");
+                    println!("Relance la même commande une fois qu'on t'a laissé entrer.");
+                }
             }
         }
         Cmd::Sync { file, investigation } => {
@@ -356,23 +468,243 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
         }
-        Cmd::Identity { file, name } => {
+        Cmd::Identity { file, name, investigation } => {
             let mut v = open(&file, keyfile, &author)?;
-            if let Some(n) = name {
-                v.set_identity_name(n)?;
+            match investigation {
+                Some(q) => {
+                    let inv = v.resolve_investigation(&q)?;
+                    if name.is_some() {
+                        v.set_persona_name(inv, name)?;
+                    }
+                    let id = v.identity_for(inv)?;
+                    println!("{} · {}", id.name, id.fingerprint);
+                    println!("Empreinte : {}", id.fingerprint_long);
+                    println!("Ta clé dans cette enquête seulement : on ne peut pas la relier à tes autres enquêtes.");
+                }
+                None => {
+                    if let Some(n) = name {
+                        v.set_identity_name(n)?;
+                    }
+                    let id = v.identity()?;
+                    println!("{} · {}", id.name, id.fingerprint);
+                    println!("Empreinte : {}", id.fingerprint_long);
+                    println!("La clé du coffre. Chaque enquête a en plus sa propre clé et sa propre adresse Tor (voir « hush identity --investigation »), pour qu'on ne puisse pas relier tes enquêtes entre elles.");
+                }
             }
-            let id = v.identity()?;
-            println!("{} · {}", id.name, id.fingerprint);
-            println!("Empreinte : {}", id.fingerprint_long);
-            println!("La clé du coffre. Chaque enquête a en plus sa propre clé et sa propre adresse Tor (voir « hush members »), pour qu'on ne puisse pas relier tes enquêtes entre elles.");
         }
         Cmd::Members { file, investigation } => {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
-            let me = v.identity()?.key;
-            for m in v.investigation(inv)?.members {
-                let you = if m.key == me { "  (toi)" } else { "" };
-                println!("{} · {}  depuis le {}{you}", m.name, fingerprint(&m.key), m.since.format("%d/%m/%Y"));
+            let m = v.members_view(inv)?;
+            if m.open {
+                println!("Enquête d'avant les signatures : les droits ne sont pas vérifiés.");
+            }
+            for x in &m.members {
+                let what = match (x.role, x.status) {
+                    (Some(r), _) => r.label().to_string(),
+                    (None, "excluded") => "exclu".into(),
+                    _ => "parti".into(),
+                };
+                let you = if x.me { "  (toi)" } else { "" };
+                println!("{:<24} {}  {what}{you}", x.name, x.fingerprint);
+            }
+            if m.two_admins {
+                println!("\nExclure un rédacteur demande deux admins.");
+            }
+            for p in &m.pending {
+                println!("En attente d'un second admin : {} veut exclure {} ({})", p.by, p.name, &p.decision[..12]);
+            }
+            if let Some(s) = &m.successor {
+                println!("Successeur : {} après {} jours sans nouvelles du propriétaire", s.name, s.days);
+            }
+            if let Some(c) = &m.claim {
+                println!("Réclamée par {} : effective le {} si le propriétaire ne dit rien", fingerprint(&c.key), c.effective.format("%d/%m/%Y"));
+            }
+            let waiting = v.requests(inv);
+            if !waiting.is_empty() {
+                println!("\n{} personne(s) en salle d'attente : « hush requests »", waiting.len());
+            }
+        }
+        Cmd::Role { file, investigation, who, role } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let key = v.resolve_member(inv, &who)?;
+            let r = parse_role(&role)?;
+            v.set_role(inv, &key, r)?;
+            println!("{who} : {}", r.label());
+        }
+        Cmd::Exclude { file, investigation, who } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let key = v.resolve_member(inv, &who)?;
+            v.exclude(inv, &key)?;
+            if v.members_view(inv)?.pending.iter().any(|p| p.key == key) {
+                println!("Exclusion demandée : elle attend l'accord d'un second admin.");
+            } else {
+                println!("{who} est exclu : il garde ce qu'il a reçu, il ne recevra plus rien.");
+            }
+        }
+        Cmd::Approve { file, investigation, decision } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let pending = v.members_view(inv)?.pending;
+            let hits: Vec<_> = pending.iter().filter(|p| p.decision.starts_with(&decision)).collect();
+            let [p] = hits.as_slice() else { bail!("aucune exclusion en attente ne commence par « {decision} » (ou plusieurs)") };
+            v.approve(inv, &p.decision)?;
+            println!("{} est exclu.", p.name);
+        }
+        Cmd::Leave { file, investigation } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            v.leave(inv)?;
+            println!("Tu as quitté l'enquête. Ta copie reste ici, en lecture ; elle ne sera plus synchronisée.");
+        }
+        Cmd::Transfer { file, investigation, who } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let key = v.resolve_member(inv, &who)?;
+            v.transfer(inv, &key)?;
+            println!("L'enquête est à {who}. Tu restes admin.");
+        }
+        Cmd::Admit { file, investigation, key, name, role } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let r = parse_role(&role)?;
+            v.admit_member(inv, key.trim(), &name, r)?;
+            println!("{name} entre comme {}. Envoie-lui l'enquête (hush share) ou synchronise.", r.label());
+        }
+        Cmd::TwoAdmins { file, investigation, on, off } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            if !on && !off {
+                bail!("indique --on ou --off");
+            }
+            v.set_two_admins(inv, on)?;
+            println!("Deux admins pour exclure un rédacteur : {}", yes(on));
+        }
+        Cmd::Successor { file, investigation, who, days } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let key = who.as_deref().map(|w| v.resolve_member(inv, w)).transpose()?;
+            v.set_successor(inv, key.as_deref(), days)?;
+            match who {
+                Some(w) => println!("{w} pourra réclamer l'enquête après {days} jours sans nouvelles de toi."),
+                None => println!("Plus de successeur."),
+            }
+        }
+        Cmd::Claim { file, investigation } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            v.claim(inv)?;
+            let c = v.members_view(inv)?.claim;
+            match c {
+                Some(c) => println!("Réclamation faite : l'enquête est à toi le {} si le propriétaire ne dit rien d'ici là.", c.effective.format("%d/%m/%Y")),
+                None => println!("Réclamation faite."),
+            }
+        }
+        Cmd::Decisions { file, investigation } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let view = v.members_view(inv)?;
+            let name = |k: &str| view.members.iter().find(|m| m.key == k).map(|m| m.name.clone()).unwrap_or_else(|| fingerprint(k));
+            for d in v.decision_log(inv)? {
+                let what = match &d.act {
+                    Act::Genesis { .. } => "crée l'enquête".to_string(),
+                    Act::Admit { name: n, role, .. } => format!("fait entrer {n} comme {}", role.label()),
+                    Act::SetRole { key, role } => format!("{} devient {}", name(key), role.label()),
+                    Act::Exclude { key } => format!("exclut {}", name(key)),
+                    Act::Approve { .. } => "accepte une exclusion".into(),
+                    Act::Leave => "quitte l'enquête".into(),
+                    Act::Transfer { key } => format!("transmet l'enquête à {}", name(key)),
+                    Act::Policy { two_admins } => format!("deux admins pour exclure : {}", yes(*two_admins)),
+                    Act::Successor { key: Some(k), days } => format!("désigne {} comme successeur ({days} jours)", name(k)),
+                    Act::Successor { key: None, .. } => "retire le successeur".into(),
+                    Act::Alive => "toujours là".into(),
+                    Act::Claim => "réclame l'enquête".into(),
+                    Act::Rekey { .. } => "passe à une clé propre à l'enquête".into(),
+                };
+                let state = match d.state {
+                    "applied" => "",
+                    "pending" => "  [attend un second admin]",
+                    "waiting" => "  [attend une décision pas encore reçue]",
+                    _ => "  [refusée]",
+                };
+                println!("{}  {}  {} {what}{state}", &d.id[..8], d.date.format("%d/%m/%Y %H:%M"), d.signer_name);
+            }
+        }
+        Cmd::Invite { file, investigation, name, role, uses, days, password, waiting_room } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            if !v.sync_info().enabled {
+                v.set_sync_enabled(true)?;
+            }
+            let pw = if password { Some(read_password("Mot de passe du lien : ")?) } else { None };
+            let o = LinkOptions { name, role: parse_role(&role)?, password: pw, max_uses: uses, days, waiting_room };
+            let id = v.create_link(inv, o)?;
+            let l = v.links(inv).into_iter().find(|l| l.id == id).unwrap();
+            println!("Lien « {} » : {}, {} personne(s), jusqu'au {}{}{}", l.name, l.role.label(), l.max_uses, l.expires.format("%d/%m/%Y"),
+                if l.has_password { ", avec mot de passe" } else { "" }, if l.waiting_room { ", salle d'attente" } else { "" });
+            println!("\n  {}\n", l.code.unwrap_or_default());
+            println!("Il ne marche que pendant que ce coffre est en ligne (hush serve).");
+        }
+        Cmd::Links { file, investigation, revoke, unlock } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let pick = |q: &str, v: &Vault| -> Result<String> {
+                let hits: Vec<_> = v.links(inv).into_iter().filter(|l| l.id.starts_with(q) || l.name.eq_ignore_ascii_case(q)).collect();
+                match hits.as_slice() {
+                    [l] => Ok(l.id.clone()),
+                    [] => bail!("aucun lien « {q} »"),
+                    _ => bail!("plusieurs liens « {q} » : donne son id"),
+                }
+            };
+            if let Some(q) = revoke {
+                let id = pick(&q, &v)?;
+                v.revoke_link(&id)?;
+                println!("Lien révoqué.");
+            } else if let Some(q) = unlock {
+                let id = pick(&q, &v)?;
+                v.unlock_link(&id)?;
+                println!("Lien débloqué.");
+            }
+            let links = v.links(inv);
+            if links.is_empty() {
+                println!("Aucun lien. « hush invite » en crée un.");
+            }
+            for l in links {
+                let state = if l.revoked { "révoqué" } else if l.locked { "bloqué (mots de passe faux)" } else if !l.valid { "plus valable" } else { "valable" };
+                println!("{}  {:<16} {:<10} {}/{}  jusqu'au {}  {state}", &l.id[..8], l.name, l.role.label(), l.uses, l.max_uses, l.expires.format("%d/%m/%Y"));
+            }
+            for a in v.alerts().into_iter().filter(|a| a.investigation == inv) {
+                println!("Alerte du {} : {}", a.at.format("%d/%m/%Y %H:%M"), a.message);
+            }
+        }
+        Cmd::Requests { file, investigation, accept, refuse } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let find = |q: &str, v: &Vault| -> Result<JoinRequest> {
+                let hits: Vec<_> = v.requests(inv).into_iter().filter(|r| r.name.eq_ignore_ascii_case(q) || fingerprint(&r.key).eq_ignore_ascii_case(q)).collect();
+                match hits.as_slice() {
+                    [r] => Ok(r.clone()),
+                    [] => bail!("personne « {q} » en salle d'attente"),
+                    _ => bail!("plusieurs « {q} » : donne leur empreinte"),
+                }
+            };
+            if let Some(q) = accept {
+                let r = find(&q, &v)?;
+                v.accept_request(&r.link, &r.key)?;
+                println!("{} peut entrer : l'enquête lui arrive à son prochain essai.", r.name);
+            } else if let Some(q) = refuse {
+                let r = find(&q, &v)?;
+                v.refuse_request(&r.link, &r.key)?;
+                println!("Demande de {} refusée.", r.name);
+            }
+            let waiting = v.requests(inv);
+            if waiting.is_empty() {
+                println!("Personne en salle d'attente.");
+            }
+            for r in waiting {
+                println!("{} · {}  depuis le {}", r.name, fingerprint(&r.key), r.at.format("%d/%m/%Y %H:%M"));
             }
         }
         Cmd::Info { file } => {
@@ -707,6 +1039,17 @@ fn human_size(n: u64) -> String {
 
 fn first_line(t: &str) -> String {
     t.lines().next().unwrap_or("").chars().take(60).collect()
+}
+
+/// lecteur, rédacteur, admin (en français ou en anglais).
+fn parse_role(s: &str) -> Result<Role> {
+    Ok(match s.trim().to_lowercase().as_str() {
+        "lecteur" | "reader" => Role::Reader,
+        "redacteur" | "rédacteur" | "writer" => Role::Writer,
+        "admin" => Role::Admin,
+        "proprietaire" | "propriétaire" | "owner" => bail!("on devient propriétaire par « hush transfer »"),
+        other => bail!("rôle inconnu : {other} (lecteur, redacteur ou admin)"),
+    })
 }
 
 fn yes(b: bool) -> &'static str {

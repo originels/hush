@@ -37,6 +37,62 @@ pub fn decision_id(d: &Decision) -> String {
     hex(&crypto::sha256(&bytes))
 }
 
+/// One person in the Members page.
+#[derive(Debug, Clone, Serialize)]
+pub struct MemberInfo {
+    pub key: String,
+    pub name: String,
+    pub fingerprint: String,
+    /// None for someone excluded or gone.
+    pub role: Option<Role>,
+    /// `in`, `excluded` or `left`.
+    pub status: &'static str,
+    pub me: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PendingInfo {
+    pub decision: String,
+    pub by: String,
+    pub key: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SuccessorInfo {
+    pub key: String,
+    pub name: String,
+    pub days: u32,
+}
+
+/// The Members page of one investigation.
+#[derive(Debug, Clone, Serialize)]
+pub struct MembersView {
+    pub my_key: Option<String>,
+    pub my_role: Option<Role>,
+    pub members: Vec<MemberInfo>,
+    pub two_admins: bool,
+    /// Exclusions waiting for a second admin.
+    pub pending: Vec<PendingInfo>,
+    pub successor: Option<SuccessorInfo>,
+    pub claim: Option<Claim>,
+    pub last_owner: Option<DateTime<Utc>>,
+    pub implicit: bool,
+    pub open: bool,
+}
+
+/// One decision, as the history of decisions shows it.
+#[derive(Debug, Clone, Serialize)]
+pub struct DecisionInfo {
+    pub id: String,
+    pub signer: String,
+    pub signer_name: String,
+    pub date: DateTime<Utc>,
+    pub act: Act,
+    /// `applied`, `pending` (waits for a second admin), `waiting` (follows one not received yet) or `rejected`.
+    pub state: &'static str,
+}
+
 /// A claim by the successor, waiting for its delay.
 #[derive(Debug, Clone, Serialize)]
 pub struct Claim {
@@ -654,6 +710,92 @@ impl Vault {
         self.store_log(inv, &new_log)?;
         self.write_root()?;
         Ok(id)
+    }
+
+    // ── what the app and the command line show ─────────────────────────────
+
+    fn name_of(&mut self, inv: Uuid, g: &Gov, key: &str) -> String {
+        if let Some(n) = g.names.get(key).filter(|n| !n.is_empty()) {
+            return n.clone();
+        }
+        // a key someone moved away from, or one only the versions name
+        if let Some((old, _)) = g.moved.iter().find(|(_, new)| *new == key) {
+            if let Some(n) = g.names.get(old).filter(|n| !n.is_empty()) {
+                return n.clone();
+            }
+        }
+        let tree = self.work.get(&inv).map(|w| w.tree.members.clone()).unwrap_or_default();
+        tree.into_iter().find(|m| m.key == key || g.current(&m.key) == key).map(|m| m.name).unwrap_or_else(|| super::fingerprint(key))
+    }
+
+    /// Who is in an investigation, who was, and its rules, as the Members page shows them.
+    pub fn members_view(&mut self, inv: Uuid) -> Result<MembersView> {
+        self.load(inv)?;
+        let g = self.governance(inv)?;
+        let me = self.key_for(inv);
+        let mut members = Vec::new();
+        let seats = g.roles.iter().map(|(k, r)| (k.clone(), Some(*r), "in"));
+        let gone = g.excluded.iter().map(|k| (k.clone(), None, "excluded")).chain(g.left.iter().map(|k| (k.clone(), None, "left")));
+        for (key, role, status) in seats.chain(gone).collect::<Vec<_>>() {
+            let name = self.name_of(inv, &g, &key);
+            members.push(MemberInfo { fingerprint: super::fingerprint(&key), me: Some(&key) == me.as_ref(), key, name, role, status });
+        }
+        // the owner first, then by role, then by name
+        members.sort_by(|a, b| b.role.cmp(&a.role).then(a.status.cmp(b.status)).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        let mut pending = Vec::new();
+        for p in &g.pending {
+            pending.push(PendingInfo { decision: p.decision.clone(), by: self.name_of(inv, &g, &p.by), key: p.key.clone(), name: self.name_of(inv, &g, &p.key) });
+        }
+        let successor = g.successor.as_ref().map(|(k, days)| SuccessorInfo { key: k.clone(), name: self.name_of(inv, &g, k), days: *days });
+        Ok(MembersView {
+            my_role: me.as_deref().and_then(|k| g.role(k)),
+            my_key: me,
+            members,
+            two_admins: g.two_admins,
+            pending,
+            successor,
+            claim: g.claim.clone(),
+            last_owner: g.last_owner,
+            implicit: g.implicit,
+            open: g.open,
+        })
+    }
+
+    /// Every decision, newest first, with whether it counts.
+    pub fn decision_log(&mut self, inv: Uuid) -> Result<Vec<DecisionInfo>> {
+        self.load(inv)?;
+        let g = self.governance(inv)?;
+        let mut out = Vec::new();
+        for d in self.decisions(inv)? {
+            let id = decision_id(&d);
+            let state = if g.applied.contains(&id) {
+                if g.pending.iter().any(|p| p.decision == id) { "pending" } else { "applied" }
+            } else if g.waiting.contains(&id) {
+                "waiting"
+            } else {
+                "rejected"
+            };
+            let signer_name = self.name_of(inv, &g, &g.current(&d.signer));
+            out.push(DecisionInfo { id, signer: d.signer, signer_name, date: d.date, act: d.act, state });
+        }
+        out.sort_by(|a, b| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
+        Ok(out)
+    }
+
+    /// A member by name, fingerprint (`7F3A`) or the start of their key.
+    pub fn resolve_member(&mut self, inv: Uuid, query: &str) -> Result<String> {
+        let q = query.trim();
+        let view = self.members_view(inv)?;
+        let hits: Vec<&MemberInfo> = view
+            .members
+            .iter()
+            .filter(|m| m.name.eq_ignore_ascii_case(q) || m.fingerprint.eq_ignore_ascii_case(q) || (q.len() >= 6 && m.key.starts_with(&q.to_lowercase())))
+            .collect();
+        match hits.as_slice() {
+            [m] => Ok(m.key.clone()),
+            [] => Err(Error::NotFound(format!("membre « {q} »"))),
+            _ => Err(Error::Invalid(format!("plusieurs membres s'appellent « {q} » : donne leur empreinte"))),
+        }
     }
 
     // ── decisions, as the app and the command line ask for them ─────────────

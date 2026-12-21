@@ -24,7 +24,7 @@ mod gov;
 mod share;
 mod sign;
 mod sync;
-pub use gov::{decision_id, replay, Claim, Gov, Pending, CLAIM_DELAY_DAYS};
+pub use gov::{decision_id, replay, Claim, DecisionInfo, Gov, MemberInfo, MembersView, Pending, PendingInfo, SuccessorInfo, CLAIM_DELAY_DAYS};
 pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use share::{normalize_code, Outcome, Received};
 pub use sign::{fingerprint, onion_address, IdentityInfo, Trust};
