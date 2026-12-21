@@ -553,6 +553,8 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             json!(v.set_successor(u(r, "inv")?, os(r, "key").as_deref(), days)?)
         }
         "claim" => json!(v.claim(u(r, "inv")?)?),
+        // the owner answers a claim: still here
+        "alive" => json!(v.alive(u(r, "inv")?)?),
         // ── invitation links (made with "create_link", which also opens the address) ──
         "links" => serde_json::to_value(v.links(u(r, "inv")?))?,
         "revoke_link" => {

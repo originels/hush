@@ -60,59 +60,15 @@ struct TorCard: View {
     }
 }
 
-/// A one-time code that lets someone join an investigation.
-struct InviteSheet: View {
-    @EnvironmentObject var store: VaultStore
-    @Environment(\.dismiss) private var dismiss
-    let inv: UUID
-    @State private var code: String?
-    @State private var copied = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Inviter quelqu'un").font(.system(size: 17, weight: .semibold)).foregroundColor(HushTheme.text)
-            if let code {
-                Text(code)
-                    .font(.system(size: 12, design: .monospaced)).foregroundColor(HushTheme.text)
-                    .textSelection(.enabled)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.05)))
-                Button(copied ? "Copiée" : "Copier l'invitation") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(code, forType: .string)
-                    copied = true
-                }
-                .buttonStyle(HushButtonStyle(primary: true))
-                Text("Envoie-la par un canal sûr (Signal, en main propre). Elle marche une seule fois, pendant 2 jours. Garde Hush ouvert le temps que l'autre personne rejoigne : elle te verra ensuite dans les membres, et toi aussi.")
-                    .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Connexion au réseau Tor…").font(.system(size: 12.5)).foregroundColor(HushTheme.secondary)
-                }
-            }
-            HStack {
-                Spacer()
-                Button("Fermer") { dismiss() }.buttonStyle(HushButtonStyle()).keyboardShortcut(.cancelAction)
-            }
-        }
-        .padding(22)
-        .frame(width: 460)
-        .background(HushTheme.window)
-        .task {
-            code = await store.invite(inv)
-            if code == nil { dismiss() }
-        }
-    }
-}
-
 /// Joining an investigation with an invitation.
 struct JoinSheet: View {
     @EnvironmentObject var store: VaultStore
     @Environment(\.dismiss) private var dismiss
     @State private var code = ""
+    @State private var usePassword = false
+    @State private var password = ""
+    /// The link has a waiting room: someone must let us in, then we try again.
+    @State private var waiting: String?
     @State private var working = false
     @State private var result: Received?
     @State private var failure: String?
@@ -135,7 +91,22 @@ struct JoinSheet: View {
                 Text("Colle l'invitation qu'un membre t'a envoyée. Elle commence par « hush: ».")
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                 HushField(placeholder: "hush:…", text: $code)
+                    .disabled(working || waiting != nil)
+                Toggle("Ce lien a un mot de passe", isOn: $usePassword)
+                    .toggleStyle(.checkbox).font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                     .disabled(working)
+                if usePassword {
+                    HushField(placeholder: "Mot de passe du lien", text: $password, secure: true)
+                        .disabled(working)
+                }
+                if let waiting, !working {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "person.crop.circle.badge.clock").foregroundColor(HushTheme.amber)
+                        Text("\(waiting) Donne-lui tes 4 caractères pour qu'il te reconnaisse, puis réessaie.")
+                            .font(.system(size: 12)).foregroundColor(HushTheme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 if working {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
@@ -151,7 +122,7 @@ struct JoinSheet: View {
                 HStack {
                     Spacer()
                     Button("Annuler") { dismiss() }.buttonStyle(HushButtonStyle()).keyboardShortcut(.cancelAction)
-                    Button("Rejoindre") { go() }
+                    Button(waiting == nil ? "Rejoindre" : "Réessayer") { go() }
                         .buttonStyle(HushButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
                         .disabled(working || !code.lowercased().contains("hush:"))
                 }
@@ -167,11 +138,15 @@ struct JoinSheet: View {
         failure = nil
         Task {
             do {
-                if let r = try await store.join(code) {
+                let pw = usePassword && !password.isEmpty ? password : nil
+                if let r = try await store.join(code.trimmingCharacters(in: .whitespacesAndNewlines), password: pw) {
                     result = r
+                    waiting = nil
                 } else {
                     failure = "L'autre coffre n'a rien envoyé."
                 }
+            } catch let e as HushError where e.code == "waiting" {
+                waiting = e.message
             } catch {
                 failure = error.localizedDescription
             }

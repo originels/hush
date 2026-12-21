@@ -54,6 +54,7 @@ pub struct MemberInfo {
 pub struct PendingInfo {
     pub decision: String,
     pub by: String,
+    pub by_key: String,
     pub key: String,
     pub name: String,
 }
@@ -744,7 +745,7 @@ impl Vault {
         members.sort_by(|a, b| b.role.cmp(&a.role).then(a.status.cmp(b.status)).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
         let mut pending = Vec::new();
         for p in &g.pending {
-            pending.push(PendingInfo { decision: p.decision.clone(), by: self.name_of(inv, &g, &p.by), key: p.key.clone(), name: self.name_of(inv, &g, &p.key) });
+            pending.push(PendingInfo { decision: p.decision.clone(), by: self.name_of(inv, &g, &p.by), by_key: p.by.clone(), key: p.key.clone(), name: self.name_of(inv, &g, &p.key) });
         }
         let successor = g.successor.as_ref().map(|(k, days)| SuccessorInfo { key: k.clone(), name: self.name_of(inv, &g, k), days: *days });
         Ok(MembersView {

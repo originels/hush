@@ -389,3 +389,143 @@ struct VaultMeta: Decodable {
 extension UInt64 {
     var humanSize: String { ByteCountFormatter.string(fromByteCount: Int64(self), countStyle: .file) }
 }
+
+// MARK: - Members, roles and invitation links (docs/SYNC.md, permissions)
+
+enum Role: String, Codable, CaseIterable, Comparable, Hashable, Sendable {
+    case reader, writer, admin, owner
+
+    var label: String {
+        switch self {
+        case .reader: "Lecteur"
+        case .writer: "Rédacteur"
+        case .admin: "Admin"
+        case .owner: "Propriétaire"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .reader: "Lit et reçoit les changements, n'écrit rien."
+        case .writer: "Écrit, fait des points de sauvegarde, tranche les conflits."
+        case .admin: "Invite, change les rôles, exclut les lecteurs et rédacteurs."
+        case .owner: "Tout, nomme les admins, transmet l'enquête."
+        }
+    }
+
+    private var rank: Int { Role.allCases.firstIndex(of: self)! }
+    static func < (a: Role, b: Role) -> Bool { a.rank < b.rank }
+}
+
+struct MemberInfo: Decodable, Identifiable, Hashable {
+    let key: String
+    let name: String
+    let fingerprint: String
+    let role: Role?
+    /// in, excluded or left
+    let status: String
+    let me: Bool
+    var id: String { key }
+}
+
+struct PendingInfo: Decodable, Identifiable, Hashable {
+    let decision: String
+    let by: String
+    let byKey: String
+    let key: String
+    let name: String
+    var id: String { decision }
+}
+
+struct SuccessorInfo: Decodable, Hashable {
+    let key: String
+    let name: String
+    let days: Int
+}
+
+struct ClaimInfo: Decodable, Hashable {
+    let decision: String
+    let key: String
+    let date: Date
+    let effective: Date
+}
+
+struct MembersView: Decodable {
+    let myKey: String?
+    let myRole: Role?
+    let members: [MemberInfo]
+    let twoAdmins: Bool
+    let pending: [PendingInfo]
+    let successor: SuccessorInfo?
+    let claim: ClaimInfo?
+    let lastOwner: Date?
+    let implicit: Bool
+    /// An investigation from before signatures: rights are not checked.
+    let open: Bool
+
+    func name(_ key: String) -> String {
+        members.first { $0.key == key }?.name ?? Fingerprint.short(key)
+    }
+}
+
+/// What a decision did; only the fields the history needs.
+struct ActInfo: Decodable, Hashable {
+    let op: String
+    let key: String?
+    let name: String?
+    let role: Role?
+    let days: Int?
+    let twoAdmins: Bool?
+}
+
+struct DecisionInfo: Decodable, Identifiable, Hashable {
+    let id: String
+    let signer: String
+    let signerName: String
+    let date: Date
+    let act: ActInfo
+    /// applied, pending, waiting or rejected
+    let state: String
+}
+
+struct LinkInfo: Decodable, Identifiable, Hashable, Sendable {
+    let id: String
+    let investigation: UUID
+    let name: String
+    let role: Role
+    let code: String?
+    let hasPassword: Bool
+    let maxUses: Int
+    let uses: Int
+    let expires: Date
+    let waitingRoom: Bool
+    let locked: Bool
+    let revoked: Bool
+    let valid: Bool
+}
+
+struct JoinRequest: Decodable, Identifiable, Hashable {
+    let link: String
+    let investigation: UUID
+    let key: String
+    let name: String
+    let at: Date
+    var id: String { link + key }
+}
+
+struct AlertInfo: Decodable, Identifiable, Hashable {
+    let at: Date
+    let investigation: UUID
+    let message: String
+    var id: String { "\(at.timeIntervalSince1970)\(message)" }
+}
+
+/// What the Members page shows, read in one go.
+struct MembersPageData {
+    var view: MembersView
+    var decisions: [DecisionInfo]
+    var links: [LinkInfo]
+    var requests: [JoinRequest]
+    var alerts: [AlertInfo]
+    var me: IdentityInfo?
+}

@@ -39,6 +39,8 @@ final class VaultStore: ObservableObject {
     @Published var error: String?
     /// The vault's settings, shown in a sheet.
     @Published var showSettings = false
+    /// The Members page of the open investigation: roles, links, waiting room, decisions.
+    @Published var membersData: MembersPageData?
     /// Tor sync: status, and what reached us.
     @Published private(set) var tor: TorInfo?
     @Published private(set) var syncing = false
@@ -87,6 +89,7 @@ final class VaultStore: ObservableObject {
         meta = nil
         investigations = []
         identity = nil
+        membersData = nil
         current = nil
         history = []
         selection = nil
@@ -112,7 +115,7 @@ final class VaultStore: ObservableObject {
             syncNote = news.map { "\($0.title) : \($0.sentence)" }.joined(separator: "\n")
         }
         // someone came by: new member, new address or new items
-        if info.events.contains(where: { $0.error == nil }) { reload() }
+        if info.events.contains(where: { $0.error == nil }) { reload() } else { refreshDoor() }
         // Tor gave up: try again every minute while on Wi-Fi
         if info.tor.state == "failed", info.enabled, network.onWifi,
            Date().timeIntervalSince(lastTorTry ?? .distantPast) > 60 {
@@ -184,9 +187,10 @@ final class VaultStore: ObservableObject {
     }
 
     /// Joins an investigation over Tor. Turns sync on if it was off.
-    func join(_ code: String) async throws -> Received? {
+    func join(_ code: String, password: String? = nil) async throws -> Received? {
         guard let h = handle else { return nil }
-        let r: Received? = try await h.getInBackground("join", ["code": code])
+        let r: Received? = try await h.getInBackground("join", ["code": code, "password": password])
+        _ = try? h.call("save")
         reload()
         refreshTor()
         return r
@@ -234,7 +238,7 @@ final class VaultStore: ObservableObject {
             meta = try h.get("vault")
             identity = try h.get("identity")
             investigations = try h.get("list")
-            if let inv = currentInvestigation { try load(inv) }
+            if let inv = currentInvestigation { try load(inv) } else { loadMembers() }
         }
     }
 
@@ -242,6 +246,7 @@ final class VaultStore: ObservableObject {
         guard let h = handle else { return }
         current = try h.get("investigation", ["inv": inv])
         history = try h.get("history", ["inv": inv])
+        loadMembers()
     }
 
     func open(_ inv: UUID) {
@@ -285,7 +290,7 @@ final class VaultStore: ObservableObject {
     // MARK: - Writing
 
     /// Runs a change in the core, saves, and refreshes the window.
-    private func write(_ body: (VaultHandle) throws -> Void) {
+    func write(_ body: (VaultHandle) throws -> Void) {
         guard let h = handle else { return }
         attempt {
             try body(h)
@@ -294,7 +299,7 @@ final class VaultStore: ObservableObject {
         reload()
     }
 
-    private func attempt(_ body: () throws -> Void) {
+    func attempt(_ body: () throws -> Void) {
         do { try body() } catch { self.error = error.localizedDescription }
     }
 

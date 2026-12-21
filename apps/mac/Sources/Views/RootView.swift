@@ -90,7 +90,7 @@ struct Sidebar: View {
                         SidebarItem(title: "Fichiers", symbol: "folder", badge: badge(store.items.filter { $0.file != nil }.count), selected: store.page == .files) { store.page = .files }
                         SidebarItem(title: "Historique", symbol: "clock.arrow.circlepath", badge: badge(store.history.count), selected: store.page == .history) { store.page = .history }
                         SidebarItem(title: "Corbeille", symbol: "trash", badge: badge(store.current?.trash.count ?? 0), selected: store.page == .trash) { store.page = .trash }
-                        SidebarItem(title: "Membres", symbol: "person.2", badge: badge(store.current?.tree.members.count ?? 0), selected: store.page == .members) { store.page = .members }
+                        SidebarItem(title: "Membres", symbol: "person.2", dot: (store.membersData?.requests.isEmpty == false || store.membersData?.view.pending.isEmpty == false || store.membersData?.alerts.isEmpty == false) ? HushTheme.amber : nil, badge: badge(store.membersData?.view.members.filter { $0.status == "in" }.count ?? store.current?.tree.members.count ?? 0), selected: store.page == .members) { store.page = .members }
                     }
                 }
                 .padding(.horizontal, 8)
