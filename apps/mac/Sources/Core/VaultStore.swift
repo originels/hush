@@ -334,11 +334,12 @@ final class VaultStore: ObservableObject {
     }
 
     @discardableResult
-    func addItem(kind: ItemKind, title: String, text: String? = nil, url: String? = nil, entityType: String? = nil, source: String? = nil, at point: CGPoint? = nil, linkFrom: UUID? = nil) -> UUID? {
+    func addItem(kind: ItemKind, title: String, text: String? = nil, url: String? = nil, entityType: String? = nil, source: String? = nil, tags: [String] = [], fields: [[String: String]] = [], at point: CGPoint? = nil, linkFrom: UUID? = nil) -> UUID? {
         guard let inv = currentInvestigation else { return nil }
         var created: UUID?
         write { h in
-            let s: String = try h.get("add_item", ["inv": inv, "kind": kind.rawValue, "title": title, "text": text, "url": url, "entity_type": entityType, "source": source])
+            let s: String = try h.get("add_item", ["inv": inv, "kind": kind.rawValue, "title": title, "text": text, "url": url, "entity_type": entityType, "source": source,
+                                              "tags": tags.isEmpty ? nil : tags, "fields": fields.isEmpty ? nil : fields])
             created = UUID(uuidString: s)
             if let u = created, let p = point {
                 try h.call("move", ["inv": inv, "item": u, "x": p.x, "y": p.y])

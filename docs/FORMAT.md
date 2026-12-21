@@ -245,11 +245,17 @@ remplissage à 4 Kio : il n'y a rien à cacher.
   "tags": ["page"], "starred": false }
 { "id": "…", "type": "text",   "name": "Hypothèses", "body": "…markdown…" }
 { "id": "…", "type": "link",   "url": "https://…", "title": "…", "snapshot": "<id file>" }
-{ "id": "…", "type": "entity", "kind": "domain", "value": "secure-banq.com", "findings": [ … ] }
+{ "id": "…", "type": "entity", "kind": "domain", "value": "secure-banq.com", "findings": [ … ],
+  "fields": [{ "name": "Registrar", "value": "OVH" }, { "name": "Telegram", "value": "@exemple" }] }
 { "id": "…", "type": "board",  "name": "Tableau principal",
   "cards": [{ "item": "…", "x": 40, "y": 44, "w": 160, "h": 60 },
             { "sticky": "À relier ?", "x": 350, "y": 164, "color": "yellow" }],
   "links": [{ "from": 0, "to": 1, "label": "héberge" }] }
+
+// fields — détails libres d'un élément, dans l'ordre où ils ont été ajoutés. Un seul détail par
+// nom (sans tenir compte de la casse), sans espaces autour, jamais vide. Absent s'il n'y en a pas,
+// donc un ancien fichier se lit tel quel. À la fusion, un nom changé d'un seul côté prend ce côté ;
+// un nom changé différemment des deux côtés est un conflit qui porte ce nom.
 
 // tree — une enquête
 { "id": "<uuid enquête>", "title": "Phishing banque", "status": "open", "tags": [],
@@ -300,7 +306,7 @@ dernier REFS du fichier est toujours celui qu'on a lu (sinon : conflit) → ajou
 | *Blame* d'une note | remonter les versions de l'`item` et attribuer chaque ligne à la version qui l'a introduite |
 | Jalon | ajouter un nom dans `tags` |
 | Piste (branche) | ajouter un nom dans `branches` ; `head` pointe la piste courante |
-| Fusion | `version` à deux parents ; fusion à trois voies élément par élément, conflits montrés côte à côte |
+| Fusion | `version` à deux parents ; fusion à trois voies élément par élément, conflits montrés côte à côte ; les détails libres (`fields`) se fusionnent nom par nom |
 | Synchronisation | échanger les objets manquants entre deux fichiers du même coffre (même id, même DEK), par Tor : `SYNC.md` |
 
 ## 7. Ménage, compactage, mot de passe

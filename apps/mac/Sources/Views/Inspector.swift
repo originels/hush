@@ -48,6 +48,9 @@ struct Inspector: View {
     @State private var text = ""
     @State private var source = ""
     @State private var url = ""
+    @State private var tags = ""
+    @State private var drafts: [DetailDraft] = []
+    @FocusState private var detailFocus: DetailFocus?
     @State private var showHistory = false
 
     var body: some View {
@@ -132,8 +135,8 @@ struct Inspector: View {
                     }
                 }
 
-                if item.kind == .link {
-                    HushLabel("Adresse")
+                if item.kind == .link || !(item.url ?? "").isEmpty {
+                    HushLabel(verbatim: item.kind == .link ? tr("Adresse") : tr("Lien"))
                     HStack(spacing: 6) {
                         HushField(placeholder: "https://…", text: $url)
                         Button { if let u = URL(string: url) { NSWorkspace.shared.open(u) } } label: {
@@ -157,6 +160,35 @@ struct Inspector: View {
 
                 HushLabel("Source")
                 HushField(placeholder: "Où tu l'as trouvé", text: $source)
+
+                HushLabel("Étiquettes")
+                HushField(placeholder: "Séparés par des virgules", text: $tags)
+
+                if item.kind != .folder {
+                    HStack {
+                        HushLabel("Détails")
+                        Spacer()
+                        Button {
+                            let d = DetailDraft(name: "", value: "")
+                            drafts.append(d)
+                            DispatchQueue.main.async { detailFocus = .name(d.id) }
+                        } label: {
+                            Label("Ajouter un détail", systemImage: "plus").font(.system(size: 11.5, weight: .medium))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundColor(HushTheme.accent)
+                    }
+                    ForEach(drafts) { d in
+                        let id = d.id
+                        DetailRow(draft: draftBinding(d.id), focus: $detailFocus,
+                                  used: Set(drafts.filter { $0.id != id }.map { FieldCatalog.stored($0.name) })
+                                      .union([FieldCatalog.source, FieldCatalog.link, FieldCatalog.tags])) {
+                            detailFocus = nil
+                            drafts.removeAll { $0.id == id }
+                        }
+                    }
+                    .zIndex(1)
+                }
 
                 if dirty {
                     Button("Enregistrer", action: save)
@@ -237,16 +269,35 @@ struct Inspector: View {
         .onDisappear { if !deleted && dirty { save() } }
     }
 
+    /// A line found by its id, not its place: removing a line never leaves a box reading a gone index.
+    private func draftBinding(_ id: UUID) -> Binding<DetailDraft> {
+        Binding(
+            get: { drafts.first { $0.id == id } ?? DetailDraft(name: "", value: "") },
+            set: { v in if let i = drafts.firstIndex(where: { $0.id == id }) { drafts[i] = v } }
+        )
+    }
+
     private func load() {
         title = item.title
         text = item.text ?? ""
         source = item.source ?? ""
         url = item.url ?? ""
+        tags = (item.tags ?? []).joined(separator: ", ")
+        drafts = (item.fields ?? []).map { DetailDraft(name: FieldCatalog.label($0.name), value: $0.value) }
         showHistory = false
     }
 
     private var dirty: Bool {
         text != (item.text ?? "") || source != (item.source ?? "") || title != item.title || url != (item.url ?? "")
+            || tagList != (item.tags ?? [])
+            || fieldList != (item.fields ?? [])
+    }
+
+    /// The details as they would be saved; source, link and tags typed here go to their own boxes.
+    private var fieldList: [Field] { DetailValues(drafts).fields }
+
+    private var tagList: [String] {
+        tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
     private func saveTitle() {
@@ -261,6 +312,8 @@ struct Inspector: View {
         if text != (item.text ?? "") { f["text"] = text }
         if source != (item.source ?? "") { f["source"] = source }
         if url != (item.url ?? "") { f["url"] = url }
+        if tagList != (item.tags ?? []) { f["tags"] = tagList }
+        if fieldList != (item.fields ?? []) { f["fields"] = DetailValues(drafts).asArgs }
         if !f.isEmpty { store.update(item.uuid, f) }
     }
 }

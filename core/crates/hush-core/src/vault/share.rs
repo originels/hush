@@ -537,6 +537,45 @@ impl Vault {
     }
 }
 
+/// The free details of an item, three ways, name by name. A name only one side changed (added,
+/// changed or removed) takes that side; a name both changed differently is a conflict, named after
+/// the detail. Order: ours, then the names only theirs has, in their order.
+fn merge_fields(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Result<(Vec<Field>, Vec<Field>, Vec<String>)> {
+    let list = |v: Option<&Value>| -> Result<Vec<Field>> {
+        Ok(match v {
+            Some(v) => serde_json::from_value(v.clone())?,
+            None => vec![],
+        })
+    };
+    let (lb, lo, lt) = (list(b)?, list(o)?, list(t)?);
+    let get = |l: &[Field], n: &str| l.iter().find(|f| f.name.eq_ignore_ascii_case(n)).map(|f| f.value.clone());
+    let mut names: Vec<String> = Vec::new();
+    for f in lo.iter().chain(lt.iter()).chain(lb.iter()) {
+        if !names.iter().any(|n| n.eq_ignore_ascii_case(&f.name)) {
+            names.push(f.name.clone());
+        }
+    }
+    let (mut ours, mut theirs, mut clash) = (Vec::new(), Vec::new(), Vec::new());
+    for n in names {
+        let (vb, vo, vt) = (get(&lb, &n), get(&lo, &n), get(&lt, &n));
+        let (a, z) = if vo == vt || vt == vb {
+            (vo.clone(), vo)
+        } else if vo == vb {
+            (vt.clone(), vt)
+        } else {
+            clash.push(n.clone());
+            (vo, vt)
+        };
+        if let Some(v) = a {
+            ours.push(Field::new(n.clone(), v));
+        }
+        if let Some(v) = z {
+            theirs.push(Field::new(n, v));
+        }
+    }
+    Ok((ours, theirs, clash))
+}
+
 /// Field by field. Returns the item with our side on conflicting fields, the same with
 /// theirs, and the names of those fields.
 fn merge_item(b: Option<&Item>, o: &Item, t: &Item) -> Result<(Item, Item, Vec<String>)> {
@@ -552,6 +591,17 @@ fn merge_item(b: Option<&Item>, o: &Item, t: &Item) -> Result<(Item, Item, Vec<S
     let mut fields = Vec::new();
     for k in keys {
         let (vb, vo, vt) = (mb.get(k), mo.get(k), mt.get(k));
+        if k == "fields" && vo != vt && vt != vb && vo != vb {
+            // both changed the details: merge them name by name
+            let (fo, ft, clash) = merge_fields(vb, vo, vt)?;
+            fields.extend(clash);
+            for (m, v) in [(&mut ours, fo), (&mut theirs, ft)] {
+                if !v.is_empty() {
+                    m.insert(k.clone(), serde_json::to_value(v)?);
+                }
+            }
+            continue;
+        }
         let (a, z) = if vo == vt || vt == vb {
             (vo, vo)
         } else if vo == vb {

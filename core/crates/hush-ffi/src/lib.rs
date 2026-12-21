@@ -339,6 +339,17 @@ fn s<'a>(v: &'a Value, k: &str) -> R<&'a str> {
     v.get(k).and_then(Value::as_str).ok_or_else(|| invalid(format!("« {k} » manquant")))
 }
 
+/// The free details sent by the app: [{"name": …, "value": …}], cleaned.
+fn fields(v: &Value) -> R<Option<Vec<Field>>> {
+    match v.get("fields") {
+        None | Some(Value::Null) => Ok(None),
+        Some(f) => {
+            let list: Vec<Field> = serde_json::from_value(f.clone()).map_err(|_| invalid("« fields » illisible"))?;
+            Ok(Some(clean_fields(list)))
+        }
+    }
+}
+
 fn os(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(Value::as_str).map(str::to_string)
 }
@@ -427,6 +438,10 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             n.entity_type = os(r, "entity_type");
             n.source = os(r, "source");
             n.folder = ou(r, "folder")?;
+            n.fields = fields(r)?.unwrap_or_default();
+            if let Some(t) = r.get("tags").and_then(Value::as_array) {
+                n.tags = t.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+            }
             json!(v.add_item(inv, n)?)
         }
         "add_path" => {
@@ -436,7 +451,11 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
         "update_item" => {
             let (inv, item) = (u(r, "inv")?, u(r, "item")?);
             let patch = r.clone();
+            let new_fields = fields(r)?;
             v.update_item(inv, item, |i| {
+                if let Some(f) = new_fields {
+                    i.fields = f;
+                }
                 if let Some(t) = patch.get("title").and_then(Value::as_str) {
                     i.title = t.to_string();
                 }

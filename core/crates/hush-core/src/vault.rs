@@ -65,6 +65,7 @@ pub struct NewItem {
     pub source: Option<String>,
     pub date: Option<DateTime<Utc>>,
     pub place: Option<Place>,
+    pub fields: Vec<Field>,
 }
 
 impl NewItem {
@@ -80,6 +81,7 @@ impl NewItem {
             source: None,
             date: None,
             place: None,
+            fields: vec![],
         }
     }
 
@@ -618,6 +620,7 @@ impl Vault {
             place: n.place,
             created: Utc::now(),
             color: None,
+            fields: clean_fields(n.fields),
             added_by: self.author.clone(),
         };
         self.insert_item(inv, item, "add")
@@ -677,6 +680,7 @@ impl Vault {
             place: None,
             created: Utc::now(),
             color: None,
+            fields: vec![],
             added_by: self.author.clone(),
         };
         self.insert_item(inv, item, "add")

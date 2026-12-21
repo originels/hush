@@ -222,3 +222,67 @@ fn unencrypted_and_encrypted_vaults_can_share() {
     assert_eq!(got[0].outcome, Outcome::FastForward, "the history is recognised across both kinds of vault");
     assert_eq!(title(&mut a, inv, d), "exemple.com (vérifié)");
 }
+
+#[test]
+fn free_details_merge_name_by_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut a, inv, d, _) = setup(dir.path(), None);
+    a.update_item(inv, d, |i| i.fields = vec![Field::new("Registrar", "OVH"), Field::new("Pays", "FR")]).unwrap();
+    a.save().unwrap();
+    let p1 = dir.path().join("aller.hush");
+    let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
+    let mut b = vault(&dir.path().join("hibou.hush"), None, "hibou");
+    b.receive(&p1, &code).unwrap();
+    assert_eq!(b.item(inv, d).unwrap().field("registrar"), Some("OVH"), "names are found whatever the case");
+    let_in(&mut a, &mut b, inv, dir.path());
+
+    // renard adds one detail and removes another; hibou adds a different one: no conflict
+    a.update_item(inv, d, |i| i.fields = vec![Field::new("Registrar", "OVH"), Field::new("Hébergeur", "Hetzner")]).unwrap();
+    a.save().unwrap();
+    b.update_item(inv, d, |i| i.fields.push(Field::new("Telegram", "@exemple"))).unwrap();
+    b.save().unwrap();
+    let p2 = dir.path().join("retour.hush");
+    let code = b.share(inv, &p2, KdfParams::insecure_fast()).unwrap();
+    let got = a.receive(&p2, &code).unwrap();
+    assert_eq!(got[0].conflicts, 0);
+    let names: Vec<(String, String)> = a.item(inv, d).unwrap().fields.into_iter().map(|f| (f.name, f.value)).collect();
+    assert_eq!(
+        names,
+        vec![("Registrar".into(), "OVH".into()), ("Hébergeur".into(), "Hetzner".into()), ("Telegram".into(), "@exemple".into())],
+        "ours in order, then theirs; « Pays » stays removed"
+    );
+
+    // both change the same detail: a conflict named after it, the rest is merged
+    let p3 = dir.path().join("encore.hush");
+    let code = a.share(inv, &p3, KdfParams::insecure_fast()).unwrap();
+    b.receive(&p3, &code).unwrap();
+    a.update_item(inv, d, |i| i.fields[0].value = "Gandi".into()).unwrap();
+    a.save().unwrap();
+    b.update_item(inv, d, |i| {
+        i.fields[0].value = "Namecheap".into();
+        i.fields[2].value = "@exemple_officiel".into();
+    })
+    .unwrap();
+    b.save().unwrap();
+    let p4 = dir.path().join("re.hush");
+    let code = b.share(inv, &p4, KdfParams::insecure_fast()).unwrap();
+    let got = a.receive(&p4, &code).unwrap();
+    assert_eq!(got[0].conflicts, 1);
+    assert_eq!(a.investigation(inv).unwrap().conflicts[0].fields, vec!["Registrar".to_string()]);
+    let item = a.item(inv, d).unwrap();
+    assert_eq!(item.field("Registrar"), Some("Gandi"), "ours until someone chooses");
+    assert_eq!(item.field("Telegram"), Some("@exemple_officiel"), "the detail only hibou changed is taken");
+    let (_, theirs) = a.conflict_items(inv, d).unwrap();
+    assert_eq!(theirs.field("Registrar"), Some("Namecheap"));
+}
+
+#[test]
+fn details_are_cleaned_on_the_way_in() {
+    let got = clean_fields(vec![
+        Field::new(" Pays ", " FR "),
+        Field::new("vide", "  "),
+        Field::new("", "sans nom"),
+        Field::new("pays", "BE"),
+    ]);
+    assert_eq!(got, vec![Field::new("Pays", "BE")], "trimmed, empty ones dropped, one per name");
+}

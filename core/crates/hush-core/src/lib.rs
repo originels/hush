@@ -16,7 +16,7 @@ pub use crypto::{Credentials, KdfParams};
 pub use error::{Error, Result};
 pub use header::HeaderInfo;
 pub use id::Id;
-pub use model::{Act, Alert, Conflict, Decision, Item, JoinRequest, Member, Persona, ItemKind, Link, Place, Point, Role, Seat, Status, Tree, VersionKind};
+pub use model::{clean_fields, Act, Alert, Conflict, Decision, Field, Item, JoinRequest, Member, Persona, ItemKind, Link, Place, Point, Role, Seat, Status, Tree, VersionKind};
 pub use vault::{DecisionInfo, MemberInfo, MembersView, decision_id, onion_address, replay, serve_peer_at, Door, sync_with_password, Gov, LinkInfo, LinkOptions, fingerprint, info, normalize_code, parse_invite, serve_peer, sync_with, Ask, IdentityInfo, SyncInfo, Trust, CreateOptions, Diff, InvSummary, NewItem, Outcome, Received, Unlock, Vault, VersionInfo};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

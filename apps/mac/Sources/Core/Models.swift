@@ -96,6 +96,7 @@ struct Item: Decodable, Identifiable, Hashable {
     let starred: Bool?
     let source: String?
     let color: String?
+    let fields: [Field]?
     let created: Date
     let addedBy: String
 
@@ -291,7 +292,7 @@ enum FieldNames {
         case "place": tr("Lieu")
         case "folder": tr("Dossier")
         case "file": tr("Fichier")
-        default: f
+        default: FieldCatalog.label(f)
         }
     }
 
@@ -306,7 +307,7 @@ enum FieldNames {
         case "starred": (i.starred ?? false) ? tr("oui") : tr("non")
         case "tags": i.tags?.joined(separator: ", ")
         case "file": i.file?.name
-        default: nil
+        default: i.fields?.first { $0.name.caseInsensitiveCompare(f) == .orderedSame }?.value
         }
         guard let v, !v.isEmpty else { return tr("(vide)") }
         return v

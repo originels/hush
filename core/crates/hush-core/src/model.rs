@@ -91,8 +91,48 @@ pub struct Item {
     /// The card's colour on the graph: blue, violet, green, amber, red, grey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Free details, in the order they were added: « Telegram → @x », « Pays → FR ».
+    /// One value per name; merged name by name when two members change different ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<Field>,
     pub created: DateTime<Utc>,
     pub added_by: String,
+}
+
+/// A free detail of an item: a name chosen by the user and its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Field {
+    pub name: String,
+    pub value: String,
+}
+
+impl Field {
+    pub fn new(name: impl Into<String>, value: impl Into<String>) -> Self {
+        Self { name: name.into(), value: value.into() }
+    }
+}
+
+impl Item {
+    /// The value of a field, by name (case ignored).
+    pub fn field(&self, name: &str) -> Option<&str> {
+        self.fields.iter().find(|f| f.name.eq_ignore_ascii_case(name)).map(|f| f.value.as_str())
+    }
+}
+
+/// Keeps one field per name (the last one wins, at the first one's place), trims, drops empty ones.
+pub fn clean_fields(fields: Vec<Field>) -> Vec<Field> {
+    let mut out: Vec<Field> = Vec::new();
+    for f in fields {
+        let (name, value) = (f.name.trim().to_string(), f.value.trim().to_string());
+        if name.is_empty() || value.is_empty() {
+            continue;
+        }
+        match out.iter_mut().find(|o| o.name.eq_ignore_ascii_case(&name)) {
+            Some(o) => o.value = value,
+            None => out.push(Field { name, value }),
+        }
+    }
+    out
 }
 
 /// An arrow of the graph.

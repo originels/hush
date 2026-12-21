@@ -72,6 +72,9 @@ enum Cmd {
         path: Option<PathBuf>,
         #[arg(long)]
         source: Option<String>,
+        /// Un détail libre, nom=valeur ; répétable : --field Telegram=@x --field Pays=FR
+        #[arg(long = "field", value_name = "NOM=VALEUR")]
+        fields: Vec<String>,
     },
     /// Relie deux éléments par une flèche.
     Link { file: PathBuf, investigation: String, from: String, to: String, label: String },
@@ -753,7 +756,7 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
         }
-        Cmd::Add { file, investigation, text, title, url, entity, path, source } => {
+        Cmd::Add { file, investigation, text, title, url, entity, path, source, fields } => {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
             let mut new = if let Some(t) = text {
@@ -776,6 +779,10 @@ fn run(cli: Cli) -> Result<()> {
                 bail!("indique --text, --url, --entity ou --path");
             };
             new.source = source;
+            for f in fields {
+                let (name, value) = f.split_once('=').context("--field attend nom=valeur")?;
+                new.fields.push(Field::new(name, value));
+            }
             let label = new.title.clone();
             let u = v.add_item(inv, new)?;
             v.save()?;
@@ -1022,6 +1029,9 @@ fn print_items(items: &[Item], folder: Option<uuid::Uuid>, depth: usize) {
             _ => String::new(),
         };
         println!("{}{} {}{}  ({})", "  ".repeat(depth), icon, i.title, extra, &i.uuid.to_string()[..8]);
+        for f in &i.fields {
+            println!("{}  {} : {}", "  ".repeat(depth + 1), f.name, f.value);
+        }
         if i.kind == ItemKind::Folder {
             print_items(items, Some(i.uuid), depth + 1);
         }
