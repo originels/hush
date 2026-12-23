@@ -17,16 +17,21 @@ struct Glyph: View {
 
     var body: some View {
         if let logo = Self.image(name) {
+            // a long logo (« CANAL+ ») gets a little more width, or it would be too thin to read
             Image(nsImage: logo).renderingMode(.template).resizable().aspectRatio(contentMode: .fit)
-                .frame(width: size * 1.2, height: size * 1.2)
+                .frame(width: size * (logo.size.width > logo.size.height * 2 ? 1.6 : 1.2), height: size * 1.2)
         } else {
             Image(systemName: Self.system(name)).font(.system(size: size, weight: weight))
         }
     }
 
     /// A name the system knows, even when a logo's file is missing.
-    static func system(_ name: String) -> String { name.hasPrefix(logo) ? "app.badge" : name }
+    static func system(_ name: String) -> String {
+        guard name.hasPrefix(logo) else { return name }
+        return "app.badge"
+    }
 
+    /// Every logo is a file of the app: showing one never asks the network for anything.
     private static let folder = Bundle.main.resourceURL?.appendingPathComponent("logos")
     @MainActor private static var known: [String: NSImage] = [:]
 

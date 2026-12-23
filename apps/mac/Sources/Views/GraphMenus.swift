@@ -362,8 +362,15 @@ struct GraphDetails: View {
             Rectangle().fill(Color.white.opacity(0.11)).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
-                    ForEach(item.known, id: \.name) { f in line(FieldCatalog.label(f.name), f.value, FieldCatalog.symbol(f.name, value: f.value)) }
-                    if let u = item.url, !u.isEmpty { line(tr("Lien"), u, "link") }
+                    ForEach(item.known, id: \.name) { f in
+                        let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value, web: web)
+                        line(shown.label, f.value, shown.symbol, web)
+                    }
+                    if let u = item.url, !u.isEmpty {
+                        let web = WebLink(u, expected: true)
+                        let shown = FieldCatalog.shown(FieldCatalog.link, value: u, web: web)
+                        line(shown.label, u, shown.symbol, web)
+                    }
                     if let s = item.source, !s.isEmpty { line(tr("Source"), s, "quote.bubble") }
                     if let f = item.file { line(tr("Fichier"), f.name, "doc") }
                     HushLabel("Étiquettes")
@@ -406,11 +413,12 @@ struct GraphDetails: View {
         .onDisappear { if store.item(item.uuid) != nil { save() } }
     }
 
-    private func line(_ name: String, _ value: String, _ symbol: String) -> some View {
+    private func line(_ name: String, _ value: String, _ symbol: String, _ web: WebLink? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Glyph(symbol, size: 9.5).foregroundColor(item.tint).frame(width: 13)
                 Text(verbatim: name).font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                if let web { OpenLink(link: web, tint: item.tint, size: 8.5) }
             }
             Text(verbatim: value).font(.system(size: 12.5)).foregroundColor(HushTheme.text).textSelection(.enabled)
         }

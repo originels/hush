@@ -1620,6 +1620,11 @@ struct GraphCard: View {
         let label: String
         let value: String
         let face: ValueFace
+        /// The page the value leads to, when it is a web address.
+        var web: WebLink?
+        var symbol = "link"
+        /// The value as the card writes it: an address without what the label already says.
+        var text: String { web.map { label == $0.name ? $0.page ?? $0.short : $0.short } ?? value }
         var id: String { name ?? "" }
         var height: CGFloat { face.style == "large" ? 34 : GraphCard.row }
     }
@@ -1628,11 +1633,15 @@ struct GraphCard: View {
     static func rows(_ item: Item, _ faces: [String: ValueFace]) -> [Row] {
         var out = item.known.map { f in
             let face = faces[f.name] ?? ValueFace()
-            return Row(name: f.name, label: face.name ?? FieldCatalog.label(f.name), value: f.value, face: face)
+            let web = face.masked == true ? nil : FieldCatalog.web(f)
+            let shown = FieldCatalog.shown(f.name, value: f.value, web: web)
+            return Row(name: f.name, label: face.name ?? shown.label, value: f.value, face: face, web: web, symbol: shown.symbol)
         }
         if let c = item.caption {
             let face = faces[""] ?? ValueFace()
-            out.append(Row(name: nil, label: face.name ?? tr("Lien"), value: c, face: face))
+            let web = face.masked == true ? nil : item.url.flatMap { WebLink($0, expected: true) }
+            let shown = FieldCatalog.shown(FieldCatalog.link, value: c, web: web)
+            out.append(Row(name: nil, label: face.name ?? shown.label, value: c, face: face, web: web, symbol: shown.symbol))
         }
         out.removeAll { $0.face.hidden == true }
         return out.filter { $0.face.key == true } + out.filter { $0.face.key != true }
@@ -1815,13 +1824,16 @@ struct GraphCard: View {
             if r.face.key == true {
                 Image(systemName: "star.fill").font(.system(size: 7.5)).foregroundColor(Color(hex: "#F5B544")).frame(width: 7.5)
             } else {
-                Glyph(r.name.map { FieldCatalog.symbol($0, value: r.value) } ?? "link", size: 8, weight: .medium)
+                Glyph(r.symbol, size: 8, weight: .medium)
                    .foregroundColor(item.tint).frame(width: 11)
             }
             Text(verbatim: r.label).font(.system(size: 9.5)).foregroundColor(HushTheme.secondary).layoutPriority(1)
+                // the end of a site's name tells whose it is
+                .truncationMode(r.label == r.web?.site ? .head : .tail)
             Spacer(minLength: 5)
-            CardValue(value: r.value, face: r.face, tint: item.tint) { editValue(r.name) }
-                .padding(.trailing, -1)
+            CardValue(value: r.text, face: r.face, tint: item.tint, least: r.web == nil ? 117 : 60) { editValue(r.name) }
+                .padding(.trailing, r.web == nil ? -1 : -4)
+            if let w = r.web { OpenLink(link: w, tint: item.tint, size: 8.5).padding(.trailing, -3) }
         }
         .lineLimit(1)
         .padding(.horizontal, 11)
@@ -1907,7 +1919,17 @@ struct GraphCard: View {
                     .lineSpacing(1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            if let c = item.caption {
+            if let w = item.url.flatMap({ WebLink($0, expected: true) }) {
+                HStack(spacing: 5) {
+                    Glyph(w.logo ?? "link", size: 9.5, weight: .semibold)
+                    Text(verbatim: w.service.map { "\($0)  \(w.short)" } ?? w.short).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    OpenLink(link: w, tint: tint, size: 9.5)
+                }
+                .font(.system(size: 10.5))
+                .foregroundColor(HushTheme.muted)
+                .frame(height: 15)
+            } else if let c = item.caption {
                 HStack(spacing: 5) {
                     Image(systemName: item.url != nil ? "arrow.up.forward.square" : "lock.doc")
                         .font(.system(size: 9.5, weight: .semibold))
@@ -1938,6 +1960,7 @@ private struct CardValue: View {
     let value: String
     let face: ValueFace
     let tint: Color
+    let least: CGFloat
     let edit: () -> Void
     @State private var hover = false
 
@@ -1945,7 +1968,7 @@ private struct CardValue: View {
         look
             .lineLimit(1).truncationMode(.middle)
             .padding(.horizontal, 3)
-            .frame(minWidth: 117, alignment: .trailing)
+            .frame(minWidth: least, alignment: .trailing)
             .frame(height: face.style == "large" ? 25 : 17)
             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .strokeBorder(tint.opacity(hover ? 0.7 : 0), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
@@ -1999,6 +2022,29 @@ private struct CardValue: View {
             return min(max(a / b, 0), 1)
         }
         return n.count == 1 ? min(max(a / 100, 0), 1) : nil
+    }
+}
+
+/// The arrow at the end of a web address: opens it in the browser. The whole address shows under the pointer.
+struct OpenLink: View {
+    let link: WebLink
+    let tint: Color
+    let size: CGFloat
+    @State private var hover = false
+
+    var body: some View {
+        Button { NSWorkspace.shared.open(link.url) } label: {
+            Image(systemName: "arrow.up.right").font(.system(size: size, weight: .bold))
+                .foregroundColor(hover ? HushTheme.text : tint)
+                .frame(width: size * 2, height: size * 2)
+                .background(RoundedRectangle(cornerRadius: size * 0.5, style: .continuous).fill(tint.opacity(hover ? 0.35 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointerStyle(.link)
+        .onHover { hover = $0 }
+        .help(tr("Ouvrir dans le navigateur") + "\n" + link.url.absoluteString)
+        .accessibilityLabel(tr("Ouvrir le lien"))
     }
 }
 

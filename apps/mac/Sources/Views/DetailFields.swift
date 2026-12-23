@@ -209,6 +209,37 @@ enum FieldCatalog {
     static func label(_ name: String) -> String { kind(name)?.label ?? name }
 
     /// The icon of a detail: its own for a known name, else what a word of the name says, else what the value looks like.
+    /// The details that hold an address: « alexm.com » is a link there.
+    private static let addresses: Set = [link, "Site web", "Lien du profil"]
+
+    /// The page a detail leads to, when its value is a web address.
+    static func web(_ f: Field) -> WebLink? {
+        WebLink(f.value, expected: addresses.contains(f.name), free: kind(f.name) == nil && f.value.contains(".") && !holdsName(f.name))
+    }
+
+    /// Whether a name typed by hand speaks of a person or an account: « alex.me » is a username there, not a site.
+    private static func holdsName(_ name: String) -> Bool {
+        let s = symbol(name)
+        return s.hasPrefix(Glyph.logo) || ["at", "person", "person.2", "envelope", "lock"].contains(s)
+    }
+
+    /// A detail's name and icon. An address in a detail with no name of its own takes those of its service, « Xbox »,
+    /// or of its site, « forum.net ».
+    static func shown(_ name: String, value: String, web: WebLink?) -> (label: String, symbol: String) {
+        let plain = ["url", "link", "web", "site"].contains(name.lowercased())
+        if let web, addresses.contains(name) || plain { return (web.page == nil ? label(name) : web.name, web.symbol) }
+        return (label(name), kind(name) == nil ? web?.logo ?? symbol(name, value: value) : symbol(name, value: value))
+    }
+
+    /// The name given to an address written without one: its service, else the first free name for a link, else its site.
+    static func name(for web: WebLink, used: Set<String>) -> String {
+        let names = [web.service].compactMap { $0 } + ["Site web", "Lien du profil", link, web.site]
+        if let n = names.first(where: { !used.contains($0) }) { return n }
+        var i = 2
+        while used.contains("\(web.site) \(i)") { i += 1 }
+        return "\(web.site) \(i)"
+    }
+
     static func symbol(_ name: String, value: String = "") -> String {
         if let k = kind(name) { return k.symbol }
         let plain = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -359,6 +390,8 @@ struct DetailRow: View {
         return list
     }
 
+    private var web: WebLink? { FieldCatalog.web(Field(name: FieldCatalog.stored(draft.name), value: draft.value)) }
+
     private var showList: Bool { nameFocused && !picked && !suggestions.isEmpty }
 
     var body: some View {
@@ -395,9 +428,18 @@ struct DetailRow: View {
                 .font(.system(size: 13))
                 .foregroundColor(HushTheme.text)
                 .focused(focus, equals: .value(draft.id))
-                .padding(.horizontal, 12)
+                .onChange(of: focus.wrappedValue) { old, _ in
+                    guard old == .value(draft.id), draft.name.trimmingCharacters(in: .whitespaces).isEmpty,
+                          let w = WebLink(draft.value, free: true) else { return }
+                    draft.name = FieldCatalog.label(FieldCatalog.name(for: w, used: used))
+                }
+                .padding(.leading, 12)
+                .padding(.trailing, web == nil ? 12 : 34)
                 .frame(height: 36)
                 .background(box(active: focus.wrappedValue == .value(draft.id)))
+                .overlay(alignment: .trailing) {
+                    if let web { OpenLink(link: web, tint: HushTheme.accent, size: 11).padding(.trailing, 7) }
+                }
             Button(action: onRemove) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.secondary)
                     .frame(width: 22, height: 22).contentShape(Rectangle())
@@ -489,9 +531,12 @@ struct DetailValues {
     var fields: [Field] = []
 
     init(_ drafts: [DetailDraft]) {
+        let used = Set(drafts.map { FieldCatalog.stored($0.name) })
         for d in drafts {
             let value = d.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            let name = d.name.trimmingCharacters(in: .whitespaces)
+            var name = d.name.trimmingCharacters(in: .whitespaces)
+            // an address pasted without a name is kept, under the name of its service
+            if name.isEmpty, let w = WebLink(value, free: true) { name = FieldCatalog.name(for: w, used: used.union(fields.map(\.name))) }
             guard !value.isEmpty, !name.isEmpty else { continue }
             switch FieldCatalog.stored(name) {
             case FieldCatalog.source: source = value
