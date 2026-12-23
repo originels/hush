@@ -15,25 +15,14 @@ Hush is a free, open-source app for open-source investigation. One .hush file ke
 Download for Mac|Télécharger pour Mac|Descargar para Mac|Für Mac laden
 View on GitHub|Voir sur GitHub|Ver en GitHub|Auf GitHub ansehen
 macOS 15 or later · Windows and Linux coming · Apache-2.0|macOS 15 ou plus récent · Windows et Linux bientôt · Apache-2.0|macOS 15 o posterior · Windows y Linux pronto · Apache-2.0|macOS 15 oder neuer · Windows und Linux folgen · Apache-2.0
-=<span>Suspicious host</span></div>|<span>Hébergeur suspect</span></div>|<span>Alojamiento sospechoso</span></div>|<span>Verdächtiger Hoster</span></div>
-Synced over Tor|Synchronisé par Tor|Sincronizado por Tor|Über Tor synchronisiert
-Graph|Graphe|Grafo|Graph
-Files|Fichiers|Archivos|Dateien
-History|Historique|Historial|Verlauf
-Members|Membres|Miembros|Mitglieder
-Trash|Corbeille|Papelera|Papierkorb
-An investigation graph: a domain linked to a person, an IP address, an invoice, a city and an e-mail address|Le graphe d’une enquête : un domaine relié à une personne, une adresse IP, une facture, une ville et une adresse e-mail|El grafo de una investigación: un dominio enlazado a una persona, una dirección IP, una factura, una ciudad y un correo|Der Graph einer Recherche: eine Domain, verknüpft mit einer Person, einer IP-Adresse, einer Rechnung, einer Stadt und einer E-Mail-Adresse
-registrant|titulaire|titular|Inhaber
-resolves to|pointe vers|apunta a|zeigt auf
-billed by|facturé par|facturado por|berechnet von
-hosted in|hébergé à|alojado en|gehostet in
-PERSON|PERSONNE|PERSONA|PERSON
-FILE|FICHIER|ARCHIVO|DATEI
-PLACE|LIEU|LUGAR|ORT
-DOMAIN|DOMAINE|DOMINIO|DOMAIN
-SELECTED|SÉLECTION|SELECCIÓN|AUSGEWÄHLT
-5 links · 2 files|5 liens · 2 fichiers|5 enlaces · 2 archivos|5 Links · 2 Dateien
-Added by Sam · checkpoint “first lead”|Ajouté par Sam · point d’étape « première piste »|Añadido por Sam · punto de control «primera pista»|Von Sam hinzugefügt · Meilenstein „erste Spur“
+Domain|Domaine|Dominio|Domain
+Alias|Pseudo|Alias|Pseudonym
+Custom entity|Entité personnalisée|Entidad personalizada|Eigene Entität
+Custom|Personnalisé|Personalizado|Benutzerdefiniert
+1 KB · SVG|1 ko · SVG|1 kB · SVG|1 kB · SVG
+created|a créé|creó|hat erstellt
+drew|a dessiné|dibujó|hat gezeichnet
+An investigation graph: the alias originels linked to its projects Nook, Tumble and Hush, a logo and a domain|Le graphe d’une enquête : le pseudo originels relié à ses projets Nook, Tumble et Hush, à un logo et à un domaine|El grafo de una investigación: el alias originels enlazado a sus proyectos Nook, Tumble y Hush, a un logo y a un dominio|Der Graph einer Recherche: das Pseudonym originels, verknüpft mit seinen Projekten Nook, Tumble und Hush, einem Logo und einer Domain
 Available in ten languages|Disponible en dix langues|Disponible en diez idiomas|In zehn Sprachen verfügbar
 Inside a .hush file|Dans un fichier .hush|Dentro de un archivo .hush|In einer .hush-Datei
 It doesn't search for you. It keeps, links, tracks and protects.|Il ne cherche pas à ta place. Il range, relie, suit et protège.|No busca por ti. Guarda, enlaza, sigue y protege.|Es sucht nicht für dich. Es ordnet, verknüpft, verfolgt und schützt.
@@ -68,8 +57,8 @@ An invitation link puts people in a waiting room until an admin lets them in, as
 Off when you want|Coupé quand tu veux|Apagado cuando quieras|Aus, wann du willst
 Turn Tor off and keep working offline. Changes catch up when you turn it back on.|Coupe Tor et continue hors ligne. Les changements rattrapent leur retard quand tu le rallumes.|Apaga Tor y sigue trabajando sin conexión. Los cambios se ponen al día cuando lo vuelves a encender.|Schalte Tor aus und arbeite offline weiter. Änderungen holen auf, sobald du es wieder einschaltest.
 Built for teams that can't afford mistakes.|Fait pour les équipes qui ne peuvent pas se tromper.|Hecho para equipos que no pueden permitirse errores.|Gebaut für Teams, die sich keine Fehler leisten können.
-Graph, list and timeline|Graphe, liste et chronologie|Grafo, lista y cronología|Graph, Liste und Zeitleiste
-The same case three ways. Link people, domains, places and documents, then follow them in time.|La même enquête de trois façons. Relie personnes, domaines, lieux et documents, puis suis-les dans le temps.|El mismo caso de tres maneras. Enlaza personas, dominios, lugares y documentos, y síguelos en el tiempo.|Derselbe Fall auf drei Arten. Verknüpfe Personen, Domains, Orte und Dokumente und verfolge sie in der Zeit.
+Everything on one graph|Tout sur un seul graphe|Todo en un solo grafo|Alles auf einem Graphen
+People, domains, places and documents are cards. Pull a link from one to another, and give it a name.|Personnes, domaines, lieux et documents sont des cartes. Tire un lien de l’une à l’autre et donne-lui un nom.|Personas, dominios, lugares y documentos son tarjetas. Tira un enlace de una a otra y ponle un nombre.|Personen, Domains, Orte und Dokumente sind Karten. Zieh eine Verbindung von einer zur anderen und gib ihr einen Namen.
 Roles and signed decisions|Rôles et décisions signées|Roles y decisiones firmadas|Rollen und signierte Entscheidungen
 Reader, editor, admin, owner. Removing someone takes two admins, and every decision is signed.|Lecteur, rédacteur, admin, propriétaire. Exclure quelqu’un demande deux admins, et chaque décision est signée.|Lector, editor, admin, propietario. Expulsar a alguien requiere dos admins, y cada decisión va firmada.|Leser, Redakteur, Admin, Eigentümer. Jemanden zu entfernen braucht zwei Admins, und jede Entscheidung ist signiert.
 A successor|Un successeur|Un sucesor|Ein Nachfolger
