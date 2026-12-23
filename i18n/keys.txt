@@ -17,7 +17,7 @@
 %lld ajoutés
 %lld ans
 %lld conflits à trancher : vous avez modifié la même chose tous les deux.
-%lld enquêtes, %lld en cours.
+%lld enquêtes.
 %lld fichiers
 %lld heures
 %lld jours
@@ -37,7 +37,7 @@ Abonnés
 Accepter l'exclusion
 Active la synchronisation par Tor dans les réglages du coffre
 Active la synchronisation par Tor dans les réglages du coffre.
-Activer Tor
+Activer
 Admin
 Adresse
 Adresse IP
@@ -81,6 +81,7 @@ Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il r
 Badge
 Banque
 Barre
+Barre latérale
 Biographie
 Bleu
 Bonjour %@
@@ -97,11 +98,9 @@ Ce lien a un mot de passe
 Ce lien n'est plus valable
 Ce que la flèche veut dire
 Ce qui a été retiré de l'enquête reste récupérable.
-Ce qui a été établi
 Centrer sur le graphe
 Cet élément n'existe plus.
 Cette clé et l'adresse Tor de l'enquête ne servent qu'ici : les membres de tes autres enquêtes ne peuvent pas savoir que c'est toi.
-Cette enquête
 Cette version a été modifiée après avoir été signée, ou la signature n'est pas celle de son auteur.
 Changer
 Changer de nom garde la même clé : tes anciennes versions restent à toi.
@@ -127,7 +126,6 @@ Cible
 Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
 Clique sur la carte à relier à « %@ »
-Close
 Code
 Code de secours partagé
 Code du partage
@@ -143,9 +141,10 @@ Compte, groupe ou canal
 Comptes trouvés
 Conflit tranché
 Conflits
+Connecté
 Connexion au réseau Tor…
+Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.
 Connexion par Tor… (jusqu'à une minute)
-Connexion à Tor
 Contact
 Contenu copié
 Coordonnées
@@ -174,6 +173,7 @@ Date de naissance
 Depuis cette version :
 Dernière apparition
 Dernière nouvelle du propriétaire : %@
+Des membres n'ont pas répondu. Dernière synchro %@.
 Description (facultative)
 Dessin
 Dessiner
@@ -185,12 +185,13 @@ Dossier
 Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
 Débloquer
 Décision %@, signée par %@
+Déconnecté
 Déjà à jour : rien de nouveau
 Délivrable
 Délivré le
 Déplacement
 Déplacer la vue
-Désactiver Tor
+Désactiver
 Désigner comme successeur
 Détails
 Détails (facultatif)
@@ -201,11 +202,9 @@ Elle passera à %@ le %@ si tu ne dis rien d'ici là.
 Ellipse
 Employeur
 Empreinte (hash)
-En attente du Wi‑Fi pour synchroniser.
-En cours
+En attente
 En ligne
 En ligne, en attente des autres membres.
-En pause
 En pause : pas de Wi‑Fi
 Encore une fois
 Enquête d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.
@@ -234,9 +233,6 @@ Fichier
 Fichier précédent (←)
 Fichier suivant (→)
 Fichiers
-Fige l'enquête avec un message, comme un commit
-Fige l'enquête telle qu'elle est. Tu pourras toujours revenir à ce point ou comparer avec.
-Figer
 Flèche
 Flèche inversée
 Flèche renommée
@@ -247,6 +243,7 @@ Fuseau horaire
 Fusion
 Fusionnée avec ta version
 Fusionnée avec ta version : %@
+Garder la barre dépliée
 Garder la mienne
 Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
 Glisse pour agrandir la carte, double-clic pour sa taille d'origine
@@ -300,6 +297,7 @@ Le hash d'un fichier ou d'un mot de passe
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
 Le partage contient seulement cette enquête et son historique, fermés par un code.
 Le tableau est vide
+Le temps d'un aller-retour à travers trois relais Tor
 Lecteur
 Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
@@ -369,7 +367,6 @@ Nouveau coffre…
 Nouveau lien d'invitation
 Nouveau lien…
 Nouveau mot de passe
-Nouvel essai dans une minute.
 Nouvelle enquête
 Nouvelle enquête, %lld éléments
 Nouvelle entité
@@ -399,11 +396,13 @@ Partager « %@ »
 Partager…
 Parti
 Pas d'aperçu pour ce type de fichier.
+Pas de Wi‑Fi. La synchronisation reprend dès qu'il revient.
 Passer %@
 Pays
 Pense-bête
 Personnalisé
 Personnalisé / autre
+Personne d'autre à synchroniser pour l'instant.
 Personne ne peut le lire sans le mot de passe.
 Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres.
 Personne. Si tu disparais, l'enquête reste sans propriétaire : désigne un successeur depuis le menu d'un membre.
@@ -414,7 +413,6 @@ Plus
 Plus de types
 Plus tard
 Point clé
-Point d'étape
 Ports ouverts
 Poser
 Poser un jalon
@@ -459,6 +457,7 @@ Renommer
 Renommer l'enquête
 Renommer, partager ou supprimer l'enquête
 Renommer…
+Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus.
 Reprend la synchronisation par Tor avec les autres membres
 Retirer
 Retirer des favoris
@@ -545,7 +544,7 @@ Toi dans cette enquête
 Ton coffre est prêt.
 Ton identité
 Ton nom
-Tor désactivé
+Tor injoignable
 Tor n'est pas connecté.
 Tor n'est pas prêt
 Tor ne répond pas
@@ -603,7 +602,6 @@ Vider le graphe
 Vider le graphe ?
 Ville
 Violet
-Voir par où passe la connexion Tor
 Voir son historique
 Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.
@@ -707,6 +705,7 @@ organisation
 oui
 par « %@ » · %@
 pas d'identité
+pas de Wi‑Fi
 passe à une clé propre à cette enquête
 personne
 pièce d'identité
@@ -749,6 +748,8 @@ version du format non prise en charge %@
 véhicule
 « %@ », seule, avec son historique.
 À donner par un autre canal que le lien. 5 essais faux bloquent le lien.
+À droite
+À gauche
 À jour, %@.
 Âge
 Écarter les cartes

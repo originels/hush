@@ -78,10 +78,6 @@ struct HomePage: View {
         .sheet(isPresented: $joining) { JoinSheet() }
         .sheet(item: $shared) { ShareResultSheet(share: $0) }
         .sheet(item: $renaming) { RenameSheet(renaming: $0).environmentObject(store) }
-        // the home page has no sidebar: the sync bar sits in the bottom-left corner
-        .overlay(alignment: .bottomLeading) {
-            SyncBar().frame(width: 230).padding(16)
-        }
     }
 
     private var subtitle: String {
@@ -90,10 +86,9 @@ struct HomePage: View {
     }
 
     private var count: String {
-        let open = store.investigations.filter { $0.status == .open }.count
         switch store.investigations.count {
         case 0: return tr("Ton coffre est prêt.")
-        default: return tr("\(store.investigations.count) enquêtes, \(open) en cours.")
+        default: return tr("\(store.investigations.count) enquêtes.")
         }
     }
 
@@ -172,17 +167,9 @@ private struct InvestigationCard: View {
     var body: some View {
         Button { store.open(inv.uuid) } label: {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Image(systemName: "magnifyingglass.circle.fill")
-                        .font(.system(size: 18))
-                        .foregroundColor(inv.status == .open ? HushTheme.accent : HushTheme.muted)
-                    Spacer()
-                    Text(inv.status.label)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(HushTheme.secondary)
-                        .padding(.horizontal, 7).frame(height: 18)
-                        .background(Capsule().fill(Color.white.opacity(0.06)))
-                }
+                Image(systemName: "magnifyingglass.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundColor(HushTheme.accent)
                 Text(inv.title)
                     .font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
                     .lineLimit(2).multilineTextAlignment(.leading)
@@ -190,6 +177,7 @@ private struct InvestigationCard: View {
                 Text("Version \(String(inv.head.prefix(7)))")
                     .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .frame(height: 128)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(hover ? 0.05 : 0.025)))

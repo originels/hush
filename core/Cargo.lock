@@ -1869,6 +1869,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tor-cell",
+ "tor-circmgr",
  "tor-config",
  "tor-geoip",
  "tor-hscrypto",

@@ -28,7 +28,10 @@ struct HushApp: App {
                     .keyboardShortcut("l", modifiers: [.command, .control])
                     .disabled(!store.isOpen)
             }
-            CommandGroup(after: .appSettings) {
+            CommandGroup(replacing: .appSettings) {
+                Button("Réglages du coffre") { store.showSettings = true }
+                    .keyboardShortcut(",")
+                    .disabled(!store.isOpen)
                 LanguagePicker()
             }
         }

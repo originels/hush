@@ -110,7 +110,7 @@ et posé sur un tableau. Il garde sa date d'ajout, sa source et son empreinte SH
 - **Réglages** = les réglages du fichier ouvert : mot de passe, fichier clé, chiffrement oui/non,
   verrouillage automatique, ménage de l'historique. Rien d'autre. **v0.1**
 
-- Statut (en cours, en pause, close), étiquettes, résumé. **v0.1**
+- Étiquettes, résumé. **v0.1**
 - Liste des enquêtes avec recherche et filtres. **v0.1**
 - Journal automatique horodaté de chaque action, chaîné (on voit s'il a été trafiqué). **v0.1**
 - Questions ouvertes à cocher (voir §13). **v0.1**

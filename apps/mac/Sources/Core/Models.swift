@@ -38,18 +38,6 @@ struct Strength: Decodable {
     }
 }
 
-enum Status: String, Codable, CaseIterable {
-    case open, paused, closed
-
-    var label: String {
-        switch self {
-        case .open: tr("En cours")
-        case .paused: tr("En pause")
-        case .closed: tr("Close")
-        }
-    }
-}
-
 enum ItemKind: String, Codable, CaseIterable {
     case folder, image, file, text, link, entity
 
@@ -118,7 +106,6 @@ struct Point: Decodable, Hashable {
 struct Tree: Decodable {
     let uuid: UUID
     let title: String
-    let status: Status
     let summary: String
     let tags: [String]
     let created: Date
@@ -136,13 +123,12 @@ struct Tree: Decodable {
     /// The note that gathers what is added to the report.
     let report: UUID?
 
-    enum CodingKeys: String, CodingKey { case uuid, title, status, summary, tags, created, links, layout, members, board }
+    enum CodingKeys: String, CodingKey { case uuid, title, summary, tags, created, links, layout, members, board }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         uuid = try c.decode(UUID.self, forKey: .uuid)
         title = try c.decode(String.self, forKey: .title)
-        status = try c.decode(Status.self, forKey: .status)
         summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
         created = try c.decode(Date.self, forKey: .created)
@@ -250,8 +236,10 @@ struct TorInfo: Decodable {
     let tor: Status
     let events: [Event]
     let routes: [Route]
+    /// A round trip through three Tor relays, in milliseconds.
+    let latency: Int?
 
-    enum CodingKeys: String, CodingKey { case enabled, chosen, address, tor, events, routes }
+    enum CodingKeys: String, CodingKey { case enabled, chosen, address, tor, events, routes, latency }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -261,6 +249,7 @@ struct TorInfo: Decodable {
         tor = try c.decode(Status.self, forKey: .tor)
         events = try c.decode([Event].self, forKey: .events)
         routes = try c.decodeIfPresent([Route].self, forKey: .routes) ?? []
+        latency = try c.decodeIfPresent(Int.self, forKey: .latency)
     }
 }
 
@@ -337,7 +326,6 @@ enum FieldNames {
 struct InvSummary: Decodable, Identifiable, Hashable {
     let uuid: UUID
     let title: String
-    let status: Status
     let head: String
     var id: UUID { uuid }
 }

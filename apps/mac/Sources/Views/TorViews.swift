@@ -43,9 +43,8 @@ struct TorCard: View {
 
     private func color(_ state: String?) -> Color {
         switch state {
-        case "online": HushTheme.green
-        case "starting": HushTheme.amber
-        case "failed": HushTheme.red
+        case "online": HushTheme.accent
+        case "starting": SyncLabel.tint(.connecting)
         default: HushTheme.muted
         }
     }
@@ -189,96 +188,79 @@ extension UUID: @retroactive Identifiable {
     public var id: UUID { self }
 }
 
-/// Where Tor sync stands, as a bar, with the button that turns it off (or back on) just below.
-/// Sync starts by itself when a vault opens on Wi-Fi; turned off, Hush stays off Tor and
-/// shares nothing until it is turned back on.
-struct SyncBar: View {
-    @EnvironmentObject var store: VaultStore
-    @ObservedObject private var network = NetworkWatch.shared
-    @State private var showRoute = false
-
-    var body: some View {
-        let phase = store.syncPhase
-        VStack(alignment: .leading, spacing: 8) {
-            // the bar itself opens the path Tor takes
-            Button { showRoute.toggle() } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 6) {
-                        OnionMark(size: 14, color: tint(phase))
-                        Text(title(phase))
-                            .font(.system(size: 12, weight: .semibold)).foregroundColor(HushTheme.text)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold)).foregroundColor(HushTheme.muted)
-                    }
-                    SyncTrack(phase: phase, tint: tint(phase))
-                    Text(detail(phase))
-                        .font(.system(size: 10.5)).foregroundColor(HushTheme.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Voir par où passe la connexion Tor")
-            .popover(isPresented: $showRoute, arrowEdge: .trailing) {
-                TorRouteView().environmentObject(store)
-            }
-            Button {
-                store.setTor(phase == .off)
-            } label: {
-                Label(phase == .off ? "Activer Tor" : "Désactiver Tor",
-                      systemImage: phase == .off ? "network" : "network.slash")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(HushButtonStyle())
-            .help(phase == .off
-                  ? "Reprend la synchronisation par Tor avec les autres membres"
-                  : "Coupe Tor et la synchronisation : plus rien n'est partagé avec les autres membres")
-        }
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(white: 0.045)))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(HushTheme.line, lineWidth: 0.75))
-        .animation(.easeOut(duration: 0.2), value: phase)
-    }
-
-    private func title(_ p: VaultStore.SyncPhase) -> String {
+/// Where Tor sync stands, in words and colour. Sync starts by itself when a vault opens on
+/// Wi-Fi; turned off, Hush stays off Tor and shares nothing until it is turned back on.
+enum SyncLabel {
+    static func title(_ p: VaultStore.SyncPhase) -> String {
         switch p {
-        case .off: tr("Tor désactivé")
-        case .noWifi: tr("Hors ligne")
-        case .connecting: tr("Connexion à Tor")
-        case .syncing: tr("Synchronisation")
+        case .off: tr("Déconnecté")
+        case .noWifi, .failed: tr("Hors ligne")
+        case .connecting, .syncing: tr("Synchronisation")
         case .upToDate: tr("Synchronisé")
-        case .failed: tr("Tor ne répond pas")
+        case .waiting: tr("En attente")
+        case .alone: tr("Connecté")
         }
     }
 
-    private func detail(_ p: VaultStore.SyncPhase) -> String {
+    /// Beside the title: how long a round trip through Tor takes, or why there is none.
+    @MainActor static func note(_ store: VaultStore) -> String? {
+        switch store.syncPhase {
+        case .noWifi: tr("pas de Wi‑Fi")
+        case .failed: tr("Tor injoignable")
+        case .syncing, .upToDate, .waiting, .alone: store.tor?.latency.map { "\($0) ms" }
+        case .off, .connecting: nil
+        }
+    }
+
+    static func detail(_ p: VaultStore.SyncPhase) -> String {
         switch p {
         case .off: tr("Rien n'est partagé avec les autres membres.")
-        case .noWifi: tr("En attente du Wi‑Fi pour synchroniser.")
+        case .noWifi: tr("Pas de Wi‑Fi. La synchronisation reprend dès qu'il revient.")
         case .connecting: tr("Connexion au réseau Tor…")
         case .syncing: tr("Échange avec les autres membres…")
-        case .upToDate(let d):
-            if let d { tr("À jour, \(RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date())).") } else { tr("En ligne, en attente des autres membres.") }
-        case .failed: tr("Nouvel essai dans une minute.")
+        case .upToDate(let d): tr("À jour, \(ago(d)).")
+        case .waiting(let d):
+            if let d { tr("Des membres n'ont pas répondu. Dernière synchro \(ago(d)).") } else { tr("En ligne, en attente des autres membres.") }
+        case .alone: tr("Personne d'autre à synchroniser pour l'instant.")
+        case .failed: tr("Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.")
         }
     }
 
-    private func tint(_ p: VaultStore.SyncPhase) -> Color {
+    private static func ago(_ d: Date) -> String {
+        RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date())
+    }
+
+    /// Grey when nothing goes through, a blue of its own for each other state.
+    static func tint(_ p: VaultStore.SyncPhase) -> Color {
         switch p {
-        case .off: HushTheme.muted
-        case .noWifi: HushTheme.amber
-        case .upToDate: HushTheme.green
-        case .failed: HushTheme.red
-        default: HushTheme.accent
+        case .off, .noWifi, .failed: HushTheme.muted
+        case .connecting, .syncing: HushTheme.accent
+        case .upToDate: Color(hex: "#7CC7FF")
+        case .waiting: Color(hex: "#6484B8")
+        case .alone: Color(hex: "#3E86E0")
         }
     }
 }
 
+/// Turns Tor off, or back on.
+struct TorSwitch: View {
+    @EnvironmentObject var store: VaultStore
+
+    var body: some View {
+        let off = store.syncPhase == .off
+        Button { store.setTor(off) } label: {
+            Text(off ? "Activer" : "Désactiver")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(HushButtonStyle())
+        .help(off
+              ? "Reprend la synchronisation par Tor avec les autres membres"
+              : "Coupe Tor et la synchronisation : plus rien n'est partagé avec les autres membres")
+    }
+}
+
 /// The bar: full when up to date, empty when off, a sliding segment while it works.
-private struct SyncTrack: View {
+struct SyncTrack: View {
     let phase: VaultStore.SyncPhase
     let tint: Color
 
@@ -298,6 +280,8 @@ private struct SyncTrack: View {
                     .clipShape(Capsule())
                 case .upToDate:
                     Capsule().fill(tint)
+                case .waiting, .alone:
+                    Capsule().fill(tint.opacity(0.35))
                 case .failed:
                     Capsule().fill(tint.opacity(0.6)).frame(width: w * 0.15)
                 case .off, .noWifi:
@@ -309,18 +293,14 @@ private struct SyncTrack: View {
     }
 }
 
-/// The path Tor takes: for each recent connection, the relays on our side, then the part only
-/// the other member knows.
-struct TorRouteView: View {
+/// The path Tor takes: for each recent connection, the relays on our side, then the part only the other member knows.
+struct TorRoutes: View {
     @EnvironmentObject var store: VaultStore
+    let limit: CGFloat
 
     var body: some View {
         let routes = store.tor?.routes ?? []
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                OnionMark(size: 18, color: HushTheme.accent)
-                Text("Le chemin par Tor").font(.system(size: 15, weight: .semibold)).foregroundColor(HushTheme.text)
-            }
             if routes.isEmpty {
                 Text(store.tor?.tor.state == "online"
                      ? "Aucune connexion pour l'instant. Le chemin apparaît à la première synchronisation avec un autre membre."
@@ -328,20 +308,20 @@ struct TorRouteView: View {
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        ForEach(Array(routes.enumerated()), id: \.offset) { _, r in route(r) }
+                UpTo(height: limit) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            ForEach(Array(routes.enumerated()), id: \.offset) { _, r in route(r) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .frame(maxHeight: 420)
             }
             Text("Chaque relais ne connaît que le précédent et le suivant. Ton côté s'arrête au point de rendez-vous ; l'autre membre y arrive par trois relais à lui, que personne ne voit. Tor change de chemin régulièrement.")
                 .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(18)
-        .frame(width: 330)
-        .background(HushTheme.window)
     }
 
     private func route(_ r: TorInfo.Route) -> some View {

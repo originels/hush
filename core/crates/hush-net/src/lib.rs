@@ -74,6 +74,10 @@ pub struct Route {
     pub hops: Vec<Hop>,
 }
 
+/// How often the round trip through Tor is timed.
+const PING_EVERY: Duration = Duration::from_secs(20);
+const PING_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// How many recent connections are kept for the app to show.
 const ROUTES_KEPT: usize = 10;
 
@@ -103,6 +107,8 @@ struct Inner {
     services: Mutex<HashMap<Option<Uuid>, Arc<tor_hsservice::RunningOnionService>>>,
     events: Mutex<Vec<Event>>,
     routes: Mutex<Vec<Route>>,
+    /// The last round trip through three relays; none when it could not be timed.
+    latency: Mutex<Option<Duration>>,
 }
 
 /// Tor for one open vault. Dropping it leaves the network.
@@ -130,6 +136,7 @@ impl Net {
             services: Mutex::new(HashMap::new()),
             events: Mutex::new(vec![]),
             routes: Mutex::new(vec![]),
+            latency: Mutex::new(None),
         });
         let (i, state, cache) = (inner.clone(), dir.path().join("state"), dir.path().join("cache"));
         rt.spawn(async move {
@@ -165,6 +172,11 @@ impl Net {
     /// The last connections' paths, most recent first.
     pub fn routes(&self) -> Vec<Route> {
         self.inner.routes.lock().unwrap().clone()
+    }
+
+    /// How long a round trip through Tor took, last time, in milliseconds.
+    pub fn latency_ms(&self) -> Option<u64> {
+        self.inner.latency.lock().unwrap().map(|d| d.as_millis() as u64)
     }
 
     /// Joins an investigation with an invitation. Blocks until done.
@@ -247,7 +259,38 @@ async fn run(inner: Arc<Inner>, secret: [u8; 32], state: std::path::PathBuf, cac
     inner.vault.lock().map_err(|_| "coffre indisponible")?.set_onion_address(&address).map_err(|e| e.to_string())?;
     open_doors(&inner)?;
     *inner.status.lock().unwrap() = Status::Online { address };
+    tokio::spawn(async move {
+        loop {
+            let took = tokio::time::timeout(PING_TIMEOUT, ping(&inner)).await.ok().flatten();
+            *inner.latency.lock().unwrap() = took;
+            tokio::time::sleep(PING_EVERY).await;
+        }
+    });
     Ok(())
+}
+
+/// Times a round trip to the third relay of a circuit and back.
+///
+/// It asks that relay to « resolve » what is already an address (one reserved for documentation):
+/// there is no name to look up, and no member is involved.
+async fn ping(inner: &Inner) -> Option<Duration> {
+    let client = inner.client.lock().unwrap().clone()?;
+    let netdir = client.dirmgr().ok()?.timely_netdir().ok()?;
+    let circuits = client.circmgr().ok()?;
+    let isolation = tor_circmgr::isolation::StreamIsolation::no_isolation();
+    let circuit = circuits.get_or_launch_exit((&*netdir).into(), &[], isolation, None).await.ok()?;
+    let mut best: Option<Duration> = None;
+    for _ in 0..3 {
+        let start = std::time::Instant::now();
+        match circuit.resolve("192.0.2.1").await {
+            // most relays refuse the question, and a refusal has made the trip too
+            Ok(_) | Err(tor_circmgr::Error::Protocol { error: tor_proto::Error::ResolveError(_), .. }) => {}
+            Err(_) => return None,
+        }
+        let took = start.elapsed();
+        best = Some(best.map_or(took, |b| b.min(took)));
+    }
+    best
 }
 
 /// Opens one address per shared investigation that has none open yet.
@@ -374,6 +417,34 @@ fn chrono_now() -> i64 {
 
 #[cfg(test)]
 mod tests {
+    /// Needs the Tor network: cargo test -p hush-net -- --ignored
+    #[test]
+    #[ignore]
+    fn the_round_trip_is_timed() {
+        use std::sync::{Arc, Mutex};
+        use std::time::Duration;
+        let dir = tempfile::tempdir().unwrap();
+        let mut v = hush_core::Vault::create(
+            &dir.path().join("t.hush"),
+            hush_core::CreateOptions {
+                name: "t".into(),
+                credentials: None,
+                kdf: hush_core::KdfParams::insecure_fast(),
+                author: "renard".into(),
+            },
+        )
+        .unwrap();
+        v.set_sync_enabled(true).unwrap();
+        let net = super::Net::start(Arc::new(Mutex::new(v))).unwrap();
+        net.wait_online(Duration::from_secs(60)).unwrap();
+        let ms = (0..40).find_map(|_| {
+            std::thread::sleep(Duration::from_millis(500));
+            net.latency_ms()
+        });
+        println!("{ms:?} ms");
+        assert!(ms.is_some_and(|m| m > 5 && m < 15_000));
+    }
+
     /// The core computes each investigation's address on its own (to put it in links before Tor
     /// is up): it must be the one Tor will answer at.
     #[test]

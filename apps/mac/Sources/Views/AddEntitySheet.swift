@@ -329,7 +329,7 @@ struct AddEntitySheet: View {
 }
 
 /// Its content at its own height, up to a limit.
-private struct UpTo: Layout {
+struct UpTo: Layout {
     let height: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

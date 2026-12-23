@@ -63,6 +63,8 @@ struct GraphView: View {
     /// The graph in the window.
     @State private var frame: CGRect = .zero
     @AppStorage("graphMinimap") private var showsMap = true
+    /// The sidebar floats over one edge: panels keep clear of it.
+    private let side = SidebarPlace()
 
     struct Details: Equatable {
         let item: UUID
@@ -109,9 +111,7 @@ struct GraphView: View {
         let links = store.current?.tree.links ?? []
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                // the dots go on behind the sidebar; only the page itself takes the clicks
-                GridBackground(pan: CGSize(width: pan.width + Sidebar.width, height: pan.height), zoom: zoom)
-                    .padding(.leading, -Sidebar.width)
+                GridBackground(pan: pan, zoom: zoom)
                     .contentShape(Rectangle())
                     .gesture(backgroundDrag)
                     .gesture(SpatialTapGesture(count: 2, coordinateSpace: .named("graph")).onEnded { v in
@@ -204,8 +204,6 @@ struct GraphView: View {
                 marksLayer(marks.filter { !$0.isBehind }, pos: pos, nodes: nodes).opacity(focusOn == nil ? 1 : 0.14).zIndex(3)
                 resizeHandle.zIndex(4)
 
-                sidebarCover.zIndex(4.5)
-
                 if tool != .select { toolLayer(pos: pos, nodes: nodes).zIndex(5) }
                 if connecting != nil { connectLayer(pos: pos, nodes: nodes).zIndex(6) }
 
@@ -227,7 +225,7 @@ struct GraphView: View {
                         quickAdd = nil
                         focused = true
                     }
-                    .position(x: min(max(q.screen.x + 130, 140), max(140, geo.size.width - 140)),
+                    .position(x: min(max(q.screen.x + 130, side.left + 140), max(side.left + 140, geo.size.width - side.right - 140)),
                               y: min(max(q.screen.y + 70, 80), max(80, geo.size.height - 80)))
                     .zIndex(10)
                 }
@@ -238,7 +236,7 @@ struct GraphView: View {
                     let low = max(8, geo.size.height - tall)
                     // no room under the value: beside the card, not over it
                     let under = r.maxX - 45 * zoom, right = r.maxX + 14
-                    let beside = right + ValuePanel.width + 8 <= geo.size.width ? right : r.minX - ValuePanel.width - 14
+                    let beside = right + ValuePanel.width + 8 <= geo.size.width - side.right ? right : r.minX - ValuePanel.width - 14
                     let x = y <= low ? under : beside
                     ValuePanel(item: item, name: v.name, history: v.change, face: faces(item)[v.name ?? ""] ?? ValueFace(), more: $valueMore) { f in
                         if f.hidden == true { valueEdit = nil; focused = true }
@@ -253,7 +251,7 @@ struct GraphView: View {
                         saveValue(item, v.name, nil)
                     }
                     .id(v.id)
-                    .offset(x: min(max(x, 8), max(8, geo.size.width - ValuePanel.width - 8)),
+                    .offset(x: min(max(x, side.left + 8), max(side.left + 8, geo.size.width - side.right - ValuePanel.width - 8)),
                             y: min(max(y, 8), low))
                     .zIndex(30)
                 }
@@ -282,6 +280,7 @@ struct GraphView: View {
                     }
                 }
                 .padding(10)
+                .padding(side.side.edge, side.lane)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .zIndex(8)
 
@@ -307,6 +306,7 @@ struct GraphView: View {
                     }
                     .id("\(d.item)\(d.writing)")
                     .padding(.top, 66).padding(.trailing, 10).padding(.bottom, 48)
+                    .padding(.trailing, side.side.edge == .trailing ? side.lane : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     .zIndex(25)
                 }
@@ -318,10 +318,10 @@ struct GraphView: View {
                         .zIndex(39)
                     Group {
                         if let item = nodes.first(where: { $0.uuid == m.item }) {
-                            GraphMenuPanel(kicker: item.shownType, title: item.title, groups: cardMenu(item, pos: pos, nodes: nodes), at: m.at, room: geo.size,
+                            GraphMenuPanel(kicker: item.shownType, title: item.title, groups: cardMenu(item, pos: pos, nodes: nodes), at: m.at, room: CGSize(width: geo.size.width - side.right, height: geo.size.height),
                                            color: item.color, paint: { store.update(item.uuid, ["color": $0]) }) { menu = nil }
                         } else {
-                            GraphMenuPanel(kicker: tr("Graphe"), groups: boardMenu(at: m.at, pos: pos, nodes: nodes, links: links), at: m.at, room: geo.size) { menu = nil }
+                            GraphMenuPanel(kicker: tr("Graphe"), groups: boardMenu(at: m.at, pos: pos, nodes: nodes, links: links), at: m.at, room: CGSize(width: geo.size.width - side.right, height: geo.size.height)) { menu = nil }
                         }
                     }
                     .id(m.id)
@@ -329,7 +329,7 @@ struct GraphView: View {
                 }
             }
             .coordinateSpace(name: "graph")
-            .clipShape(UnderSidebar())
+            .clipped()
             .gesture(MagnifyGesture()
                 .onChanged { v in
                     let s = zoomStart ?? zoom
@@ -342,6 +342,8 @@ struct GraphView: View {
                 if !framed { fit(pos: pos, nodes: nodes, animated: false); framed = true }
             }
             .onChange(of: geo.size) { _, s in viewSize = s }
+            // the cards step aside for the sidebar
+            .onChange(of: side.left) { old, new in withAnimation(HushMotion.slide) { pan.width += new - old } }
             .onChange(of: geo.frame(in: .global), initial: true) { _, f in frame = f }
             .onChange(of: store.currentInvestigation) { _, _ in
                 unpick()
@@ -1116,10 +1118,12 @@ struct GraphView: View {
             minY = min(minY, m.rect.minY); maxY = max(maxY, m.rect.maxY)
         }
         let margin: CGFloat = 70
-        let z = min(1.15, max(0.3, min((viewSize.width - 2 * margin) / max(1, maxX - minX), (viewSize.height - 2 * margin) / max(1, maxY - minY))))
+        // the middle of what the sidebar leaves free
+        let wide = viewSize.width - side.lane, middle = side.left + wide / 2
+        let z = min(1.15, max(0.3, min((wide - 2 * margin) / max(1, maxX - minX), (viewSize.height - 2 * margin) / max(1, maxY - minY))))
         let change = {
             zoom = z
-            pan = CGSize(width: viewSize.width / 2 - (minX + maxX) / 2 * z, height: viewSize.height / 2 - (minY + maxY) / 2 * z)
+            pan = CGSize(width: middle - (minX + maxX) / 2 * z, height: viewSize.height / 2 - (minY + maxY) / 2 * z)
         }
         if animated { withAnimation(HushMotion.slide, change) } else { change() }
     }
@@ -1458,6 +1462,8 @@ struct GraphView: View {
     private func place(of e: NSEvent) -> CGPoint? {
         guard let w = e.window, w.sheetParent == nil, w.attachedSheet == nil, !(w is NSPanel), let h = w.contentView?.bounds.height else { return nil }
         let p = CGPoint(x: e.locationInWindow.x - frame.minX, y: h - e.locationInWindow.y - frame.minY)
+        // the sidebar lies over the graph and keeps its own clicks
+        if SidebarPlace.panelOpen || SidebarPlace.frame.contains(CGPoint(x: p.x + frame.minX, y: p.y + frame.minY)) { return nil }
         return CGRect(origin: .zero, size: viewSize).contains(p) ? p : nil
     }
 
@@ -1468,7 +1474,7 @@ struct GraphView: View {
         if s.y < 66 && abs(s.x - viewSize.width / 2) < 175 { return false }
         if picking == .board && s.y < 116 && abs(s.x - viewSize.width / 2) < 225 { return false }
         if (picking != nil && picking != .board) || valueEdit != nil || quickAdd != nil || editingMark != nil { return false }
-        if details != nil && s.x > viewSize.width - GraphDetails.width - 10 { return false }
+        if details != nil && s.x > viewSize.width - side.right - GraphDetails.width - 10 { return false }
         let nodes = visibleItems
         let pos = positions(for: nodes)
         // the card in front first
@@ -1525,17 +1531,6 @@ struct GraphView: View {
         focused = true
     }
 
-    /// The dots alone behind the sidebar: cards fade out before its words.
-    private var sidebarCover: some View {
-        GridBackground(pan: CGSize(width: pan.width + Sidebar.width, height: pan.height), zoom: zoom)
-            .background(Color.black)
-            .frame(width: Sidebar.width)
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
-                                 startPoint: .leading, endPoint: .trailing))
-            .offset(x: -Sidebar.width)
-            .allowsHitTesting(false)
-    }
-
     private func installScroll() {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .mouseMoved, .rightMouseDown, .leftMouseDown, .keyDown]) { e in
@@ -1551,7 +1546,7 @@ struct GraphView: View {
             }
             // lists scroll by themselves
             guard inside, place(of: e) != nil, quickAdd == nil, menu == nil, picking == nil || picking == .board else { return e }
-            if details != nil, let s = place(of: e), s.x > viewSize.width - GraphDetails.width - 10 { return e }
+            if details != nil, let s = place(of: e), s.x > viewSize.width - side.right - GraphDetails.width - 10 { return e }
             let mul: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 12
             if e.modifierFlags.contains(.command) {
                 let c = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
@@ -2380,13 +2375,6 @@ struct CardMenu: View {
         }
         Divider()
         Button("Mettre à la corbeille", role: .destructive) { store.delete(item.uuid) }
-    }
-}
-
-/// The page and what is behind the sidebar on its left.
-private struct UnderSidebar: Shape {
-    func path(in r: CGRect) -> Path {
-        Path(CGRect(x: r.minX - Sidebar.width, y: r.minY, width: r.width + Sidebar.width, height: r.height))
     }
 }
 

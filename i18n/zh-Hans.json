@@ -28,8 +28,8 @@
   "%lld conflits à trancher : vous avez modifié la même chose tous les deux.": {
     "other": "%lld 个冲突待处理：你们都修改了同一内容。"
   },
-  "%lld enquêtes, %lld en cours.": {
-    "other": "%lld 项调查，%lld 项进行中。"
+  "%lld enquêtes.": {
+    "other": "%lld 项调查。"
   },
   "%lld fichiers": {
     "other": "%lld 个文件"
@@ -73,7 +73,6 @@
   "Accepter l'exclusion": "同意移除",
   "Active la synchronisation par Tor dans les réglages du coffre": "在保险库设置中开启 Tor 同步",
   "Active la synchronisation par Tor dans les réglages du coffre.": "请在保险库设置中开启 Tor 同步。",
-  "Activer Tor": "开启 Tor",
   "Admin": "管理员",
   "Adresse": "地址",
   "Ajout": "添加",
@@ -100,10 +99,8 @@
   "Ce lien a un mot de passe": "此链接设有密码",
   "Ce que la flèche veut dire": "箭头的含义",
   "Ce qui a été retiré de l'enquête reste récupérable.": "从调查中移除的内容仍可恢复。",
-  "Ce qui a été établi": "已确认的内容",
   "Cet élément n'existe plus.": "此条目已不存在。",
   "Cette clé et l'adresse Tor de l'enquête ne servent qu'ici : les membres de tes autres enquêtes ne peuvent pas savoir que c'est toi.": "此密钥和调查的 Tor 地址仅在这里使用：你其他调查的成员无法知道这是你。",
-  "Cette enquête": "此调查",
   "Cette version a été modifiée après avoir été signée, ou la signature n'est pas celle de son auteur.": "此版本在签名后被修改过，或签名并非其作者所有。",
   "Changer": "更改",
   "Changer de nom garde la même clé : tes anciennes versions restent à toi.": "改名不会更换密钥：你以前的版本仍然属于你。",
@@ -123,7 +120,6 @@
   "Choisis un autre nom : c'est le fichier du coffre ouvert.": "请换个名称：这是当前打开的保险库文件。",
   "Choisis une enquête": "选择一项调查",
   "Clic : sélectionner la flèche · double-clic : la modifier": "单击：选择箭头 · 双击：编辑箭头",
-  "Close": "已结案",
   "Code": "代码",
   "Code de secours partagé": "分片恢复码",
   "Code du partage": "共享包代码",
@@ -135,7 +131,6 @@
   "Conflits": "冲突",
   "Connexion au réseau Tor…": "正在连接 Tor 网络…",
   "Connexion par Tor… (jusqu'à une minute)": "正在通过 Tor 连接…（最多一分钟）",
-  "Connexion à Tor": "正在连接 Tor",
   "Copie le lien d'invitation, à envoyer par un canal sûr": "复制邀请链接，通过安全渠道发送",
   "Copier": "复制",
   "Copier le lien": "复制链接",
@@ -162,16 +157,12 @@
   "Décision %@, signée par %@": "决定 %@，由 %@ 签名",
   "Déjà à jour : rien de nouveau": "已是最新：没有新内容",
   "Déplacement": "移动",
-  "Désactiver Tor": "关闭 Tor",
   "Désigner comme successeur": "指定为继任者",
   "Déverrouiller": "解锁",
   "Effacer": "清除",
   "Elle passera à %@ le %@ si tu ne dis rien d'ici là.": "如果你在此之前不回应，调查将于 %2$@ 转给 %1$@。",
-  "En attente du Wi‑Fi pour synchroniser.": "正在等待 Wi‑Fi 以进行同步。",
-  "En cours": "进行中",
   "En ligne": "在线",
   "En ligne, en attente des autres membres.": "在线，正在等待其他成员。",
-  "En pause": "已暂停",
   "En pause : pas de Wi‑Fi": "已暂停：无 Wi‑Fi",
   "Encore une fois": "再输一次",
   "Enquête d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.": "这是启用签名之前的调查：角色尚未经过验证。一旦有成员用此版本的 Hush 写入，就会开始验证。",
@@ -195,9 +186,6 @@
   "Fichier précédent (←)": "上一个文件（←）",
   "Fichier suivant (→)": "下一个文件（→）",
   "Fichiers": "文件",
-  "Fige l'enquête avec un message, comme un commit": "附上说明固定调查，就像一次提交",
-  "Fige l'enquête telle qu'elle est. Tu pourras toujours revenir à ce point ou comparer avec.": "按当前状态固定调查。你随时可以回到这个点或与之比较。",
-  "Figer": "固定",
   "Flèche": "箭头",
   "Flèche inversée": "箭头已反转",
   "Flèche renommée": "箭头已重命名",
@@ -283,7 +271,6 @@
   "Nouveau lien d'invitation": "新建邀请链接",
   "Nouveau lien…": "新建链接…",
   "Nouveau mot de passe": "新密码",
-  "Nouvel essai dans une minute.": "一分钟后重试。",
   "Nouvelle enquête": "新建调查",
   "Nouvelle enquête, %lld éléments": {
     "other": "新调查，%lld 个条目"
@@ -313,7 +300,6 @@
   "Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres.": "此后无人能通过此链接加入。已加入的人仍是成员。",
   "Personne. Si tu disparais, l'enquête reste sans propriétaire : désigne un successeur depuis le menu d'un membre.": "无人。如果你失联，调查将没有所有者：请从某位成员的菜单中指定继任者。",
   "Plus tard": "稍后",
-  "Point d'étape": "检查点",
   "Poser": "设置",
   "Poser un jalon": "设置里程碑",
   "Poser un jalon…": "设置里程碑…",
@@ -400,7 +386,6 @@
   "Ton coffre est prêt.": "你的保险库已就绪。",
   "Ton identité": "你的身份",
   "Ton nom": "你的名字",
-  "Tor désactivé": "Tor 已关闭",
   "Tor n'est pas connecté.": "Tor 未连接。",
   "Tor ne répond pas": "Tor 没有响应",
   "Tor ne répond pas : %@": "Tor 没有响应：%@",
@@ -428,7 +413,6 @@
   "Version de %@": "%@ 的版本",
   "Vert": "绿色",
   "Violet": "紫色",
-  "Voir par où passe la connexion Tor": "查看 Tor 连接经过的路径",
   "Voir son historique": "查看历史",
   "Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.": "你们都修改了同一内容。在你做出选择前保留你的版本；另一个版本无论如何都会保存在历史中。",
   "XChaCha20-Poly1305 · Argon2id %lld Mio, %lld passes · fichier clé : %@": "XChaCha20-Poly1305 · Argon2id %lld MiB，%lld 轮 · 密钥文件：%@",
@@ -802,5 +786,22 @@
   "nom d'hôte": "主机名",
   "numéro de châssis": "车架号",
   "pièce d'identité": "身份证件",
-  "service exposé": "暴露的服务"
+  "service exposé": "暴露的服务",
+  "Barre latérale": "边栏",
+  "À gauche": "靠左",
+  "À droite": "靠右",
+  "Garder la barre dépliée": "保持边栏展开",
+  "Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus.": "收起时只显示图标，鼠标移到上面时展开。",
+  "En attente": "等待中",
+  "Des membres n'ont pas répondu. Dernière synchro %@.": "部分成员没有回应。上次同步：%@。",
+  "Personne d'autre à synchroniser pour l'instant.": "目前没有其他人可以同步。",
+  "Déconnecté": "已断开",
+  "Activer": "开启",
+  "Désactiver": "关闭",
+  "Connecté": "已连接",
+  "pas de Wi‑Fi": "无 Wi‑Fi",
+  "Tor injoignable": "无法连接 Tor",
+  "Pas de Wi‑Fi. La synchronisation reprend dès qu'il revient.": "没有 Wi‑Fi。恢复后会立即继续同步。",
+  "Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.": "无法连接：Tor 没有响应。一分钟后重试。",
+  "Le temps d'un aller-retour à travers trois relais Tor": "经过三个 Tor 中继往返一次的时间"
 }

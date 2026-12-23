@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct InvestigationPage: View {
     @EnvironmentObject var store: VaultStore
     @State private var resolving = false
+    private let place = SidebarPlace()
 
     var body: some View {
         if let data = store.current {
@@ -13,6 +14,7 @@ struct InvestigationPage: View {
                 if !data.conflicts.isEmpty {
                     ConflictBanner(conflicts: data.conflicts) { resolving = true }
                         .padding([.horizontal, .top], 8)
+                        .padding(place.side.edge, place.lane)
                 }
                 GraphView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -49,33 +51,4 @@ func loadURLs(_ providers: [NSItemProvider], then: @escaping ([URL]) -> Void) {
         }
     }
     group.notify(queue: .main) { if !urls.isEmpty { then(urls) } }
-}
-
-struct CheckpointSheet: View {
-    @EnvironmentObject var store: VaultStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var message = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Point d'étape").font(.system(size: 15, weight: .bold)).foregroundColor(HushTheme.text)
-            Text("Fige l'enquête telle qu'elle est. Tu pourras toujours revenir à ce point ou comparer avec.")
-                .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-            HushField(placeholder: "Ce qui a été établi", text: $message)
-            HStack {
-                Spacer()
-                Button("Annuler") { dismiss() }.buttonStyle(HushButtonStyle())
-                Button("Figer") {
-                    store.checkpoint(message)
-                    dismiss()
-                }
-                .buttonStyle(HushButtonStyle(primary: true))
-                .keyboardShortcut(.defaultAction)
-                .disabled(message.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        }
-        .padding(20)
-        .frame(width: 400)
-        .background(Color.black)
-    }
 }

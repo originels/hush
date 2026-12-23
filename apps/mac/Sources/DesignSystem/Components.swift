@@ -16,48 +16,6 @@ struct HushLabel: View {
     }
 }
 
-/// A row of the sidebar: 28 pt, rounded 7, white selection (Nook's HubSidebarItem).
-struct SidebarItem: View {
-    let title: String
-    var symbol: String? = nil
-    var dot: Color? = nil
-    var badge: String? = nil
-    let selected: Bool
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                if let dot {
-                    Circle().fill(dot).frame(width: 6, height: 6).frame(width: 18)
-                } else if let symbol {
-                    Image(systemName: symbol).font(.system(size: 12.5, weight: .medium)).frame(width: 18)
-                }
-                Text(title)
-                    .font(.system(size: 12.5, weight: selected ? .semibold : .regular))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if let badge {
-                    Text(badge)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundColor(HushTheme.secondary)
-                }
-            }
-            .foregroundColor(selected ? HushTheme.text : HushTheme.sidebarIdle)
-            .padding(.horizontal, 8)
-            .frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(selected ? Color.white.opacity(0.095) : (hover ? Color.white.opacity(0.045) : .clear)))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(selected ? Color.white.opacity(0.14) : .clear, lineWidth: 0.75))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-    }
-}
-
 /// Crisp white (primary) or subtle dark (secondary) button.
 struct HushButtonStyle: ButtonStyle {
     var primary = false

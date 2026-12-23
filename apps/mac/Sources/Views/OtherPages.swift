@@ -336,6 +336,7 @@ struct SettingsPage: View {
 
                     IdentityCard()
                     LanguageCard()
+                    SidebarCard()
                     TorCard()
 
                     if let m = store.meta {

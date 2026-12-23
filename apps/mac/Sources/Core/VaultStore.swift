@@ -50,8 +50,10 @@ final class VaultStore: ObservableObject {
     @Published var syncNote: String?
     private var torTimer: Timer?
     private var lastAutoSync: Date?
-    /// When the last sync round ended, for the sync bar.
+    /// When another member was last reached, for the sync bar.
     @Published private(set) var lastSync: Date?
+    /// Who answered in each investigation's last sync round.
+    @Published private var rounds: [UUID: (reached: Int, missed: Int)] = [:]
     private var lastTorTry: Date?
     /// Versions to go back to, and forward again, while nothing else changed the investigation.
     @Published private var undoSteps: [String] = []
@@ -99,6 +101,7 @@ final class VaultStore: ObservableObject {
         syncNote = nil
         lastAutoSync = nil
         lastSync = nil
+        rounds = [:]
         lastTorTry = nil
         network.onChange = nil
         do { try handle?.close() } catch { self.error = error.localizedDescription }
@@ -132,7 +135,12 @@ final class VaultStore: ObservableObject {
             syncNote = news.map { "\($0.title) : \($0.sentence)" }.joined(separator: "\n")
         }
         // someone came by: new member, new address or new items
-        if info.events.contains(where: { $0.error == nil }) { reload() } else { refreshDoor() }
+        if info.events.contains(where: { $0.error == nil }) {
+            lastSync = Date()
+            reload()
+        } else {
+            refreshDoor()
+        }
         // Tor gave up: try again every minute while on Wi-Fi
         if info.tor.state == "failed", info.enabled, network.onWifi,
            Date().timeIntervalSince(lastTorTry ?? .distantPast) > 60 {
@@ -175,7 +183,13 @@ final class VaultStore: ObservableObject {
 
     /// Where sync stands, for the bar.
     enum SyncPhase: Equatable {
-        case off, noWifi, connecting, syncing, upToDate(Date?), failed(String)
+        case off, noWifi, connecting, syncing, failed(String)
+        /// Every other member answered.
+        case upToDate(Date)
+        /// Some, or all, did not: they don't have the latest changes. With the last time one did.
+        case waiting(Date?)
+        /// There is nobody else to sync with.
+        case alone
     }
 
     var syncPhase: SyncPhase {
@@ -183,7 +197,13 @@ final class VaultStore: ObservableObject {
         if info.chosen && !info.enabled { return .off }
         if !network.onWifi { return .noWifi }
         switch info.tor.state {
-        case "online": return syncing ? .syncing : .upToDate(lastSync)
+        case "online":
+            if syncing { return .syncing }
+            // before the first round ends, nothing is known
+            if rounds.isEmpty && !investigations.isEmpty { return .waiting(lastSync) }
+            if rounds.values.contains(where: { $0.missed > 0 }) { return .waiting(lastSync) }
+            guard rounds.values.contains(where: { $0.reached > 0 }) else { return .alone }
+            return lastSync.map { .upToDate($0) } ?? .waiting(nil)
         case "failed": return .failed(info.tor.message ?? tr("Tor ne répond pas"))
         default: return .connecting
         }
@@ -225,8 +245,17 @@ final class VaultStore: ObservableObject {
         defer { syncing = false }
         var lines: [String] = []
         var reached = 0
+        if only == nil { rounds = rounds.filter { r in investigations.contains { $0.uuid == r.key } } }
         for inv in only.map({ [$0] }) ?? investigations.map(\.uuid) {
-            guard let results: [PeerResult] = try? await h.getInBackground("sync", ["inv": inv]) else { continue }
+            let answer: [PeerResult]? = try? await h.getInBackground("sync", ["inv": inv])
+            // locked, or another vault opened, meanwhile
+            guard handle === h else { return }
+            guard let results = answer else {
+                rounds[inv] = (0, 1)
+                continue
+            }
+            let missed = results.filter { $0.error != nil }.count
+            rounds[inv] = (results.count - missed, missed)
             for r in results {
                 if let e = r.error {
                     if !quiet { lines.append("\(r.name) : \(HushError.translate(e))") }
@@ -243,7 +272,7 @@ final class VaultStore: ObservableObject {
         } else if !quiet {
             syncNote = reached > 0 ? tr("Tout est à jour.") : tr("Aucun autre membre joignable par Tor pour l'instant.")
         }
-        lastSync = Date()
+        if reached > 0 { lastSync = Date() }
         reload()
     }
 
@@ -369,11 +398,6 @@ final class VaultStore: ObservableObject {
             created = UUID(uuidString: s)
         }
         if let created { open(created) }
-    }
-
-    func setStatus(_ s: Status) {
-        guard let inv = currentInvestigation else { return }
-        write { try $0.call("set_investigation", ["inv": inv, "status": s.rawValue]) }
     }
 
     func setInvestigation(title: String? = nil, summary: String? = nil) {
@@ -573,11 +597,6 @@ final class VaultStore: ObservableObject {
     func move(_ item: UUID, to p: CGPoint) {
         guard let inv = currentInvestigation else { return }
         write { try $0.call("move", ["inv": inv, "item": item, "x": p.x, "y": p.y]) }
-    }
-
-    func checkpoint(_ message: String) {
-        guard let inv = currentInvestigation else { return }
-        write { try $0.call("checkpoint", ["inv": inv, "message": message]) }
     }
 
     func restore(_ version: String) {

@@ -256,7 +256,8 @@ fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
             let net = hv.net.lock().unwrap();
             let events = net.as_ref().map(|n| n.take_events()).unwrap_or_default();
             let routes = net.as_ref().map(|n| n.routes()).unwrap_or_default();
-            json!({ "enabled": info.enabled, "chosen": info.chosen, "address": info.address, "tor": status(&net), "events": events, "routes": routes })
+            let latency = net.as_ref().and_then(|n| n.latency_ms());
+            json!({ "enabled": info.enabled, "chosen": info.chosen, "address": info.address, "tor": status(&net), "events": events, "routes": routes, "latency": latency })
         }
         "set_sync" => {
             let on = r.get("on").and_then(Value::as_bool).unwrap_or(false);
