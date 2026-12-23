@@ -159,11 +159,8 @@ impl InviteLink {
 }
 
 impl Vault {
-    pub(super) fn load_sync(&mut self) -> Result<()> {
-        if let Some(id) = self.root.sync {
-            self.sync = self.get_json(id, kind::SYNC)?;
-        }
-        // invitations of the first versions become one-person links
+    /// Invitations of the first versions become one-person links.
+    pub(super) fn old_invites(&mut self) {
         for i in std::mem::take(&mut self.sync.invites) {
             self.sync.links.push(InviteLink {
                 id: hex(&crypto::random_bytes::<8>()),
@@ -184,25 +181,23 @@ impl Vault {
                 extra: Default::default(),
             });
         }
-        Ok(())
     }
 
     fn store_sync(&mut self) -> Result<()> {
-        let st = self.sync.clone();
-        let id = self.put_json(None, kind::SYNC, &st)?;
-        self.root.sync = Some(id);
-        self.root_dirty = true;
-        self.write_root()
+        self.sync_chosen = true;
+        self.store_side()
     }
 
     pub fn sync_info(&self) -> SyncInfo {
-        SyncInfo { enabled: self.sync.enabled, address: self.sync.address.clone(), chosen: self.root.sync.is_some() }
+        SyncInfo { enabled: self.sync.enabled, address: self.sync.address.clone(), chosen: self.sync_chosen }
     }
 
     /// Turns Tor sync on or off. The onion address is made once and kept.
     pub fn set_sync_enabled(&mut self, on: bool) -> Result<()> {
         if on && self.sync.onion_secret.is_empty() {
-            self.sync.onion_secret = B64.encode(crypto::random_bytes::<32>());
+            self.ensure_identity()?;
+            let label = format!("hush v2 coffre {} tor", hex(&self.header.vault_id()));
+            self.sync.onion_secret = B64.encode(*self.me.as_ref().unwrap().account.derive(&label));
         }
         self.sync.enabled = on;
         self.store_sync()
@@ -224,10 +219,6 @@ impl Vault {
             self.store_sync()?;
         }
         Ok(())
-    }
-
-    pub(super) fn my_onion(&self) -> Option<String> {
-        if self.sync.enabled { self.sync.address.clone() } else { None }
     }
 
     /// A link for one person, as a writer, valid a week: `hush:<onion address>:<secret>`.
@@ -254,7 +245,9 @@ impl Vault {
         let address = self
             .persona_onion(inv)
             .ok_or_else(|| Error::Invalid("active la synchronisation par Tor pour inviter quelqu'un".into()))?;
-        let token = base32(&crypto::random_bytes::<15>());
+        // the investigation's number goes with it: the guest comes with the key their account has
+        // there, the same one if they come back from another device
+        let token = base32(&crypto::random_bytes::<15>()) + &base32(inv.as_bytes());
         let password = match o.password.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
             Some(p) => {
                 let salt = crypto::random_bytes::<32>();
@@ -487,10 +480,25 @@ pub fn parse_invite(code: &str) -> Result<(String, String)> {
     let (addr, token) = (parts.next().ok_or_else(bad)?, parts.next().ok_or_else(bad)?);
     let addr = addr.trim_end_matches(".onion");
     let b32 = |s: &str| s.bytes().all(|b| B32.contains(&b));
-    if parts.next().is_some() || addr.len() != 56 || !b32(addr) || token.len() != 24 || !b32(token) {
+    if parts.next().is_some() || addr.len() != 56 || !b32(addr) || !(token.len() == SECRET_LEN || invited_to(token).is_some()) || !b32(token) {
         return Err(bad());
     }
     Ok((format!("{addr}.onion"), token.to_string()))
+}
+
+/// The secret part of a link's token, in characters.
+const SECRET_LEN: usize = 24;
+
+/// The investigation a link leads to. None for links of past versions, that do not say it.
+fn invited_to(token: &str) -> Option<Uuid> {
+    let tail = token.get(SECRET_LEN..).filter(|t| t.len() == 26)?;
+    let mut n: u128 = 0;
+    for (i, c) in tail.bytes().enumerate() {
+        let v = B32.iter().position(|b| *b == c)? as u128;
+        // 26 characters hold 130 bits: the last two are padding
+        n = if i < 25 { n << 5 | v } else { n << 3 | v >> 2 };
+    }
+    Some(Uuid::from_u128(n))
 }
 
 /// Which address a connection came in at.
@@ -531,8 +539,17 @@ pub fn sync_with_password<S: Read + Write>(
                 let (name, _) = v.signing_for(*inv)?;
                 (name, v.key_for(*inv).unwrap(), v.persona_onion(*inv), v.decisions(*inv)?, None)
             }
-            // an investigation this vault does not have: the other side will say no
-            Ask::Investigation(_) => (id.name, id.key, v.my_onion(), vec![], None),
+            // an investigation this vault does not have: the other side knows if we are in it
+            Ask::Investigation(inv) => {
+                v.ensure_persona(*inv)?;
+                (v.signing_for(*inv)?.0, v.key_for(*inv).unwrap(), v.persona_onion(*inv), vec![], None)
+            }
+            Ask::Join(token) if invited_to(token).is_some() => {
+                let inv = invited_to(token).unwrap();
+                v.ensure_persona(inv)?;
+                let log = if v.root.investigations.contains_key(&inv) { v.decisions(inv)? } else { vec![] };
+                (v.signing_for(inv)?.0, v.key_for(inv).unwrap(), v.persona_onion(inv), log, None)
+            }
             Ask::Join(token) => {
                 let h = token_hash(token);
                 let (key, seed) = v.joining_persona(&h)?;
@@ -551,10 +568,12 @@ pub fn sync_with_password<S: Read + Write>(
             if theirs == key {
                 return Err(Error::Refused("c'est ton propre coffre".into()));
             }
-            if let Ask::Investigation(want) = ask {
-                if want != investigation {
-                    return Err(unexpected());
-                }
+            let want = match &ask {
+                Ask::Investigation(want) => Some(*want),
+                Ask::Join(token) => invited_to(token),
+            };
+            if want.is_some_and(|w| w != investigation) {
+                return Err(unexpected());
             }
             let v = lock(vault)?;
             if joining.is_some() && v.root.investigations.contains_key(&investigation) && v.key_for(investigation) != Some(key.clone()) {
@@ -631,9 +650,9 @@ pub fn serve_peer_at<S: Read + Write>(vault: &Mutex<Vault>, mut s: S, door: Door
                 if v.my_role(*inv)?.is_none() && !v.governance(*inv)?.open {
                     return Err(Error::Refused("ce coffre ne fait plus partie de cette enquête".into()));
                 }
-                // answer as we are known there: with the vault's key at the old door until the
-                // investigation has a face of its own
-                if door != Door::Vault {
+                // answer as we are known there: with the vault's old key at the old door until
+                // the investigation has a face of its own
+                if door != Door::Vault || v.me.as_ref().is_none_or(|m| m.old.is_none()) {
                     v.ensure_persona(*inv)?;
                 }
                 v.keep_alive(*inv)?;

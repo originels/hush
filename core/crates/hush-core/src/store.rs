@@ -133,6 +133,14 @@ impl Store {
         Ok(at)
     }
 
+    /// Overwrites a record's content for good; its place stays, so nothing else moves.
+    pub fn wipe(&mut self, at: u64) -> Result<()> {
+        let meta = self.read_meta(at)?;
+        self.file.seek(SeekFrom::Start(at + REC_HEAD))?;
+        std::io::copy(&mut std::io::repeat(0).take(meta.len), &mut self.file)?;
+        Ok(())
+    }
+
     pub fn sync(&mut self) -> Result<()> {
         self.file.sync_data()?;
         Ok(())

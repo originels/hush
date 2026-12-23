@@ -21,6 +21,8 @@ pub mod kind {
     pub const SYNC: u8 = 9;
     /// The signed decisions of an investigation: admissions, roles, exclusions…
     pub const LOG: u8 = 10;
+    /// Part of an account, as a past version kept it: sealed with a key the file does not hold.
+    pub const ACCOUNT: u8 = 11;
 }
 
 /// The fields of a stored object that this version of Hush does not know: a newer one wrote them.
@@ -462,7 +464,7 @@ pub struct Alert {
     pub extra: Extra,
 }
 
-/// Who writes in this vault: a name and a signing key, made on this device. Never leaves the vault.
+/// Who writes in a vault, as versions before accounts were apart kept it in the file.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Identity {
     pub name: String,
@@ -473,6 +475,9 @@ pub struct Identity {
     /// members of two investigations that they deal with the same person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub photo: Option<String>,
+    /// The recovery key was written down.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub key_noted: bool,
     /// One face per investigation: its own key and Tor address.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub personas: Vec<Persona>,
@@ -502,6 +507,9 @@ pub struct Persona {
     /// and may still knock at the vault's address.
     #[serde(default)]
     pub legacy: bool,
+    /// Computed from the account's key: nothing to back up.
+    #[serde(default)]
+    pub derived: bool,
     pub created: DateTime<Utc>,
     /// Fields of a newer version of Hush, kept as they are.
     #[serde(flatten)]
@@ -648,10 +656,26 @@ pub struct Root {
     pub investigations: BTreeMap<Uuid, InvRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Id>,
-    /// This vault's identity object.
+    /// Accounts that a past version kept here, sealed. They move to the device when the vault opens.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<AccountRef>,
+    /// The identity, as older versions wrote it: in the clear. Moved the same way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity: Option<Id>,
-    /// Tor sync settings and pending invitations.
+    /// The same for the Tor settings and the invitations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync: Option<Id>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// Where an account is in the file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AccountRef {
+    /// Says which key opens it, nothing about whose it is.
+    pub id: String,
+    pub identity: Id,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync: Option<Id>,
     /// Fields of a newer version of Hush, kept as they are.

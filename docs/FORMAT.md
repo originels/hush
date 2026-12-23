@@ -300,6 +300,14 @@ Un champ inconnu vient d'une version plus récente de Hush. On le **garde tel qu
 
 Les versions de Hush d'avant cette règle perdent les champs qu'elles ne connaissent pas.
 
+### 4.2 Comptes
+
+Le fichier ne contient **aucun compte** : il est sur l'appareil (`SYNC.md` §1 bis). `root.identity` et
+`root.sync` (types 8 et 9, en clair dans le coffre) et `root.accounts` (objets de type 11 :
+`nonce (24) · XChaCha20-Poly1305(JSON)`) viennent des versions d'avant. À l'ouverture, le compte passe sur
+l'appareil, puis le contenu de ces enregistrements est remplacé par des zéros. Un compte scellé par
+quelqu'un d'autre est laissé tel quel.
+
 ## 5. Ouvrir et enregistrer
 
 **Ouvrir** : lire l'en-tête → demander les facteurs indiqués → dériver la KEK → essayer les 8 emplacements

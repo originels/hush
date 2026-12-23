@@ -145,6 +145,35 @@ pub extern "C" fn hush_strength(password: *const c_char) -> *mut c_char {
     })
 }
 
+/// The account of this device: it is not in any vault. A JSON request, like `hush_call`.
+#[no_mangle]
+pub extern "C" fn hush_account(request: *const c_char) -> *mut c_char {
+    guard(std::ptr::null_mut(), || {
+        let r: Value = serde_json::from_str(&need(request, "requête")?)?;
+        Ok(out(account_op(&Device::standard()?, &r)?.to_string()))
+    })
+}
+
+fn account_op(d: &Device, r: &Value) -> R<Value> {
+    let b64 = base64::engine::general_purpose::STANDARD;
+    match s(r, "op")? {
+        "state" => {}
+        "create" => d.create_account(s(r, "name")?)?,
+        "restore" => d.restore_account(s(r, "key")?, os(r, "backup").as_ref().map(Path::new), os(r, "name").as_deref().unwrap_or(""))?,
+        "note_key" => d.note_account_key()?,
+        "set_name" => d.set_name(s(r, "name")?)?,
+        "set_photo" => {
+            let bytes = os(r, "data").map(|x| b64.decode(x)).transpose().map_err(|_| Error::Invalid("photo illisible".into()))?;
+            d.set_photo(bytes.as_deref())?;
+        }
+        "save_backup" => d.save_backup(Path::new(s(r, "path")?))?,
+        "key" => return Ok(json!({ "key": d.account_key()?.as_str() })),
+        "photo" => return Ok(json!({ "data": d.photo()?.map(|p| b64.encode(p)) })),
+        op => return Err(Error::Invalid(format!("opération inconnue : {op}")).into()),
+    }
+    Ok(json!({ "account": d.account()?, "converting": d.converting() }))
+}
+
 /// Creates a vault. `password` NULL = unencrypted. `fast_kdf` is for tests only.
 #[no_mangle]
 pub extern "C" fn hush_create(
@@ -165,7 +194,7 @@ pub extern "C" fn hush_create(
         } else {
             KdfParams::default()
         };
-        let vault = Vault::create(
+        let vault = Vault::create_on(
             Path::new(&p),
             CreateOptions {
                 name: text(name)?.unwrap_or_else(|| "Mes enquêtes".into()),
@@ -173,6 +202,7 @@ pub extern "C" fn hush_create(
                 kdf,
                 author: text(author)?.unwrap_or_else(|| "moi".into()),
             },
+            Device::standard()?,
         )?;
         Ok(HushVault::new(vault))
     })
@@ -192,7 +222,7 @@ pub extern "C" fn hush_open(
             Some(c) => Unlock::Credentials(c),
             None => Unlock::None,
         };
-        let vault = Vault::open(Path::new(&p), unlock, text(author)?.unwrap_or_else(|| "moi".into()))?;
+        let vault = Vault::open_on(Path::new(&p), unlock, text(author)?.unwrap_or_else(|| "moi".into()), Device::standard()?)?;
         Ok(HushVault::new(vault))
     })
 }
@@ -203,7 +233,7 @@ pub extern "C" fn hush_open_recovery(path: *const c_char, pieces_json: *const c_
     guard(std::ptr::null_mut(), || {
         let p = need(path, "chemin")?;
         let pieces: Vec<String> = serde_json::from_str(&need(pieces_json, "morceaux")?)?;
-        let vault = Vault::open(Path::new(&p), Unlock::Recovery(pieces), text(author)?.unwrap_or_else(|| "moi".into()))?;
+        let vault = Vault::open_on(Path::new(&p), Unlock::Recovery(pieces), text(author)?.unwrap_or_else(|| "moi".into()), Device::standard()?)?;
         Ok(HushVault::new(vault))
     })
 }
@@ -638,18 +668,10 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             v.clear_alerts()?;
             json!(true)
         }
-        "photo" => json!({ "data": v.photo()?.map(|p| base64::engine::general_purpose::STANDARD.encode(p)) }),
-        "set_photo" => {
-            let bytes = os(r, "data")
-                .map(|d| base64::engine::general_purpose::STANDARD.decode(d))
-                .transpose()
-                .map_err(|_| Error::Invalid("photo illisible".into()))?;
-            v.set_photo(bytes.as_deref())?;
+        // the account changed on the device (name, photo)
+        "account_changed" => {
+            v.reload_account()?;
             json!(true)
-        }
-        "set_identity_name" => {
-            v.set_identity_name(s(r, "name")?)?;
-            serde_json::to_value(v.identity()?)?
         }
         "share" => {
             let kdf = if r.get("fast_kdf").and_then(Value::as_bool).unwrap_or(false) {

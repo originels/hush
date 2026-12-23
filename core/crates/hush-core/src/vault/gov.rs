@@ -1062,7 +1062,9 @@ mod legacy {
     fn vault(path: &std::path::Path, author: &str) -> Vault {
         let o = CreateOptions { name: author.into(), credentials: None, kdf: KdfParams::insecure_fast(), author: author.into() };
         let mut v = Vault::create(path, o).unwrap();
+        // the key such a vault had
         v.ensure_identity().unwrap();
+        v.me.as_mut().unwrap().old = Some(ed25519_dalek::SigningKey::from_bytes(&crate::crypto::random_bytes()));
         v
     }
 

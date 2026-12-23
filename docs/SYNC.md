@@ -90,6 +90,50 @@ Le cœur de la synchronisation, sans réseau :
 5. Ensuite, ça synchronise tout seul quand les deux sont allumés, ou à la demande (bouton
    « Synchroniser »). Le chat agite la queue pendant l'échange.
 
+## 1 bis. Le compte et les fichiers sont séparés
+
+| | Le compte | Un fichier `.hush` |
+|---|---|---|
+| Ce que c'est | toi : tes clés, ton pseudo, ta photo | des enquêtes, rien d'autre |
+| Où | sur l'appareil, à part | où tu veux |
+| Combien | un seul, pour tous les coffres | autant que tu veux |
+| Pour le retrouver | la clé de récupération | une copie, ou les autres membres |
+
+**Un secret, et tout se calcule.** Le compte est un nombre de 160 bits tiré au hasard. Écrit en
+lettres, c'est la **clé de récupération** : `HUSHKEY-` et 9 groupes de 4 caractères (Crockford base32),
+les derniers servant à repérer une faute de frappe. Chaque clé en sort par HKDF-SHA-256, avec
+`maître = SHA-256(secret)` et une étiquette :
+
+| Étiquette | Donne |
+|---|---|
+| `hush v2 compte` | la clé Ed25519 montrée dans « Mon compte » ; elle ne signe rien dans les enquêtes |
+| `hush v2 enquete <uuid> signature` | la clé de signature dans cette enquête, donc les 4 caractères |
+| `hush v2 enquete <uuid> tor` | l'adresse `.onion` dans cette enquête |
+| `hush v2 coffre <id> tor` | l'ancienne adresse du coffre |
+| `hush v2 sauvegarde` | la clé qui scelle la sauvegarde |
+
+Ces étiquettes ne changent jamais : un test compare le résultat à un calcul fait à part. Une clé ne dit
+rien des autres, donc deux enquêtes ne se relient pas.
+
+- **Sur l'appareil** : `~/Library/Application Support/Hush/comptes` sur macOS (ailleurs avec `HUSH_HOME`),
+  lisible par l'utilisateur seul. On y trouve le compte, et par coffre : les visages, les réglages Tor,
+  les liens d'invitation. Rien de tout cela n'est dans le `.hush`.
+- **Envoyer le fichier** donne les enquêtes à qui a le mot de passe. Il les lit avec son propre compte,
+  qui n'en est pas membre.
+- **Récupérer** : la clé suffit, sans fichier ni serveur. En ouvrant une copie d'une enquête, Hush
+  recalcule la clé qu'on y a, et la trouve parmi les membres. Sans copie, un lien d'un autre membre
+  suffit : le lien porte le numéro de l'enquête, donc on arrive avec la même clé, et on garde son rôle.
+- **La sauvegarde** (`.hushcompte`) garde ce qui ne se calcule pas : la photo, les liens d'invitation, et
+  les clés tirées au hasard par les versions d'avant. Seule la clé de récupération l'ouvre.
+- **Un coffre d'avant** a le compte dans le fichier, en clair ou scellé. À l'ouverture, il passe sur
+  l'appareil, puis toutes ses copies dans le fichier sont écrasées. Les fichiers déjà envoyés, et un
+  `.hush.bak` d'avant, contiennent toujours l'ancien compte.
+- **Limites** : la même clé sur deux appareils à la fois donne deux fois la même adresse Tor ; et une clé
+  de récupération vue par quelqu'un ne se change pas encore. Le compte n'est pas chiffré sur
+  l'appareil : un Mac compromis le donne.
+
+CLI : `hush account`, `--create`, `--key`, `--save`, `--restore [--backup]`.
+
 ## 2. Pourquoi Tor protège l'IP et l'auteur
 
 ```
@@ -211,7 +255,7 @@ il ne lit rien, il transmet. *plus tard*
 - **Arti 0.49** (crate `hush-net`) : client et service onion, clés en mémoire seulement (keystore
   éphémère), cache dans un dossier temporaire effacé à la fermeture. L'adresse `.onion` vient d'une
   clé gardée **dans le coffre** : elle ne change pas d'une ouverture à l'autre.
-- **Invitation** : `hush:<adresse onion>:<secret>`, à usage unique, 2 jours. Seule l'empreinte du
+- **Invitation** : `hush:<adresse onion>:<secret><numéro de l'enquête>`, à usage unique, 2 jours. Seule l'empreinte du
   secret est gardée. L'adresse dans l'invitation authentifie l'autre coffre (c'est sa clé publique).
 - **Séance** (`hush-core/src/vault/sync.rs`, testée sans réseau) : chacun prouve sa clé Ed25519
   en signant le défi de l'autre ; le serveur vérifie que la clé est dans les membres (ou que

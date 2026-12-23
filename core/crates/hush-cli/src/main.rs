@@ -174,6 +174,24 @@ enum Cmd {
         #[arg(long)]
         investigation: Option<String>,
     },
+    /// Ton compte : sur cet appareil, jamais dans un coffre. Le même pour tous tes coffres.
+    Account {
+        /// Crée le compte de cet appareil, avec ce pseudo.
+        #[arg(long, value_name = "PSEUDO")]
+        create: Option<String>,
+        /// Affiche la clé de récupération, qui recalcule le compte sur un autre appareil.
+        #[arg(long)]
+        key: bool,
+        /// Récupère un compte avec sa clé (demandée, ou dans HUSH_ACCOUNT_KEY).
+        #[arg(long)]
+        restore: bool,
+        /// Avec --restore : la sauvegarde du compte, pour ce que la clé ne recalcule pas.
+        #[arg(long, value_name = "FICHIER", requires = "restore")]
+        backup: Option<PathBuf>,
+        /// Écrit une sauvegarde du compte, que seule ta clé de récupération ouvre.
+        #[arg(long, value_name = "FICHIER")]
+        save: Option<PathBuf>,
+    },
     /// Les membres d'une enquête : rôles, exclusions, successeur, demandes en attente.
     Members { file: PathBuf, investigation: String },
     /// Change le rôle d'un membre : lecteur, redacteur, admin.
@@ -345,7 +363,7 @@ fn run(cli: Cli) -> Result<()> {
                 KdfParams::default()
             };
             let name = name.unwrap_or_else(|| file.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
-            Vault::create(&file, CreateOptions { name, credentials, kdf, author })?;
+            Vault::create_on(&file, CreateOptions { name, credentials, kdf, author }, Device::standard()?)?;
             println!("Coffre créé : {}", file.display());
         }
         Cmd::Share { file, investigation, out, insecure_fast_kdf } => {
@@ -592,8 +610,39 @@ fn run(cli: Cli) -> Result<()> {
                     let id = v.identity()?;
                     println!("{}", id.handle);
                     println!("Empreinte : {}", id.fingerprint_long);
-                    println!("La clé du coffre. Chaque enquête a en plus sa propre clé et sa propre adresse Tor (voir « hush identity --investigation »), pour qu'on ne puisse pas relier tes enquêtes entre elles.");
+                    println!("La clé de ton compte. Chaque enquête a sa propre clé et sa propre adresse Tor (voir « hush identity --investigation »), pour qu'on ne puisse pas relier tes enquêtes entre elles.");
                 }
+            }
+        }
+        Cmd::Account { create, key, restore, backup, save } => {
+            let d = Device::standard()?;
+            if let Some(name) = create {
+                d.create_account(&name)?;
+            }
+            if restore {
+                let k = match std::env::var("HUSH_ACCOUNT_KEY") {
+                    Ok(k) => k,
+                    Err(_) => rpassword::prompt_password("Clé de récupération : ")?,
+                };
+                d.restore_account(&k, backup.as_deref(), &author)?;
+            }
+            if let Some(path) = save {
+                d.save_backup(&path)?;
+                println!("Sauvegarde écrite dans {}. Seule ta clé de récupération l'ouvre.", path.display());
+            }
+            if key {
+                println!("{}", d.account_key()?.as_str());
+                println!("Garde-la hors de cet appareil et ne la donne à personne : avec elle, on devient toi.");
+                return Ok(());
+            }
+            match d.account()? {
+                Some(a) => {
+                    println!("{}", a.identity.handle);
+                    if a.needs_backup && !a.saved {
+                        println!("Tes anciennes enquêtes ont des clés que la clé de récupération ne recalcule pas : hush account --save FICHIER");
+                    }
+                }
+                None => println!("Pas de compte sur cet appareil : hush account --create PSEUDO, ou --restore."),
             }
         }
         Cmd::Members { file, investigation } => {
@@ -1032,7 +1081,7 @@ fn run(cli: Cli) -> Result<()> {
             }
         }
         Cmd::Recover { file, pieces } => {
-            let mut v = Vault::open(&file, Unlock::Recovery(pieces), &author)?;
+            let mut v = Vault::open_on(&file, Unlock::Recovery(pieces), &author, Device::standard()?)?;
             println!("Coffre ouvert avec le code de secours. Choisis un nouveau mot de passe.");
             let pw = new_password(false)?;
             let kdf = current_kdf(&file)?;
@@ -1104,7 +1153,7 @@ fn open(file: &Path, keyfile: Option<Vec<u8>>, author: &str) -> Result<Vault> {
         }
         Unlock::Credentials(c)
     };
-    Ok(Vault::open(file, unlock, author)?)
+    Ok(Vault::open_on(file, unlock, author, Device::standard()?)?)
 }
 
 fn read_password(prompt: &str) -> Result<String> {

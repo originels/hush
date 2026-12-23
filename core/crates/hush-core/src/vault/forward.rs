@@ -208,9 +208,8 @@ fn unknown_fields_of_the_vault_survive() {
     let dir = tempfile::tempdir().unwrap();
     let (mut a, inv, x, _) = setup(dir.path());
     let mut root = serde_json::to_value(&a.root).unwrap();
-    let mut ident: Value = a.get_json(a.root.identity.unwrap(), kind::IDENTITY).unwrap();
-    ident["avatar"] = json!("chat");
-    root["identity"] = serde_json::to_value(a.put_json(None, kind::IDENTITY, &ident).unwrap()).unwrap();
+    a.me.as_mut().unwrap().extra.insert("avatar".into(), json!("chat"));
+    a.store_side().unwrap();
     root["favoris"] = json!([1]);
     root["settings"]["theme"] = json!("noir");
     root["investigations"][inv.to_string()]["couleur"] = json!("rouge");
@@ -228,8 +227,10 @@ fn unknown_fields_of_the_vault_survive() {
     assert_eq!(root["favoris"], json!([1]));
     assert_eq!((&root["settings"]["theme"], &root["settings"]["auto_lock_minutes"]), (&json!("noir"), &json!(5)));
     assert_eq!(root["investigations"][inv.to_string()]["couleur"], json!("rouge"));
-    let ident: Value = a.get_json(a.root.identity.unwrap(), kind::IDENTITY).unwrap();
-    assert_eq!((&ident["avatar"], &ident["name"]), (&json!("chat"), &json!("goupil")));
+    drop(a);
+    let a = Vault::open(&dir.path().join("a.hush"), Unlock::None, "renard").unwrap();
+    let me = a.me.as_ref().unwrap();
+    assert_eq!((&me.extra["avatar"], me.name.as_str()), (&json!("chat"), "goupil"));
 }
 
 /// A decision with more in it than this version knows keeps its id and its signature.

@@ -136,7 +136,7 @@ impl Vault {
                     kdf,
                     author: self.author.clone(),
                 },
-                false,
+                None,
             )?;
             // The investigation keeps its key, so every copy holds the same objects.
             // One from an unencrypted vault gets a key here: the share itself is always encrypted.

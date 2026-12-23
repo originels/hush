@@ -20,6 +20,7 @@ use crate::model::*;
 use crate::shamir;
 use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
+mod account;
 #[cfg(test)]
 mod forward;
 mod gov;
@@ -27,6 +28,7 @@ mod manual;
 mod share;
 mod sign;
 mod sync;
+pub use account::{AccountInfo, AccountKey, Device};
 pub use gov::{decision_id, replay, Claim, DecisionInfo, Gov, MemberInfo, MembersView, Pending, PendingInfo, SuccessorInfo, CLAIM_DELAY_DAYS};
 pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use manual::{Incoming, ManualStatus, Stage};
@@ -210,6 +212,8 @@ pub struct Vault {
     pub author: String,
     me: Option<sign::Me>,
     sync: SyncState,
+    /// Sync was turned on or off here, not left as it comes.
+    sync_chosen: bool,
     /// Item object → its encoding-independent digest.
     digests: HashMap<Id, [u8; 32]>,
     trust: HashMap<Id, Trust>,
@@ -217,6 +221,8 @@ pub struct Vault {
     govs: HashMap<Uuid, (Option<Id>, Gov)>,
     /// The last name each key signed with, up to a head.
     signed_names: HashMap<Uuid, (Id, HashMap<String, String>)>,
+    /// Where the account is kept.
+    device: Device,
     /// For tests: the date decisions are made at.
     clock: Option<DateTime<Utc>>,
 }
@@ -230,12 +236,17 @@ pub fn info(path: &Path) -> Result<HeaderInfo> {
 }
 
 impl Vault {
-    /// A new vault, with its owner's identity (name and signing key).
+    /// A new vault, written in by the device's account.
     pub fn create(path: &Path, opts: CreateOptions) -> Result<Self> {
-        Self::create_inner(path, opts, true)
+        Self::create_on(path, opts, Device::default())
     }
 
-    fn create_inner(path: &Path, opts: CreateOptions, with_identity: bool) -> Result<Self> {
+    /// The same, with the account of this device.
+    pub fn create_on(path: &Path, opts: CreateOptions, device: Device) -> Result<Self> {
+        Self::create_inner(path, opts, Some(device))
+    }
+
+    fn create_inner(path: &Path, opts: CreateOptions, device: Option<Device>) -> Result<Self> {
         let vault_id = crypto::random_bytes::<16>();
         let (header, dek) = match &opts.credentials {
             Some(c) => {
@@ -256,13 +267,15 @@ impl Vault {
             keyring: None,
             investigations: BTreeMap::new(),
             parent: None,
+            accounts: vec![],
             identity: None,
             sync: None,
             extra: Default::default(),
         };
         let mut v = Self::assemble(store, header, dek, root, opts.author);
         v.root_dirty = true;
-        if with_identity {
+        if let Some(d) = device {
+            v.device = d.for_vault(&hex(&vault_id));
             v.ensure_identity()?;
         }
         v.write_root()?;
@@ -270,6 +283,11 @@ impl Vault {
     }
 
     pub fn open(path: &Path, unlock: Unlock, author: impl Into<String>) -> Result<Self> {
+        Self::open_on(path, unlock, author, Device::default())
+    }
+
+    /// The same, with the account of this device.
+    pub fn open_on(path: &Path, unlock: Unlock, author: impl Into<String>, device: Device) -> Result<Self> {
         let (mut store, raw, records) = Store::open(path)?;
         let header = Header::parse(&raw)?;
         let dek = if header.is_plain() {
@@ -301,6 +319,7 @@ impl Vault {
             keyring: None,
             investigations: BTreeMap::new(),
             parent: None,
+            accounts: vec![],
             identity: None,
             sync: None,
             extra: Default::default(),
@@ -363,14 +382,15 @@ impl Vault {
             }
             v.keyring = ring;
         }
-        v.load_identity()?;
-        v.load_sync()?;
         if v.is_plain() {
             let invs: Vec<Uuid> = v.root.investigations.keys().copied().collect();
             for inv in invs {
                 v.inv_codecs.insert(inv, Codec::Plain);
             }
         }
+        v.device = device.for_vault(&hex(&vault_id));
+        v.load_account()?;
+        v.old_invites();
         Ok(v)
     }
 
@@ -398,10 +418,12 @@ impl Vault {
             author,
             me: None,
             sync: SyncState::default(),
+            sync_chosen: false,
             digests: HashMap::new(),
             trust: HashMap::new(),
             govs: HashMap::new(),
             signed_names: HashMap::new(),
+            device: Device::PerVault,
             clock: None,
         }
     }

@@ -12,6 +12,7 @@ void hush_string_free(char *s);
 
 char *hush_info(const char *path);
 char *hush_strength(const char *password);
+char *hush_account(const char *request);
 
 HushVault *hush_create(const char *path, const char *name, const char *password,
                        const char *keyfile_path, const char *author, bool paranoid, bool fast_kdf);
