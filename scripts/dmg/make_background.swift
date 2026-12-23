@@ -35,14 +35,28 @@ fade.draw(in: NSBezierPath(rect: NSRect(x: 0, y: 0, width: W, height: H)), relat
 
 // Hush's mark (apps/mac/Sources/DesignSystem/HushLogo.swift), in a 100 × 100 box flipped for AppKit.
 func logo(at o: NSPoint, size s: CGFloat) {
-    func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
-        NSRect(x: o.x + x * s / 100, y: o.y + (100 - y - h) * s / 100, width: w * s / 100, height: h * s / 100)
+    let ctx = NSGraphicsContext.current!.cgContext, w: CGFloat = 6
+    ctx.saveGState(); defer { ctx.restoreGState() }
+    ctx.translateBy(x: o.x, y: o.y + s); ctx.scaleBy(x: s / 100, y: -s / 100)
+    for (from, to, box) in [(73, 42, CGRect(x: 35, y: 34.25, width: 38, height: 5.5)), (27, 58, CGRect(x: 27, y: 60.25, width: 38, height: 5.5))] as [(CGFloat, CGFloat, CGRect)] {
+        ctx.saveGState(); ctx.clip(to: box)
+        let light = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [CGColor(gray: 1, alpha: 0.12), CGColor(gray: 1, alpha: 1)] as CFArray, locations: nil)!
+        ctx.drawLinearGradient(light, start: CGPoint(x: from, y: 0), end: CGPoint(x: to, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        ctx.restoreGState()
     }
-    NSColor.white.setFill()
-    for x in [16, 70] as [CGFloat] { NSBezierPath(roundedRect: r(x, 8, 14, 84), xRadius: 7 * s / 100, yRadius: 7 * s / 100).fill() }
-    accent.setFill()
-    NSBezierPath(rect: r(30, 47, 40, 6)).fill()
-    for x in [30, 70] as [CGFloat] { NSBezierPath(ovalIn: r(x - 10, 40, 20, 20)).fill() }
+    for x in [8, 73] as [CGFloat] {
+        ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: 8, width: 19, height: 84).insetBy(dx: w / 2, dy: w / 2), cornerWidth: 9.5 - w / 2, cornerHeight: 9.5 - w / 2, transform: nil))
+        ctx.setFillColor(CGColor(srgbRed: 0x10 / 255, green: 0x11 / 255, blue: 0x14 / 255, alpha: 1))
+        ctx.setStrokeColor(CGColor(srgbRed: 0x8A / 255, green: 0x90 / 255, blue: 0x99 / 255, alpha: 1))
+        ctx.setLineWidth(w); ctx.drawPath(using: .fillStroke)
+    }
+    ctx.setFillColor(.white)
+    for (clip, y) in [(26, 27.5), (64, 53.5)] as [(CGFloat, CGFloat)] {
+        // a pill, of which only the half outside the card shows
+        ctx.saveGState(); ctx.clip(to: CGRect(x: clip, y: y, width: 10, height: 19))
+        ctx.addPath(CGPath(roundedRect: CGRect(x: clip == 26 ? 16 : 64, y: y, width: 20, height: 19), cornerWidth: 7, cornerHeight: 7, transform: nil))
+        ctx.fillPath(); ctx.restoreGState()
+    }
 }
 
 // Brand line at the top: the mark and "Hush".
