@@ -26,7 +26,7 @@ struct MembersPage: View {
                     }
                     .padding(.bottom, 10)
                 } else {
-                    EmptyState(title: "Aucune enquête ouverte", detail: "Ouvre une enquête pour voir ses membres.", symbol: "person.2")
+                    EmptyState(title: "Aucun projet ouvert", detail: "Ouvre un projet pour voir ses membres.", symbol: "person.2")
                         .frame(height: 220)
                 }
             }
@@ -43,7 +43,7 @@ struct MembersPage: View {
     // MARK: - Header
 
     private func subtitle(_ d: MembersPageData?) -> String {
-        guard let d else { return tr("Qui travaille sur cette enquête") }
+        guard let d else { return tr("Qui travaille sur ce projet") }
         let n = d.view.members.filter { $0.status == "in" }.count
         let you = d.view.myRole.map { tr(" · tu es \($0.label.lowercased())") } ?? ""
         return tr("\(n) membres") + you
@@ -67,7 +67,7 @@ struct MembersPage: View {
             if let d, canInvite(d) {
                 Button { newLink = true } label: { Label("Inviter…", systemImage: "person.badge.plus") }
                     .buttonStyle(HushButtonStyle(primary: true))
-                    .help("Crée un lien d'invitation pour cette enquête")
+                    .help("Crée un lien d'invitation pour ce projet")
             }
         }
     }
@@ -98,21 +98,21 @@ struct MembersPage: View {
     private func banners(_ d: MembersPageData) -> some View {
         if d.view.open {
             note(symbol: "info.circle", color: HushTheme.secondary,
-                 text: "Enquête d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.")
+                 text: "Projet d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.")
         }
         if let c = d.view.claim {
             let who = d.view.name(c.key)
             let when = c.effective.formatted(date: .long, time: .omitted)
             if isOwner(d) {
                 banner(color: HushTheme.amber, symbol: "exclamationmark.triangle.fill",
-                       title: "\(who) réclame l'enquête",
+                       title: "\(who) réclame le projet",
                        text: "Elle passera à \(who) le \(when) si tu ne dis rien d'ici là.") {
                     Button("Je suis toujours là") { store.stillHere() }
                         .buttonStyle(HushButtonStyle(primary: true))
                 }
             } else {
                 note(symbol: "hourglass", color: HushTheme.amber,
-                     text: "\(who) a réclamé l'enquête : elle lui reviendra le \(when) si le propriétaire ne répond pas.")
+                     text: "\(who) a réclamé le projet : il lui reviendra le \(when) si le propriétaire ne répond pas.")
             }
         }
         ForEach(d.view.pending) { p in
@@ -190,7 +190,7 @@ struct MembersPage: View {
                     }
                 }
             }
-            hint("Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit l'enquête à son prochain essai.")
+            hint("Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.")
         }
     }
 
@@ -203,13 +203,13 @@ struct MembersPage: View {
     private func membersSection(_ d: MembersPageData) -> some View {
         let inside = d.view.members.filter { $0.status == "in" }
         let gone = d.view.members.filter { $0.status != "in" }
-        return section("Dans l'enquête", count: inside.count) {
+        return section("Dans le projet", count: inside.count) {
             ForEach(inside) { m in memberRow(m, d) }
             if !gone.isEmpty {
-                HushLabel("Ne font plus partie de l'enquête").padding(.top, 8)
+                HushLabel("Ne font plus partie du projet").padding(.top, 8)
                 ForEach(gone) { m in memberRow(m, d).opacity(0.55) }
             }
-            hint("Chaque membre a une clé à lui dans cette enquête, différente de celles de ses autres enquêtes. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.")
+            hint("Chaque membre a une clé à lui dans ce projet, différente de celles de ses autres projets. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.")
         }
     }
 
@@ -293,9 +293,9 @@ struct MembersPage: View {
                                 }
                             }
                         }
-                        Button("Transmettre l'enquête…") {
-                            confirm = Confirm(title: tr("Transmettre l'enquête à \(m.handle) ?"),
-                                              message: tr("\(m.handle) devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre l'enquête."),
+                        Button("Transmettre le projet…") {
+                            confirm = Confirm(title: tr("Transmettre le projet à \(m.handle) ?"),
+                                              message: tr("\(m.handle) devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre le projet."),
                                               button: tr("Transmettre")) { store.transfer(m.key) }
                         }
                     }
@@ -334,7 +334,7 @@ struct MembersPage: View {
         }) {
             if live.isEmpty {
                 Text(canInvite(d) ? "Aucun lien en cours. Un lien laisse entrer une ou plusieurs personnes, avec le rôle que tu choisis."
-                                  : "Seuls les admins peuvent inviter dans cette enquête.")
+                                  : "Seuls les admins peuvent inviter dans ce projet.")
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
             }
             ForEach(live) { l in linkRow(l, d) }
@@ -426,13 +426,13 @@ struct MembersPage: View {
             if let r = mine(d), r != .owner, !d.view.open {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Quitter l'enquête").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+                        Text("Quitter le projet").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
                         Text("Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.")
                             .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                     }
                     Spacer()
                     Button("Quitter…") {
-                        confirm = Confirm(title: tr("Quitter l'enquête ?"), message: tr("Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation."), button: tr("Quitter")) {
+                        confirm = Confirm(title: tr("Quitter le projet ?"), message: tr("Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation."), button: tr("Quitter")) {
                             store.leave()
                         }
                     }
@@ -449,11 +449,11 @@ struct MembersPage: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Successeur").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
                     if let s = d.view.successor {
-                        Text("\(Pseudo.tagged(s.name, s.key)) pourra réclamer l'enquête après \(s.days) jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.")
+                        Text("\(Pseudo.tagged(s.name, s.key)) pourra réclamer le projet après \(s.days) jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.")
                             .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text(isOwner(d) ? "Personne. Si tu disparais, l'enquête reste sans propriétaire : désigne un successeur depuis le menu d'un membre."
+                        Text(isOwner(d) ? "Personne. Si tu disparais, le projet reste sans propriétaire : désigne un successeur depuis le menu d'un membre."
                                         : "Aucun successeur désigné.")
                             .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -468,8 +468,8 @@ struct MembersPage: View {
                     Button("Retirer") { store.setSuccessor(nil, days: 90) }.buttonStyle(HushButtonStyle())
                 }
                 if let s = d.view.successor, s.key == d.view.myKey, d.view.claim == nil {
-                    Button("Réclamer l'enquête…") {
-                        confirm = Confirm(title: tr("Réclamer l'enquête ?"), message: tr("Si le propriétaire ne donne pas de nouvelles dans les 7 jours, elle sera à toi. S'il répond, rien ne change."), button: tr("Réclamer")) {
+                    Button("Réclamer le projet…") {
+                        confirm = Confirm(title: tr("Réclamer le projet ?"), message: tr("Si le propriétaire ne donne pas de nouvelles dans les 7 jours, le projet sera à toi. S'il répond, rien ne change."), button: tr("Réclamer")) {
                             store.claimInvestigation()
                         }
                     }
@@ -510,25 +510,25 @@ struct MembersPage: View {
                 }
                 .buttonStyle(.plain).font(.system(size: 11.5, weight: .medium)).foregroundColor(HushTheme.accent)
             }
-            hint("Chaque décision est signée et part avec l'enquête : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.")
+            hint("Chaque décision est signée et part avec le projet : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.")
         }
     }
 
     private func sentence(_ a: ActInfo, _ d: MembersPageData) -> String {
         let who = { (k: String?) in k.map { d.view.name($0) } ?? "?" }
         switch a.op {
-        case "genesis": return tr("crée l'enquête")
+        case "genesis": return tr("crée le projet")
         case "admit": return tr("fait entrer \(a.key.map { k in a.name.map { Pseudo.tagged($0, k) } ?? d.view.name(k) } ?? "?") comme \(a.role?.label.lowercased() ?? tr("membre"))")
         case "set_role": return tr("fait passer \(who(a.key)) \(a.role?.label.lowercased() ?? "")")
         case "exclude": return tr("exclut \(who(a.key))")
         case "approve": return tr("accepte une exclusion")
-        case "leave": return tr("quitte l'enquête")
-        case "transfer": return tr("transmet l'enquête à \(who(a.key))")
+        case "leave": return tr("quitte le projet")
+        case "transfer": return tr("transmet le projet à \(who(a.key))")
         case "policy": return a.twoAdmins == true ? tr("exige deux admins pour exclure") : tr("n'exige plus deux admins pour exclure")
         case "successor": return a.key == nil ? tr("retire le successeur") : tr("désigne \(who(a.key)) comme successeur (\(a.days ?? 0) jours)")
         case "alive": return tr("est toujours là")
-        case "claim": return tr("réclame l'enquête")
-        case "rekey": return tr("passe à une clé propre à cette enquête")
+        case "claim": return tr("réclame le projet")
+        case "rekey": return tr("passe à une clé propre à ce projet")
         default: return a.op
         }
     }
@@ -619,7 +619,7 @@ private struct PersonaCard: View {
 
     var body: some View {
         HushCard(padding: 14) {
-            Text("Toi dans cette enquête").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+            Text("Toi dans ce projet").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
             if let me {
                 Pseudo.text(me.handle).textSelection(.enabled)
                     .font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text)
@@ -627,7 +627,7 @@ private struct PersonaCard: View {
                     .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
                     .textSelection(.enabled)
                 HStack {
-                    HushField(placeholder: "Pseudo dans cette enquête (sinon celui du coffre)", text: $name)
+                    HushField(placeholder: "Pseudo dans ce projet (sinon celui du coffre)", text: $name)
                         .onSubmit(save)
                     Text(verbatim: "#" + me.fingerprint)
                         .font(.system(size: 13, weight: .medium, design: .monospaced)).foregroundColor(HushTheme.muted)
@@ -636,7 +636,7 @@ private struct PersonaCard: View {
                         .disabled(name.trimmingCharacters(in: .whitespaces) == me.name)
                 }
             }
-            Text("Cette clé et l'adresse Tor de l'enquête ne servent qu'ici : les membres de tes autres enquêtes ne peuvent pas savoir que c'est toi.")
+            Text("Cette clé et l'adresse Tor du projet ne servent qu'ici : les membres de tes autres projets ne peuvent pas savoir que c'est toi.")
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

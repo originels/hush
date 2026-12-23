@@ -19,8 +19,8 @@ struct RenameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Renommer l'enquête").font(.system(size: 17, weight: .bold)).foregroundColor(HushTheme.text)
-            HushField(placeholder: "Titre de l'enquête", text: $title)
+            Text("Renommer le projet").font(.system(size: 17, weight: .bold)).foregroundColor(HushTheme.text)
+            HushField(placeholder: "Titre du projet", text: $title)
                 .focused($focused)
                 .onSubmit(save)
             Text("Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.")
@@ -58,7 +58,7 @@ enum InvestigationActions {
     static func confirmDelete(_ title: String) -> Bool {
         let a = NSAlert()
         a.messageText = tr("Supprimer « \(title) » ?")
-        a.informativeText = tr("L'enquête disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.")
+        a.informativeText = tr("Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.")
         a.addButton(withTitle: tr("Supprimer"))
         a.addButton(withTitle: tr("Annuler"))
         a.buttons.first?.hasDestructiveAction = true
@@ -77,7 +77,7 @@ struct InvestigationMenu: View {
             Button { rename() } label: { Label("Renommer…", systemImage: "pencil") }
             Button { share() } label: { Label("Partager…", systemImage: "square.and.arrow.up") }
             Divider()
-            Button(role: .destructive) { delete() } label: { Label("Supprimer l'enquête…", systemImage: "trash") }
+            Button(role: .destructive) { delete() } label: { Label("Supprimer le projet…", systemImage: "trash") }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
@@ -88,6 +88,6 @@ struct InvestigationMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Renommer, partager ou supprimer l'enquête")
+        .help("Renommer, partager ou supprimer le projet")
     }
 }

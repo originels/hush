@@ -573,7 +573,7 @@ fn exclude(g: &mut Gov, id: &str, key: &str, effects: &mut Vec<(String, String)>
 impl Vault {
     /// The decisions this copy holds for an investigation.
     pub fn decisions(&mut self, inv: Uuid) -> Result<Vec<Decision>> {
-        match self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.log {
+        match self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.log {
             Some(id) => self.get_json(id, kind::LOG),
             None => Ok(vec![]),
         }
@@ -581,7 +581,7 @@ impl Vault {
 
     fn store_log(&mut self, inv: Uuid, log: &Vec<Decision>) -> Result<()> {
         let id = self.put_json(Some(inv), kind::LOG, log)?;
-        let r = self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
+        let r = self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("projet".into()))?;
         r.log = Some(id);
         self.root_dirty = true;
         self.govs.remove(&inv);
@@ -609,7 +609,7 @@ impl Vault {
 
     /// The signer of the investigation's first version, and the members now.
     fn implicit(&mut self, inv: Uuid) -> Result<Vec<Seat>> {
-        let head = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.head;
+        let head = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.head;
         let mut cur: Id = head;
         loop {
             let v: Version = self.get_json(cur, kind::VERSION)?;
@@ -636,7 +636,7 @@ impl Vault {
 
     /// Who is in the investigation now, with which role.
     pub fn governance(&mut self, inv: Uuid) -> Result<Gov> {
-        let log_id = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.log;
+        let log_id = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.log;
         if let Some((l, g)) = self.govs.get(&inv) {
             if *l == log_id {
                 return Ok(g.clone());
@@ -671,7 +671,7 @@ impl Vault {
             return Ok(());
         }
         Err(Error::Refused(match me.and_then(|k| g.role(&k)) {
-            None => "tu ne fais plus partie de cette enquête".into(),
+            None => "tu ne fais plus partie de ce projet".into(),
             Some(r) => format!("ton rôle ({}) ne permet pas de faire ça", r.label()),
         }))
     }
@@ -958,7 +958,7 @@ impl Vault {
                     };
                     if (t.title != pt.title || t.status != pt.status) && !g.ever_admins.contains(k) {
                         return Err(Error::Refused(format!(
-                            "{} a renommé l'enquête sans en avoir le droit : copie refusée",
+                            "{} a renommé le projet sans en avoir le droit : copie refusée",
                             v.author
                         )));
                     }

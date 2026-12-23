@@ -17,7 +17,7 @@ active la synchronisation par Tor pour inviter quelqu'un
 c'est le coffre déjà ouvert
 ce coffre n'est pas chiffré
 ce n'est pas une invitation Hush
-cette version appartient à une autre enquête
+cette version appartient à un autre projet
 clé inconnue
 coffre indisponible
 donne au moins 6 caractères de l'identifiant de version
@@ -30,19 +30,19 @@ on ne devient pas propriétaire par un lien
 pas d'identité
 un lien sert au moins une fois, au moins un jour
 c'est ton propre coffre
-ce coffre ne fait pas partie de l'enquête
-ce coffre ne fait plus partie de cette enquête
+ce coffre ne fait pas partie du projet
+ce coffre ne fait plus partie de ce projet
 ce coffre ne synchronise pas par Tor
 l'autre appareil a répondu quelque chose d'inattendu
 l'autre appareil a une autre version de Hush
 l'autre coffre n'a pas prouvé qui il est
 la connexion a été coupée pendant l'envoi
-tu fais déjà partie de cette enquête
+tu fais déjà partie de ce projet
 tu n'as pas le droit de prendre cette décision
-tu ne fais pas partie de cette enquête
-tu ne fais plus partie de cette enquête
+tu ne fais pas partie de ce projet
+tu ne fais plus partie de ce projet
 Ce lien n'est plus valable
-Ta demande attend qu'un admin de l'enquête te laisse entrer.
+Ta demande attend qu'un admin du projet te laisse entrer.
 hors ligne pour l'instant
 la synchronisation par Tor est désactivée
 Tor n'est pas prêt
@@ -57,7 +57,7 @@ immédiat
 moins d'une seconde
 des milliers d'années
 des millions d'années et plus
-cette enquête se synchronise toute seule
+ce projet se synchronise tout seul
 écris un message pour valider
 rien à valider
 tranche d'abord les conflits

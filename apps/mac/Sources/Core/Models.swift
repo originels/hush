@@ -337,7 +337,7 @@ struct Received: Decodable, Identifiable, Sendable {
                       changed > 0 ? tr("\(changed) modifiés") : nil]
             .compactMap { $0 }.joined(separator: ", ")
         switch outcome {
-        case .new: return tr("Nouvelle enquête, \(added) éléments")
+        case .new: return tr("Nouveau projet, \(added) éléments")
         case .upToDate: return tr("Déjà à jour : rien de nouveau")
         case .fastForward: return counts.isEmpty ? tr("Mise à jour") : tr("Mise à jour : \(counts)")
         case .held: return counts.isEmpty ? tr("Des changements à récupérer") : tr("À récupérer : \(counts)")
@@ -521,7 +521,7 @@ enum Role: String, Codable, CaseIterable, Comparable, Hashable, Sendable {
         case .reader: tr("Lit et reçoit les changements, n'écrit rien.")
         case .writer: tr("Écrit, fait des points de sauvegarde, tranche les conflits.")
         case .admin: tr("Invite, change les rôles, exclut les lecteurs et rédacteurs.")
-        case .owner: tr("Tout, nomme les admins, transmet l'enquête.")
+        case .owner: tr("Tout, nomme les admins, transmet le projet.")
         }
     }
 

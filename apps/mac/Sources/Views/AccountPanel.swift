@@ -37,7 +37,7 @@ struct AccountPanel: View {
                 }
                 AccountRow(title: tr("Mon compte"), symbol: "person.crop.circle") { close(); store.showAccount = true }
                 AccountRow(title: tr("Réglages du coffre"), symbol: "gearshape", keys: "⌘ ,") { close(); store.showSettings = true }
-                AccountRow(title: tr("Rejoindre une enquête"), symbol: "person.badge.plus") { close(); join() }
+                AccountRow(title: tr("Rejoindre un projet"), symbol: "person.badge.plus") { close(); join() }
                 AccountRow(title: place.side == .left ? tr("Mettre la barre à droite") : tr("Mettre la barre à gauche"),
                            symbol: place.side == .left ? "sidebar.right" : "sidebar.left") {
                     withAnimation(HushMotion.slide) { place.side = place.side == .left ? .right : .left }

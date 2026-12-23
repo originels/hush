@@ -82,17 +82,17 @@ impl Vault {
     }
 
     fn need_lines(&self, inv: Uuid) -> Result<Lines> {
-        self.lines(inv).ok_or_else(|| Error::Invalid("cette enquête se synchronise toute seule".into()))
+        self.lines(inv).ok_or_else(|| Error::Invalid("ce projet se synchronise tout seul".into()))
     }
 
     fn set_lines(&mut self, inv: Uuid, l: Option<Lines>) -> Result<()> {
-        self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.lines = l;
+        self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.lines = l;
         self.root_dirty = true;
         Ok(())
     }
 
     fn head(&self, inv: Uuid) -> Result<Id> {
-        Ok(self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.head)
+        Ok(self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.head)
     }
 
     /// Turns manual mode on or off. On: everything up to now counts as sent, as it was automatic.

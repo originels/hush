@@ -151,7 +151,7 @@ struct ManualSwitch: View {
     var body: some View {
         let manual = store.manual?.manual ?? false
         VStack(alignment: .leading, spacing: 9) {
-            Text("Synchroniser cette enquête").font(.system(size: 12.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            Text("Synchroniser ce projet").font(.system(size: 12.5, weight: .semibold)).foregroundColor(HushTheme.text)
             Picker("", selection: Binding(get: { manual }, set: change)) {
                 Text("Automatique").tag(false)
                 Text("Manuel").tag(true)

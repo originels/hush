@@ -30,7 +30,7 @@ struct TorCard: View {
                         .textSelection(.enabled)
                 }
             }
-            Text("Les membres de tes enquêtes se synchronisent directement, de Mac à Mac, à travers Tor : personne ne voit qui parle à qui ni ce qui passe, et il n'y a aucun serveur. Les autres te joignent quand Hush est ouvert ; sinon, ils recevront tes changements à la prochaine occasion, par toi ou par un autre membre.")
+            Text("Les membres de tes projets se synchronisent directement, de Mac à Mac, à travers Tor : personne ne voit qui parle à qui ni ce qui passe, et il n'y a aucun serveur. Les autres te joignent quand Hush est ouvert ; sinon, ils recevront tes changements à la prochaine occasion, par toi ou par un autre membre.")
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if on {
@@ -74,7 +74,7 @@ struct JoinSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Rejoindre une enquête").font(.system(size: 17, weight: .semibold)).foregroundColor(HushTheme.text)
+            Text("Rejoindre un projet").font(.system(size: 17, weight: .semibold)).foregroundColor(HushTheme.text)
             if let r = result {
                 Text("« \(r.title) » — \(r.sentence)")
                     .font(.system(size: 13)).foregroundColor(HushTheme.text)

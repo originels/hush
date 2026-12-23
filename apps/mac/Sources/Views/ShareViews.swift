@@ -12,7 +12,7 @@ enum SharePanels {
     @MainActor static func askDestination(title: String) -> URL? {
         let p = NSSavePanel()
         p.title = tr("Partager « \(title) »")
-        p.message = tr("Le partage contient seulement cette enquête et son historique, fermés par un code.")
+        p.message = tr("Le partage contient seulement ce projet et son historique, fermés par un code.")
         p.nameFieldStringValue = tr("\(title) — partage.hush")
         p.allowedContentTypes = [hushType]
         p.canCreateDirectories = true
@@ -79,7 +79,7 @@ struct ShareResultSheet: View {
             VStack(alignment: .leading, spacing: 7) {
                 bullet("doc.zipper", "Le fichier : \(share.file.lastPathComponent)")
                 bullet("arrow.triangle.branch", "Donne le fichier et le code par deux chemins différents : le fichier par clé USB ou messagerie, le code de vive voix.")
-                bullet("lock", "Le code n'ouvre que ce fichier. Tes autres enquêtes et ton mot de passe ne partent pas.")
+                bullet("lock", "Le code n'ouvre que ce fichier. Tes autres projets et ton mot de passe ne partent pas.")
                 bullet("arrow.left.arrow.right", "Quand l'autre personne te renvoie un partage, « Recevoir un partage » fusionne ses changements avec les tiens.")
             }
 
@@ -169,7 +169,7 @@ struct ReceiveSheet: View {
                             .font(.system(size: 11.5)).foregroundColor(HushTheme.muted)
                     }
                 }
-                Text("Une enquête nouvelle est ajoutée à ton coffre. Une enquête que tu as déjà est fusionnée : ses changements rejoignent les tiens, rien n'est effacé.")
+                Text("Un nouveau projet est ajouté à ton coffre. Un projet que tu as déjà est fusionné : ses changements rejoignent les tiens, rien n'est effacé.")
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -248,7 +248,7 @@ struct ConflictsSheet: View {
                 .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if conflicts.isEmpty {
-                EmptyState(title: "Tout est tranché", detail: "Il n'y a plus de conflit dans cette enquête.", symbol: "checkmark.circle")
+                EmptyState(title: "Tout est tranché", detail: "Il n'y a plus de conflit dans ce projet.", symbol: "checkmark.circle")
                     .frame(height: 200)
             } else {
                 ScrollView {

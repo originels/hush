@@ -10,7 +10,7 @@ fn new_vault(path: &std::path::Path, encrypted: bool) -> Vault {
     Vault::create(
         path,
         CreateOptions {
-            name: "Mes enquêtes".into(),
+            name: "Mes projets".into(),
             credentials: encrypted.then(|| creds("correct horse battery staple")),
             kdf: KdfParams::insecure_fast(),
             author: "renard".into(),
@@ -38,7 +38,7 @@ fn create_add_save_reopen() {
         (inv, note)
     };
     let mut v = reopen(&path);
-    assert_eq!(v.name(), "Mes enquêtes");
+    assert_eq!(v.name(), "Mes projets");
     assert_eq!(v.investigations().len(), 1);
     let items = v.items(inv).unwrap();
     assert_eq!(items.len(), 3);

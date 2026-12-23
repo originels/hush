@@ -1337,8 +1337,8 @@ struct GraphView: View {
                 focused = true
             }
         } else if let p = picking {
-            GraphPicker(prompt: p == .files ? tr("Chercher un fichier") : tr("Rechercher dans l'enquête"),
-                        empty: p == .files ? tr("Aucun fichier dans cette enquête. Ajoute-les dans la page Fichiers.") : tr("Rien encore"),
+            GraphPicker(prompt: p == .files ? tr("Chercher un fichier") : tr("Rechercher dans le projet"),
+                        empty: p == .files ? tr("Aucun fichier dans ce projet. Ajoute-les dans la page Fichiers.") : tr("Rien encore"),
                         items: p == .files ? store.items.filter { $0.file != nil } : store.items) { item in
                 picking = nil
                 focused = true
@@ -1458,7 +1458,7 @@ struct GraphView: View {
         return [[
             GraphMenuEntry(title: tr("Pense-bête"), symbol: "note") { write(GraphMark(type: .sticky, x: p.x, y: p.y, w: 180, h: 130)) },
             GraphMenuEntry(title: tr("Texte"), symbol: "textformat") { write(GraphMark(type: .label, x: p.x, y: p.y - 11, w: 24, h: 22)) },
-            GraphMenuEntry(title: tr("Entité personnalisée"), symbol: "") { adding = AddPlace(at: p) },
+            GraphMenuEntry(title: tr("Nœud personnalisé"), symbol: "") { adding = AddPlace(at: p) },
             GraphMenuEntry(title: tr("Image"), symbol: "photo") { pickImages(at: p) },
         ], [
             GraphMenuEntry(title: tr("Rechercher"), symbol: "magnifyingglass") { picking = .everything },

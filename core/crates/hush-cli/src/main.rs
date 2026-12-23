@@ -10,7 +10,7 @@ use hush_core::strength;
 use hush_core::*;
 
 #[derive(Parser)]
-#[command(name = "hush", version, about = "Coffres d'enquête .hush : compressés, versionnés, chiffrés.")]
+#[command(name = "hush", version, about = "Coffres de projet .hush : compressés, versionnés, chiffrés.")]
 struct Cli {
     /// Fichier clé (second facteur).
     #[arg(long, global = true)]
@@ -43,11 +43,11 @@ enum Cmd {
     },
     /// Ce que l'en-tête dit, sans mot de passe.
     Info { file: PathBuf },
-    /// Les enquêtes du coffre.
+    /// Les projets du coffre.
     List { file: PathBuf },
-    /// Crée une enquête.
+    /// Crée un projet.
     Create { file: PathBuf, title: String },
-    /// Le contenu d'une enquête.
+    /// Le contenu d'un projet.
     Show {
         file: PathBuf,
         investigation: String,
@@ -88,14 +88,14 @@ enum Cmd {
         #[arg(short, long)]
         out: PathBuf,
     },
-    /// Point d'étape : fige l'enquête avec un message.
+    /// Version marquée : fige le projet avec un message.
     Checkpoint {
         file: PathBuf,
         investigation: String,
         #[arg(short, long)]
         message: String,
     },
-    /// L'historique d'une enquête, ou d'un seul élément.
+    /// L'historique d'un projet, ou d'un seul élément.
     Log {
         file: PathBuf,
         investigation: String,
@@ -104,7 +104,7 @@ enum Cmd {
     },
     /// Ce qui a changé depuis une version (ou entre deux).
     Diff { file: PathBuf, investigation: String, from: String, to: Option<String> },
-    /// Remet l'enquête comme à une version (sans rien effacer).
+    /// Remet le projet comme à une version (sans rien effacer).
     Restore { file: PathBuf, investigation: String, version: String },
     /// Pose un jalon sur la version actuelle.
     Tag { file: PathBuf, investigation: String, name: String },
@@ -132,7 +132,7 @@ enum Cmd {
         #[arg(long = "piece", required = true)]
         pieces: Vec<String>,
     },
-    /// Partage une enquête : l'écrit seule, avec son historique, dans un fichier fermé par un code.
+    /// Partage un projet : l'écrit seul, avec son historique, dans un fichier fermé par un code.
     Share {
         file: PathBuf,
         investigation: String,
@@ -142,7 +142,7 @@ enum Cmd {
         #[arg(long, hide = true)]
         insecure_fast_kdf: bool,
     },
-    /// Reçoit un partage : ajoute l'enquête, ou fusionne avec celle qui est déjà là.
+    /// Reçoit un partage : ajoute le projet, ou fusionne avec celui qui est déjà là.
     Receive {
         file: PathBuf,
         /// Le fichier de partage reçu.
@@ -151,7 +151,7 @@ enum Cmd {
         #[arg(long)]
         code: Option<String>,
     },
-    /// Les conflits d'une enquête, ou en tranche un.
+    /// Les conflits d'un projet, ou en tranche un.
     Conflicts {
         file: PathBuf,
         investigation: String,
@@ -164,13 +164,13 @@ enum Cmd {
         #[arg(long, requires = "item", conflicts_with = "theirs")]
         ours: bool,
     },
-    /// Ton identité : celle du coffre, ou celle d'une enquête (sa propre clé et son adresse Tor).
+    /// Ton identité : celle du coffre, ou celle d'un projet (sa propre clé et son adresse Tor).
     Identity {
         file: PathBuf,
-        /// Change le nom (la clé reste la même) : du coffre, ou de l'enquête avec --investigation.
+        /// Change le nom (la clé reste la même) : du coffre, ou du projet avec --investigation.
         #[arg(long)]
         name: Option<String>,
-        /// L'identité dans cette enquête.
+        /// L'identité dans ce projet.
         #[arg(long)]
         investigation: Option<String>,
     },
@@ -192,7 +192,7 @@ enum Cmd {
         #[arg(long, value_name = "FICHIER")]
         save: Option<PathBuf>,
     },
-    /// Les membres d'une enquête : rôles, exclusions, successeur, demandes en attente.
+    /// Les membres d'un projet : rôles, exclusions, successeur, demandes en attente.
     Members { file: PathBuf, investigation: String },
     /// Change le rôle d'un membre : lecteur, redacteur, admin.
     Role { file: PathBuf, investigation: String, who: String, role: String },
@@ -200,11 +200,11 @@ enum Cmd {
     Exclude { file: PathBuf, investigation: String, who: String },
     /// Accepte, comme second admin, une exclusion en attente (son id, ou le début de son id).
     Approve { file: PathBuf, investigation: String, decision: String },
-    /// Quitte l'enquête (le propriétaire la transmet d'abord).
+    /// Quitte le projet (le propriétaire le transmet d'abord).
     Leave { file: PathBuf, investigation: String },
-    /// Transmet l'enquête à un membre : tu deviens admin.
+    /// Transmet le projet à un membre : tu deviens admin.
     Transfer { file: PathBuf, investigation: String, who: String },
-    /// Fait entrer quelqu'un sans lien, avec sa clé pour cette enquête.
+    /// Fait entrer quelqu'un sans lien, avec sa clé pour ce projet.
     Admit {
         file: PathBuf,
         investigation: String,
@@ -222,7 +222,7 @@ enum Cmd {
         #[arg(long)]
         off: bool,
     },
-    /// Désigne qui peut réclamer l'enquête si tu ne donnes plus de nouvelles.
+    /// Désigne qui peut réclamer le projet si tu ne donnes plus de nouvelles.
     Successor {
         file: PathBuf,
         investigation: String,
@@ -231,7 +231,7 @@ enum Cmd {
         #[arg(long, default_value_t = 90)]
         days: u32,
     },
-    /// Réclame l'enquête comme successeur : elle est à toi dans 7 jours si le propriétaire ne dit rien.
+    /// Réclame le projet comme successeur : il est à toi dans 7 jours si le propriétaire ne dit rien.
     Claim { file: PathBuf, investigation: String },
     /// L'historique des décisions : entrées, rôles, exclusions…
     Decisions { file: PathBuf, investigation: String },
@@ -256,7 +256,7 @@ enum Cmd {
         #[arg(long)]
         waiting_room: bool,
     },
-    /// Les liens d'invitation d'une enquête ; en révoque ou en débloque un.
+    /// Les liens d'invitation d'un projet ; en révoque ou en débloque un.
     Links {
         file: PathBuf,
         investigation: String,
@@ -277,11 +277,11 @@ enum Cmd {
     /// Reste en ligne sur Tor pour que les autres membres puissent synchroniser (Ctrl-C pour arrêter).
     Serve {
         file: PathBuf,
-        /// Affiche une invitation dans cette enquête.
+        /// Affiche une invitation dans ce projet.
         #[arg(long)]
         invite: Option<String>,
     },
-    /// Rejoint une enquête avec une invitation reçue d'un membre.
+    /// Rejoint un projet avec une invitation reçue d'un membre.
     Join {
         file: PathBuf,
         code: String,
@@ -289,9 +289,9 @@ enum Cmd {
         #[arg(long)]
         password: bool,
     },
-    /// Synchronise une enquête avec les membres joignables par Tor.
+    /// Synchronise un projet avec les membres joignables par Tor.
     Sync { file: PathBuf, investigation: String },
-    /// Choisit comment une enquête se synchronise : toute seule, ou à la main (commit, push, pull).
+    /// Choisit comment un projet se synchronise : tout seul, ou à la main (commit, push, pull).
     Manual {
         file: PathBuf,
         investigation: String,
@@ -383,7 +383,7 @@ fn run(cli: Cli) -> Result<()> {
             };
             for r in v.receive(&share, &code)? {
                 let what = match r.outcome {
-                    Outcome::New => format!("nouvelle enquête, {} élément(s)", r.added),
+                    Outcome::New => format!("nouveau projet, {} élément(s)", r.added),
                     Outcome::UpToDate => "déjà à jour".into(),
                     Outcome::FastForward => format!("mise à jour : {} ajouté(s), {} modifié(s)", r.added, r.changed),
                     Outcome::Merged => format!("fusionnée : {} ajouté(s), {} modifié(s)", r.added, r.changed),
@@ -470,7 +470,7 @@ fn run(cli: Cli) -> Result<()> {
             let net = start_tor(&v)?;
             let results = net.sync(inv).map_err(anyhow::Error::msg)?;
             if results.is_empty() {
-                println!("Aucun autre membre joignable par Tor dans cette enquête.");
+                println!("Aucun autre membre joignable par Tor dans ce projet.");
             }
             for p in results {
                 match (p.received, p.error) {
@@ -503,7 +503,7 @@ fn run(cli: Cli) -> Result<()> {
             let inv = v.resolve_investigation(&investigation)?;
             let s = v.manual_status(inv)?;
             if !s.manual {
-                bail!("cette enquête se synchronise toute seule (hush manual --on pour changer)");
+                bail!("ce projet se synchronise tout seul (hush manual --on pour changer)");
             }
             println!("Brouillons : {}", s.pending);
             print_diff(&s.drafts);
@@ -601,7 +601,7 @@ fn run(cli: Cli) -> Result<()> {
                     let id = v.identity_for(inv)?;
                     println!("{}", id.handle);
                     println!("Empreinte : {}", id.fingerprint_long);
-                    println!("Ta clé dans cette enquête seulement : on ne peut pas la relier à tes autres enquêtes.");
+                    println!("Ta clé dans ce projet seulement : on ne peut pas la relier à tes autres projets.");
                 }
                 None => {
                     if let Some(n) = name {
@@ -610,7 +610,7 @@ fn run(cli: Cli) -> Result<()> {
                     let id = v.identity()?;
                     println!("{}", id.handle);
                     println!("Empreinte : {}", id.fingerprint_long);
-                    println!("La clé de ton compte. Chaque enquête a sa propre clé et sa propre adresse Tor (voir « hush identity --investigation »), pour qu'on ne puisse pas relier tes enquêtes entre elles.");
+                    println!("La clé de ton compte. Chaque projet a sa propre clé et sa propre adresse Tor (voir « hush identity --investigation »), pour qu'on ne puisse pas relier tes projets entre eux.");
                 }
             }
         }
@@ -639,7 +639,7 @@ fn run(cli: Cli) -> Result<()> {
                 Some(a) => {
                     println!("{}", a.identity.handle);
                     if a.needs_backup && !a.saved {
-                        println!("Tes anciennes enquêtes ont des clés que la clé de récupération ne recalcule pas : hush account --save FICHIER");
+                        println!("Tes anciens projets ont des clés que la clé de récupération ne recalcule pas : hush account --save FICHIER");
                     }
                 }
                 None => println!("Pas de compte sur cet appareil : hush account --create PSEUDO, ou --restore."),
@@ -650,7 +650,7 @@ fn run(cli: Cli) -> Result<()> {
             let inv = v.resolve_investigation(&investigation)?;
             let m = v.members_view(inv)?;
             if m.open {
-                println!("Enquête d'avant les signatures : les droits ne sont pas vérifiés.");
+                println!("Projet d'avant les signatures : les droits ne sont pas vérifiés.");
             }
             for x in &m.members {
                 let what = match (x.role, x.status) {
@@ -710,21 +710,21 @@ fn run(cli: Cli) -> Result<()> {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
             v.leave(inv)?;
-            println!("Tu as quitté l'enquête. Ta copie reste ici, en lecture ; elle ne sera plus synchronisée.");
+            println!("Tu as quitté le projet. Ta copie reste ici, en lecture ; elle ne sera plus synchronisée.");
         }
         Cmd::Transfer { file, investigation, who } => {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
             let key = v.resolve_member(inv, &who)?;
             v.transfer(inv, &key)?;
-            println!("L'enquête est à {who}. Tu restes admin.");
+            println!("Le projet est à {who}. Tu restes admin.");
         }
         Cmd::Admit { file, investigation, key, name, role } => {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
             let r = parse_role(&role)?;
             v.admit_member(inv, key.trim(), &name, r)?;
-            println!("{name} entre comme {}. Envoie-lui l'enquête (hush share) ou synchronise.", r.label());
+            println!("{name} entre comme {}. Envoie-lui le projet (hush share) ou synchronise.", r.label());
         }
         Cmd::TwoAdmins { file, investigation, on, off } => {
             let mut v = open(&file, keyfile, &author)?;
@@ -741,7 +741,7 @@ fn run(cli: Cli) -> Result<()> {
             let key = who.as_deref().map(|w| v.resolve_member(inv, w)).transpose()?;
             v.set_successor(inv, key.as_deref(), days)?;
             match who {
-                Some(w) => println!("{w} pourra réclamer l'enquête après {days} jours sans nouvelles de toi."),
+                Some(w) => println!("{w} pourra réclamer le projet après {days} jours sans nouvelles de toi."),
                 None => println!("Plus de successeur."),
             }
         }
@@ -751,7 +751,7 @@ fn run(cli: Cli) -> Result<()> {
             v.claim(inv)?;
             let c = v.members_view(inv)?.claim;
             match c {
-                Some(c) => println!("Réclamation faite : l'enquête est à toi le {} si le propriétaire ne dit rien d'ici là.", c.effective.format("%d/%m/%Y")),
+                Some(c) => println!("Réclamation faite : le projet est à toi le {} si le propriétaire ne dit rien d'ici là.", c.effective.format("%d/%m/%Y")),
                 None => println!("Réclamation faite."),
             }
         }
@@ -762,19 +762,19 @@ fn run(cli: Cli) -> Result<()> {
             let name = |k: &str| view.members.iter().find(|m| m.key == k).map(|m| m.name.clone()).unwrap_or_else(|| fingerprint(k));
             for d in v.decision_log(inv)? {
                 let what = match &d.act {
-                    Act::Genesis { .. } => "crée l'enquête".to_string(),
+                    Act::Genesis { .. } => "crée le projet".to_string(),
                     Act::Admit { name: n, role, .. } => format!("fait entrer {n} comme {}", role.label()),
                     Act::SetRole { key, role } => format!("{} devient {}", name(key), role.label()),
                     Act::Exclude { key } => format!("exclut {}", name(key)),
                     Act::Approve { .. } => "accepte une exclusion".into(),
-                    Act::Leave => "quitte l'enquête".into(),
-                    Act::Transfer { key } => format!("transmet l'enquête à {}", name(key)),
+                    Act::Leave => "quitte le projet".into(),
+                    Act::Transfer { key } => format!("transmet le projet à {}", name(key)),
                     Act::Policy { two_admins } => format!("deux admins pour exclure : {}", yes(*two_admins)),
                     Act::Successor { key: Some(k), days } => format!("désigne {} comme successeur ({days} jours)", name(k)),
                     Act::Successor { key: None, .. } => "retire le successeur".into(),
                     Act::Alive => "toujours là".into(),
-                    Act::Claim => "réclame l'enquête".into(),
-                    Act::Rekey { .. } => "passe à une clé propre à l'enquête".into(),
+                    Act::Claim => "réclame le projet".into(),
+                    Act::Rekey { .. } => "passe à une clé propre au projet".into(),
                 };
                 let state = match d.state {
                     "applied" => "",
@@ -846,7 +846,7 @@ fn run(cli: Cli) -> Result<()> {
             if let Some(q) = accept {
                 let r = find(&q, &v)?;
                 v.accept_request(&r.link, &r.key)?;
-                println!("{} peut entrer : l'enquête lui arrive à son prochain essai.", r.name);
+                println!("{} peut entrer : le projet lui arrive à son prochain essai.", r.name);
             } else if let Some(q) = refuse {
                 let r = find(&q, &v)?;
                 v.refuse_request(&r.link, &r.key)?;
@@ -881,7 +881,7 @@ fn run(cli: Cli) -> Result<()> {
             let mut v = open(&file, keyfile, &author)?;
             let u = v.create_investigation(&title)?;
             v.save()?;
-            println!("Enquête créée : {title} ({})", &u.to_string()[..8]);
+            println!("Projet créé : {title} ({})", &u.to_string()[..8]);
         }
         Cmd::Show { file, investigation, json } => {
             let mut v = open(&file, keyfile, &author)?;
@@ -970,7 +970,7 @@ fn run(cli: Cli) -> Result<()> {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
             let id = v.checkpoint(inv, message)?;
-            println!("Point d'étape {}", id.short());
+            println!("Version marquée {}", id.short());
         }
         Cmd::Log { file, investigation, item } => {
             let mut v = open(&file, keyfile, &author)?;
@@ -1047,7 +1047,7 @@ fn run(cli: Cli) -> Result<()> {
             let inv = v.resolve_investigation(&investigation)?;
             let ver = v.resolve_version(inv, &version)?;
             let id = v.restore(inv, ver)?;
-            println!("Enquête restaurée (nouvelle version {}). Rien n'a été effacé.", id.short());
+            println!("Projet restauré (nouvelle version {}). Rien n'a été effacé.", id.short());
         }
         Cmd::Tag { file, investigation, name } => {
             let mut v = open(&file, keyfile, &author)?;
@@ -1130,7 +1130,7 @@ fn print_diff(d: &hush_core::Diff) {
 
 fn outcome(r: &Received) -> String {
     let mut s = match r.outcome {
-        Outcome::New => format!("nouvelle enquête, {} élément(s)", r.added),
+        Outcome::New => format!("nouveau projet, {} élément(s)", r.added),
         Outcome::UpToDate => "déjà à jour".into(),
         Outcome::FastForward => format!("mise à jour : {} ajouté(s), {} modifié(s)", r.added, r.changed),
         Outcome::Merged => format!("fusionnée : {} ajouté(s), {} modifié(s)", r.added, r.changed),

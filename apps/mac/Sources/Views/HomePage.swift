@@ -19,14 +19,14 @@ struct HomePage: View {
                     Label("Rejoindre", systemImage: "person.badge.plus")
                 }
                 .buttonStyle(HushButtonStyle())
-                .help("Rejoindre une enquête avec une invitation reçue d'un membre")
+                .help("Rejoindre un projet avec une invitation reçue d'un membre")
                 Button {
                     receiving = SharePanels.askShare()
                 } label: {
                     Label("Recevoir un partage", systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(HushButtonStyle())
-                .help("Ajoute une enquête qu'on t'a partagée, ou fusionne ses changements avec la tienne")
+                .help("Ajoute un projet qu'on t'a partagé, ou fusionne ses changements avec le tien")
                 Button { store.showAccount = true } label: {
                     Label("Mon compte", systemImage: "person.crop.circle")
                 }
@@ -43,12 +43,12 @@ struct HomePage: View {
         }) {
             if store.investigations.isEmpty {
                 VStack(spacing: 18) {
-                    EmptyState(title: "Aucune enquête pour l'instant",
-                               detail: "Une enquête rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient.",
+                    EmptyState(title: "Aucun projet pour l'instant",
+                               detail: "Un projet rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient.",
                                symbol: "folder.badge.plus")
                         .frame(height: 220)
                     HStack(spacing: 8) {
-                        HushField(placeholder: "Titre de la première enquête", text: $title)
+                        HushField(placeholder: "Titre du premier projet", text: $title)
                             .frame(width: 280)
                             .onSubmit(create)
                         Button("Créer", action: create).buttonStyle(HushButtonStyle(primary: true))
@@ -71,7 +71,7 @@ struct HomePage: View {
                                     Button("Renommer…") { renaming = Renaming(id: inv.uuid, title: inv.title) }
                                     Button("Partager…") { share(inv) }
                                     Divider()
-                                    Button("Supprimer l'enquête…", role: .destructive) { confirmDelete(inv) }
+                                    Button("Supprimer le projet…", role: .destructive) { confirmDelete(inv) }
                                 }
                         }
                     }
@@ -92,7 +92,7 @@ struct HomePage: View {
     private var count: String {
         switch store.investigations.count {
         case 0: return tr("Ton coffre est prêt.")
-        default: return tr("\(store.investigations.count) enquêtes.")
+        default: return tr("\(store.investigations.count) projets.")
         }
     }
 
@@ -115,7 +115,7 @@ struct HomePage: View {
     }
 }
 
-/// First tile of the grid: a dashed "+ Nouvelle enquête" that turns into a title field.
+/// First tile of the grid: a dashed "+ Nouveau projet" that turns into a title field.
 private struct NewInvestigationCard: View {
     @Binding var naming: Bool
     @Binding var title: String
@@ -127,8 +127,8 @@ private struct NewInvestigationCard: View {
         Group {
             if naming {
                 VStack(alignment: .leading, spacing: 10) {
-                    HushLabel("Nouvelle enquête")
-                    HushField(placeholder: "Titre de l'enquête", text: $title)
+                    HushLabel("Nouveau projet")
+                    HushField(placeholder: "Titre du projet", text: $title)
                         .focused($focused)
                         .onSubmit(create)
                         .onExitCommand { naming = false; title = "" }
@@ -145,7 +145,7 @@ private struct NewInvestigationCard: View {
                 Button { withAnimation(HushMotion.snap) { naming = true } } label: {
                     VStack(spacing: 8) {
                         Image(systemName: "plus").font(.system(size: 18, weight: .semibold))
-                        Text("Nouvelle enquête").font(.system(size: 13, weight: .semibold))
+                        Text("Nouveau projet").font(.system(size: 13, weight: .semibold))
                     }
                     .foregroundColor(hover ? HushTheme.text : HushTheme.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

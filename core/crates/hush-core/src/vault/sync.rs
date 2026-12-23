@@ -231,7 +231,7 @@ impl Vault {
     /// Returns the link's id; its code is in [`Vault::links`].
     pub fn create_link(&mut self, inv: Uuid, o: LinkOptions) -> Result<String> {
         if !self.root.investigations.contains_key(&inv) {
-            return Err(Error::NotFound("enquête".into()));
+            return Err(Error::NotFound("projet".into()));
         }
         if o.role == Role::Owner {
             return Err(Error::Invalid("on ne devient pas propriétaire par un lien".into()));
@@ -532,7 +532,7 @@ pub fn sync_with_password<S: Read + Write>(
         match &ask {
             Ask::Investigation(inv) if v.root.investigations.contains_key(inv) => {
                 if v.my_role(*inv)?.is_none() && !v.governance(*inv)?.open {
-                    return Err(Error::Refused("tu ne fais plus partie de cette enquête".into()));
+                    return Err(Error::Refused("tu ne fais plus partie de ce projet".into()));
                 }
                 v.ensure_persona(*inv)?;
                 v.keep_alive(*inv)?;
@@ -577,7 +577,7 @@ pub fn sync_with_password<S: Read + Write>(
             }
             let v = lock(vault)?;
             if joining.is_some() && v.root.investigations.contains_key(&investigation) && v.key_for(investigation) != Some(key.clone()) {
-                return Err(Error::Refused("tu fais déjà partie de cette enquête".into()));
+                return Err(Error::Refused("tu fais déjà partie de ce projet".into()));
             }
             let sig = v.sign_as(&key, &client_says(&their_nonce, investigation, &theirs))?;
             drop(v);
@@ -601,7 +601,7 @@ pub fn sync_with_password<S: Read + Write>(
             // their decisions first (a change of key, someone let in…), then: are they still in?
             v.merge_log(inv, their_log)?;
             if !v.governance(inv)?.can(Some(&theirs), Role::Reader) {
-                return Err(Error::Refused("ce coffre ne fait pas partie de l'enquête".into()));
+                return Err(Error::Refused("ce coffre ne fait pas partie du projet".into()));
             }
         }
         have
@@ -640,15 +640,15 @@ pub fn serve_peer_at<S: Read + Write>(vault: &Mutex<Vault>, mut s: S, door: Door
                     Door::Vault => v.legacy_door(*inv),
                 };
                 if !at_its_door || !v.root.investigations.contains_key(inv) {
-                    return Err(Error::Refused("tu ne fais pas partie de cette enquête".into()));
+                    return Err(Error::Refused("tu ne fais pas partie de ce projet".into()));
                 }
                 // decisions they know and we may not (their change of key, for one)
                 v.merge_log(*inv, log)?;
                 if !v.governance(*inv)?.can(Some(&key), Role::Reader) {
-                    return Err(Error::Refused("tu ne fais pas partie de cette enquête".into()));
+                    return Err(Error::Refused("tu ne fais pas partie de ce projet".into()));
                 }
                 if v.my_role(*inv)?.is_none() && !v.governance(*inv)?.open {
-                    return Err(Error::Refused("ce coffre ne fait plus partie de cette enquête".into()));
+                    return Err(Error::Refused("ce coffre ne fait plus partie de ce projet".into()));
                 }
                 // answer as we are known there: with the vault's old key at the old door until
                 // the investigation has a face of its own
@@ -698,7 +698,7 @@ pub fn serve_peer_at<S: Read + Write>(vault: &Mutex<Vault>, mut s: S, door: Door
     match entered {
         Ok(true) => {}
         Ok(false) => {
-            send(&mut s, &Msg::Waiting { message: "Ta demande attend qu'un admin de l'enquête te laisse entrer.".into() })?;
+            send(&mut s, &Msg::Waiting { message: "Ta demande attend qu'un admin du projet te laisse entrer.".into() })?;
             return Ok(None);
         }
         Err(e) => return refuse(&mut s, e),

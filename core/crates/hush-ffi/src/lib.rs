@@ -197,7 +197,7 @@ pub extern "C" fn hush_create(
         let vault = Vault::create_on(
             Path::new(&p),
             CreateOptions {
-                name: text(name)?.unwrap_or_else(|| "Mes enquêtes".into()),
+                name: text(name)?.unwrap_or_else(|| "Mes projets".into()),
                 credentials: credentials(text(password)?, text(keyfile_path)?)?,
                 kdf,
                 author: text(author)?.unwrap_or_else(|| "moi".into()),

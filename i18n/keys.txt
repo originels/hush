@@ -1,14 +1,14 @@
  · tu es %@
 %@ : %@, avec %@
 %@ Donne-lui tes 4 caractères pour qu'il te reconnaisse, puis réessaie.
-%@ a réclamé l'enquête : elle lui reviendra le %@ si le propriétaire ne répond pas.
+%@ a réclamé le projet : il lui reviendra le %@ si le propriétaire ne répond pas.
 %@ attend en salle d'attente.
-%@ devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre l'enquête.
+%@ devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre le projet.
 %@ est venu · %@
 %@ garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.
 %@ par %@
-%@ pourra réclamer l'enquête après %lld jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.
-%@ réclame l'enquête
+%@ pourra réclamer le projet après %lld jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.
+%@ réclame le projet
 %@ veut exclure %@
 %@ · %lld personnes · jusqu'au %@
 %@ · %lld/%lld utilisés · %@
@@ -17,7 +17,6 @@
 %lld ajoutés
 %lld ans
 %lld conflits à trancher : vous avez modifié la même chose tous les deux.
-%lld enquêtes.
 %lld fichiers
 %lld heures
 %lld jours
@@ -28,6 +27,7 @@
 %lld modifiés
 %lld pages
 %lld personnes
+%lld projets.
 %lld sur %lld
 %lld versions
 %lld éléments
@@ -55,7 +55,7 @@ Afficher les détails
 Afficher les détails cachés
 Agrandir
 Ajout
-Ajoute une enquête qu'on t'a partagée, ou fusionne ses changements avec la tienne
+Ajoute un projet qu'on t'a partagé, ou fusionne ses changements avec le tien
 Ajouter au graphe
 Ajouter au rapport
 Ajouter des fichiers
@@ -79,18 +79,18 @@ Attribution
 Aucun autre membre joignable par Tor pour l'instant.
 Aucun changement depuis ta dernière validation.
 Aucun fichier
-Aucun fichier dans cette enquête. Ajoute-les dans la page Fichiers.
+Aucun fichier dans ce projet. Ajoute-les dans la page Fichiers.
 Aucun lien en cours. Un lien laisse entrer une ou plusieurs personnes, avec le rôle que tu choisis.
+Aucun projet ouvert
+Aucun projet pour l'instant
 Aucun successeur désigné.
 Aucune connexion pour l'instant. Le chemin apparaît à la première synchronisation avec un autre membre.
-Aucune enquête ouverte
-Aucune enquête pour l'instant
 Auteur
 Automatique
 Autre
 Autre champ…
 Avant : %@ · %@, %@
-Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit l'enquête à son prochain essai.
+Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.
 Badge
 Bannière
 Banque
@@ -100,7 +100,7 @@ Biographie
 Bleu
 Bonjour %@
 Boîte postale
-C'est ton compte, écrit en lettres. Sur un autre appareil, entre cette clé : Hush recalcule le même compte. Tes enquêtes, elles, sont dans tes fichiers .hush : gardes-en une copie.
+C'est ton compte, écrit en lettres. Sur un autre appareil, entre cette clé : Hush recalcule le même compte. Tes projets, eux, sont dans tes fichiers .hush : gardes-en une copie.
 Cacher
 Cacher la mini-carte
 Cacher sur la carte
@@ -116,11 +116,11 @@ Ce lien a un mot de passe
 Ce lien n'est plus valable
 Ce que la flèche veut dire
 Ce que tu as changé
-Ce qui a été retiré de l'enquête reste récupérable.
+Ce qui a été retiré du projet reste récupérable.
 Centrer sur le graphe
 Certificat SSL
 Cet élément n'existe plus.
-Cette clé et l'adresse Tor de l'enquête ne servent qu'ici : les membres de tes autres enquêtes ne peuvent pas savoir que c'est toi.
+Cette clé et l'adresse Tor du projet ne servent qu'ici : les membres de tes autres projets ne peuvent pas savoir que c'est toi.
 Cette image ne peut pas être lue.
 Cette version a été modifiée après avoir été signée, ou la signature n'est pas celle de son auteur.
 Change ce que tu veux, puis enregistre.
@@ -130,8 +130,8 @@ Changer de pseudo garde la même clé : les 4 caractères ne changent pas et tes
 Changer la photo
 Changer le mot de passe
 Changer le pseudo
-Chaque décision est signée et part avec l'enquête : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.
-Chaque membre a une clé à lui dans cette enquête, différente de celles de ses autres enquêtes. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.
+Chaque décision est signée et part avec le projet : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.
+Chaque membre a une clé à lui dans ce projet, différente de celles de ses autres projets. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.
 Chaque personne attend que tu la laisses entrer.
 Chaque relais ne connaît que le précédent et le suivant. Ton côté s'arrête au point de rendez-vous ; l'autre membre y arrive par trois relais à lui, que personne ne voit. Tor change de chemin régulièrement.
 Chercher les nouveautés
@@ -146,7 +146,7 @@ Choisis ce que tu sais. Ce qui reste vide est ignoré.
 Choisis des fichiers ou des dossiers, ou glisse-les sur la page
 Choisis le fichier .hush qu'on t'a donné.
 Choisis un autre nom : c'est le fichier du coffre ouvert.
-Choisis une enquête
+Choisis un projet
 Cible
 Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
@@ -192,7 +192,7 @@ Coupe Tor et la synchronisation : plus rien n'est partagé avec les autres membr
 Création
 Création et loisirs
 Création…
-Crée un lien d'invitation pour cette enquête
+Crée un lien d'invitation pour ce projet
 Créer
 Créer le code de secours
 Créer le coffre
@@ -200,7 +200,7 @@ Créer le lien
 Créer mon compte
 Créer un nouveau compte
 DNS inverse
-Dans l'enquête
+Dans le projet
 Date
 Date d'expiration
 Date de création
@@ -248,12 +248,9 @@ En ligne, en attente des autres membres.
 En pause : pas de Wi‑Fi
 Encore une fois
 Enfants
-Enquête d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.
-Enquêtes.hush
 Enregistrements MX
 Enregistrer
 Entité
-Entité personnalisée
 Entre ta clé de récupération : Hush recalcule ton compte sur ce Mac, sans fichier ni serveur.
 Entreprise, association ou groupe
 Entreprises et véhicules
@@ -308,13 +305,13 @@ Historique des décisions
 Hiérarchie horizontale
 Hiérarchie verticale
 Hors ligne
-Hush suit la langue du Mac, sauf si tu en choisis une ici. Les enquêtes, elles, restent dans la langue où elles ont été écrites.
+Hush suit la langue du Mac, sauf si tu en choisis une ici. Les projets, eux, restent dans la langue où ils ont été écrits.
 Hébergeur
 Identifiant
 Identité
 Il faut l'accord d'un second admin ou du propriétaire.
 Il n'existe aucun moyen de récupérer un mot de passe oublié. Après la création, crée un code de secours dans Réglages.
-Il n'y a plus de conflit dans cette enquête.
+Il n'y a plus de conflit dans ce projet.
 Image
 Inscrit sur
 Inverser
@@ -332,11 +329,9 @@ Joignable par Tor : %@
 Kilométrage
 L'adresse d'un portefeuille
 L'autre coffre n'a rien envoyé.
-L'enquête disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
-L'enquête redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
 La corbeille est vide
 La nouvelle langue s'affiche au prochain lancement. Le coffre ouvert est enregistré et verrouillé.
-La sauvegarde n'est utile que si tu en as fait une : elle ramène ta photo et les clés de tes anciennes enquêtes.
+La sauvegarde n'est utile que si tu en as fait une : elle ramène ta photo et les clés de tes anciens projets.
 La synchronisation par Tor sera activée : le lien ne marche que pendant que Hush est ouvert.
 La synchronisation par Tor sera activée pour ce coffre.
 Laisser entrer
@@ -345,21 +340,23 @@ Langue du système
 Le Markdown mis en forme, ou son texte brut
 Le VIN : 17 caractères
 Le chemin par Tor
-Le code n'ouvre que ce fichier. Tes autres enquêtes et ton mot de passe ne partent pas.
+Le code n'ouvre que ce fichier. Tes autres projets et ton mot de passe ne partent pas.
 Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire.
 Le fichier : %@
 Le hash d'un fichier ou d'un mot de passe
 Le même pour tous tes coffres. Il reste sur ce Mac : il n'est dans aucun fichier .hush.
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
-Le partage contient seulement cette enquête et son historique, fermés par un code.
+Le partage contient seulement ce projet et son historique, fermés par un code.
+Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
+Le projet redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
 Le tableau est vide
 Le temps d'un aller-retour à travers trois relais Tor
 Lecteur
-Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque enquête, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes enquêtes entre elles.
+Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque projet, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes projets entre eux.
 Les autres ont tout ce que tu as validé, ou l'auront dès qu'ils se connectent.
 Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
-Les membres de tes enquêtes se synchronisent directement, de Mac à Mac, à travers Tor : personne ne voit qui parle à qui ni ce qui passe, et il n'y a aucun serveur. Les autres te joignent quand Hush est ouvert ; sinon, ils recevront tes changements à la prochaine occasion, par toi ou par un autre membre.
+Les membres de tes projets se synchronisent directement, de Mac à Mac, à travers Tor : personne ne voit qui parle à qui ni ce qui passe, et il n'y a aucun serveur. Les autres te joignent quand Hush est ouvert ; sinon, ils recevront tes changements à la prochaine occasion, par toi ou par un autre membre.
 Lien
 Lien du profil
 Lien prêt
@@ -378,7 +375,7 @@ Marque et modèle
 Masquer la valeur
 Masquer son historique
 Membres
-Mes enquêtes
+Mes projets
 Messageries
 Mettre en avant
 Mettre en favori
@@ -411,7 +408,7 @@ Musique
 Métadonnées
 Nationalité
 Navigateur
-Ne font plus partie de l'enquête
+Ne font plus partie du projet
 Ne plus être successeur
 Nom
 Nom affiché
@@ -440,8 +437,8 @@ Nouveau coffre…
 Nouveau lien d'invitation
 Nouveau lien…
 Nouveau mot de passe
-Nouvelle enquête
-Nouvelle enquête, %lld éléments
+Nouveau projet
+Nouveau projet, %lld éléments
 Nouvelle entité
 Numéro MMSI
 Numéro d'entreprise
@@ -452,12 +449,13 @@ Numéro de dossier
 Numéro de série
 Numéro de vol
 Numéro du document
+Nœud personnalisé
 Opérateur
 Organisation
-Ou crée-en une avec le + de la barre latérale.
+Ou crée-en un avec le + de la barre latérale.
 Ouverture…
+Ouvre un projet pour voir ses membres.
 Ouvre une copie avec son app. La copie est effacée à la fermeture de Hush.
-Ouvre une enquête pour voir ses membres.
 Ouvrir
 Ouvrir avec son app
 Ouvrir dans le navigateur
@@ -485,7 +483,7 @@ Personnalisé / autre
 Personne d'autre à synchroniser pour l'instant.
 Personne ne peut le lire sans le mot de passe.
 Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres.
-Personne. Si tu disparais, l'enquête reste sans propriétaire : désigne un successeur depuis le menu d'un membre.
+Personne. Si tu disparais, le projet reste sans propriétaire : désigne un successeur depuis le menu d'un membre.
 Photo de profil
 Pièce jointe
 Plaque
@@ -505,6 +503,8 @@ Prendre celle de %@
 Preuve
 Prix
 Produit touché
+Projet d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.
+Projets.hush
 Propriétaire
 Propriété
 Protection renforcée (1 Gio de mémoire, ouverture plus lente)
@@ -512,16 +512,16 @@ Protocole
 Prénom
 Prêt à partir. Personne n'est joignable : ça partira dès qu'un membre se connecte.
 Pseudo
-Pseudo dans cette enquête (sinon celui du coffre)
+Pseudo dans ce projet (sinon celui du coffre)
 Publications
 Qu'est-ce que tu ajoutes ?
 Quand l'autre personne te renvoie un partage, « Recevoir un partage » fusionne ses changements avec les tiens.
 Quartier
 Quelqu'un, par son nom
-Qui travaille sur cette enquête
+Qui travaille sur ce projet
 Quitter
-Quitter l'enquête
-Quitter l'enquête ?
+Quitter le projet
+Quitter le projet ?
 Quitter…
 Ranger
 Rangées serrées
@@ -529,7 +529,7 @@ Rapport
 Recevoir
 Recevoir un partage
 Rechercher
-Rechercher dans l'enquête
+Rechercher dans le projet
 Recherche…
 Rectangle
 Redémarrer
@@ -537,8 +537,8 @@ Redémarrer Hush ?
 Refuser
 Registrar
 Rejoindre
-Rejoindre une enquête
-Rejoindre une enquête avec une invitation reçue d'un membre
+Rejoindre un projet
+Rejoindre un projet avec une invitation reçue d'un membre
 Relier deux cartes
 Relier la carte
 Relier la pièce jointe
@@ -546,8 +546,8 @@ Relier à
 Remarque
 Renommage
 Renommer
-Renommer l'enquête
-Renommer, partager ou supprimer l'enquête
+Renommer le projet
+Renommer, partager ou supprimer le projet
 Renommer…
 Repasser en automatique
 Repasser en automatique ?
@@ -566,7 +566,7 @@ Revenir à cette version ?
 Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans ton compte, le reste est effacé à la fermeture.
 Rien de nouveau chez les autres membres.
 Rien encore
-Rien n'a été retiré de cette enquête.
+Rien n'a été retiré de ce projet.
 Rien n'est partagé avec les autres membres.
 Rien trouvé
 Rouge
@@ -574,8 +574,8 @@ Règles et identité
 Récents
 Réception…
 Réclamer
-Réclamer l'enquête ?
-Réclamer l'enquête…
+Réclamer le projet ?
+Réclamer le projet…
 Récupère les changements des membres joignables par Tor, et leur donne les tiens
 Récupère un autre compte sur ce Mac. Celui-ci y reste gardé : sa clé de récupération le ramène.
 Récupération
@@ -612,8 +612,8 @@ Serveurs DNS
 Seul le propriétaire change cette règle
 Seule la première case est obligatoire. Tu pourras tout changer ensuite.
 Seulement les 6 à 8 premiers chiffres
-Seuls les admins peuvent inviter dans cette enquête.
-Si le propriétaire ne donne pas de nouvelles dans les 7 jours, elle sera à toi. S'il répond, rien ne change.
+Seuls les admins peuvent inviter dans ce projet.
+Si le propriétaire ne donne pas de nouvelles dans les 7 jours, le projet sera à toi. S'il répond, rien ne change.
 Signature vérifiée : cette version n'a pas changé depuis que son auteur l'a écrite.
 Signe distinctif
 Site web
@@ -627,7 +627,7 @@ Style
 Style copié
 Successeur
 Supprimer
-Supprimer l'enquête…
+Supprimer le projet…
 Supprimer « %@ » ?
 Surligneur
 Surnom
@@ -635,7 +635,7 @@ Synchronisation
 Synchronisation par Tor
 Synchronisation…
 Synchroniser
-Synchroniser cette enquête
+Synchroniser ce projet
 Synchronisé
 Système
 Sécurité
@@ -644,7 +644,7 @@ Sélectionner les résultats
 Séparés par des virgules
 Ta clé de récupération suffit pour tes clés. Cette sauvegarde ajoute ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
 Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
-Ta demande attend qu'un admin de l'enquête te laisse entrer.
+Ta demande attend qu'un admin du projet te laisse entrer.
 Ta photo reste sur ce Mac : les autres membres ne la voient pas.
 Ta version
 Taille
@@ -652,20 +652,20 @@ Taille d'origine
 Taille du fichier
 Tape ou colle un e-mail, un téléphone, un nom…
 Technologies
-Tes anciennes enquêtes ont des clés que ta clé de récupération ne recalcule pas. Cette sauvegarde les garde, avec ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
+Tes anciens projets ont des clés que ta clé de récupération ne recalcule pas. Cette sauvegarde les garde, avec ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
 Tes brouillons
 Tes brouillons et ce que tu n'as pas encore envoyé partiront chez les autres membres.
 Tes changements partent et arrivent tout seuls.
-Tes enquêtes, rangées, reliées et gardées secrètes.
+Tes projets, rangés, reliés et gardés secrets.
 Texte
 Titre
-Titre de l'enquête
 Titre de la note
-Titre de la première enquête
+Titre du premier projet
+Titre du projet
 Titre, résumé ou étiquettes modifiés
 Titulaire
 Toi
-Toi dans cette enquête
+Toi dans ce projet
 Ton coffre est prêt.
 Ton compte reste sur ce Mac, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur.
 Ton identité
@@ -681,12 +681,12 @@ Tout montrer
 Tout sélectionner
 Tout voir
 Tout voir (%lld)
-Tout, nomme les admins, transmet l'enquête.
+Tout, nomme les admins, transmet le projet.
 Tracer un cadre
 Transactions
 Transmettre
-Transmettre l'enquête à %@ ?
-Transmettre l'enquête…
+Transmettre le projet à %@ ?
+Transmettre le projet…
 Travail et outils
 Trois morceaux, deux suffisent pour rouvrir le coffre si tu oublies ton mot de passe. Donne chaque morceau à une personne de confiance différente.
 Trop de mots de passe faux : le lien s'est bloqué. Débloque-le si c'était bien la bonne personne.
@@ -709,7 +709,9 @@ Un mot de passe trouvé dans une fuite
 Un nom de domaine
 Un nom pour retrouver cet état, par exemple « rapport-client ».
 Un nom utilisé sur un ou plusieurs sites
+Un nouveau projet est ajouté à ton coffre. Un projet que tu as déjà est fusionné : ses changements rejoignent les tiens, rien n'est effacé.
 Un numéro, avec son indicatif
+Un projet rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient.
 Un second admin devra l'accepter. %@ garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.
 Un serveur visible sur Internet, avec son port
 Une adresse IPv4 ou IPv6
@@ -717,8 +719,6 @@ Une adresse e-mail
 Une adresse, une ville ou un point sur la carte
 Une base ou un fichier qui a fuité
 Une courte note, par exemple comment tu le sais
-Une enquête nouvelle est ajoutée à ton coffre. Une enquête que tu as déjà est fusionnée : ses changements rejoignent les tiens, rien n'est effacé.
-Une enquête rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient.
 Une machine ou un sous-domaine
 Une phrase de 6 mots ou plus
 Une plaque d'immatriculation
@@ -760,15 +760,15 @@ carte bancaire
 ce Mac
 ce coffre demande aussi : %@
 ce coffre n'est pas chiffré
-ce coffre ne fait pas partie de l'enquête
-ce coffre ne fait plus partie de cette enquête
+ce coffre ne fait pas partie du projet
+ce coffre ne fait plus partie de ce projet
 ce coffre ne synchronise pas par Tor
 ce fichier n'est pas un coffre Hush
 ce fichier n'est pas une sauvegarde de compte Hush
 ce n'est pas une invitation Hush
+ce projet se synchronise tout seul
 cette clé n'ouvre pas cette sauvegarde
-cette enquête se synchronise toute seule
-cette version appartient à une autre enquête
+cette version appartient à un autre projet
 chiffré
 choisis par l'autre membre
 clé de récupération illisible : vérifie que tu l'as recopiée en entier
@@ -781,7 +781,7 @@ compte illisible
 connaît
 correct
 crypto
-crée l'enquête
+crée le projet
 des milliers d'années
 des millions d'années et plus
 document en ligne
@@ -854,7 +854,7 @@ par « %@ » · %@
 pas d'identité
 pas de Wi‑Fi
 pas de compte sur cet appareil
-passe à une clé propre à cette enquête
+passe à une clé propre à ce projet
 personne
 photo illisible
 photo trop lourde
@@ -864,13 +864,13 @@ point de rendez-vous
 possède
 pseudo
 publié sur
-quitte l'enquête
+quitte le projet
 refusée
 relais
 relais inconnu
 retire le successeur
 rien à valider
-réclame l'enquête
+réclame le projet
 résout vers
 résout vers, possède, a écrit…
 révoqué
@@ -884,13 +884,13 @@ successeur
 supprimé
 toi
 tranche d'abord les conflits
-transmet l'enquête à %@
+transmet le projet à %@
 très faible
 très fort
-tu fais déjà partie de cette enquête
+tu fais déjà partie de ce projet
 tu n'as pas le droit de prendre cette décision
-tu ne fais pas partie de cette enquête
-tu ne fais plus partie de cette enquête
+tu ne fais pas partie de ce projet
+tu ne fais plus partie de ce projet
 téléphone
 un lien sert au moins une fois, au moins un jour
 un membre
@@ -911,7 +911,7 @@ véhicule
 Échange avec les autres membres…
 École
 Écrire un texte
-Écrit cette enquête seule dans un fichier fermé par un code, pour la donner à quelqu'un
+Écrit ce projet seul dans un fichier fermé par un code, pour le donner à quelqu'un
 Écrit, fait des points de sauvegarde, tranche les conflits.
 Écrite avant que Hush signe les versions.
 Étendre aux voisins

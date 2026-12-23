@@ -102,7 +102,7 @@ struct Sidebar: View {
                        alert: membersWaiting, open: open, selected: store.page == .members) { store.page = .members }
             if let data = store.current {
                 SidebarRow(title: tr("Partager"), symbol: "square.and.arrow.up", open: open) { share(data) }
-                    .help("Écrit cette enquête seule dans un fichier fermé par un code, pour la donner à quelqu'un")
+                    .help("Écrit ce projet seul dans un fichier fermé par un code, pour le donner à quelqu'un")
             }
             separator
             if let m = store.manual, m.manual { changesRow(m) }

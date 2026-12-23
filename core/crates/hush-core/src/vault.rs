@@ -538,7 +538,7 @@ impl Vault {
     /// An investigation by uuid, uuid prefix, title, or a unique part of its title.
     pub fn resolve_investigation(&self, query: &str) -> Result<Uuid> {
         let all = self.root.investigations.iter().map(|(u, r)| (*u, r.title.clone())).collect();
-        pick(query, all, "enquête", "enquêtes")
+        pick(query, all, "projet", "projets")
     }
 
     pub fn create_investigation(&mut self, title: impl Into<String>) -> Result<Uuid> {
@@ -611,7 +611,7 @@ impl Vault {
 
     /// Takes the investigation out of the vault. Its objects go at the next clean-up.
     pub fn delete_investigation(&mut self, inv: Uuid) -> Result<()> {
-        self.root.investigations.remove(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
+        self.root.investigations.remove(&inv).ok_or_else(|| Error::NotFound("projet".into()))?;
         self.work.remove(&inv);
         self.root_dirty = true;
         Ok(())
@@ -631,10 +631,10 @@ impl Vault {
             Some(v) => v,
             None => {
                 self.save()?;
-                self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.head
+                self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.head
             }
         };
-        let r = self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
+        let r = self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("projet".into()))?;
         r.tags.insert(name.into(), head);
         self.root_dirty = true;
         Ok(())
@@ -990,7 +990,7 @@ impl Vault {
     pub fn tree_at(&mut self, inv: Uuid, version: Id) -> Result<Tree> {
         let v: Version = self.get_json(version, kind::VERSION)?;
         if v.investigation != inv {
-            return Err(Error::Invalid("cette version appartient à une autre enquête".into()));
+            return Err(Error::Invalid("cette version appartient à un autre projet".into()));
         }
         self.get_json(v.tree, kind::TREE)
     }
@@ -1097,7 +1097,7 @@ impl Vault {
 
     fn load(&mut self, inv: Uuid) -> Result<&mut Work> {
         if !self.work.contains_key(&inv) {
-            let head = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound(format!("enquête {inv}")))?.head;
+            let head = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound(format!("projet {inv}")))?.head;
             let v: Version = self.get_json(head, kind::VERSION)?;
             let tree: Tree = self.get_json(v.tree, kind::TREE)?;
             self.work.insert(inv, Work { tree, head: Some(head), actions: vec![] });
@@ -1110,7 +1110,7 @@ impl Vault {
         self.ensure_persona(inv)?;
         self.enlist(inv)?;
         let (tree, head, actions) = {
-            let w = self.work.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
+            let w = self.work.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?;
             (w.tree.clone(), w.head, w.actions.clone())
         };
         let mut parents: Vec<Id> = head.into_iter().chain(extra_parent).collect();
@@ -1215,7 +1215,7 @@ impl Vault {
     fn codec(&self, scope: Option<Uuid>) -> Result<&Codec> {
         match scope {
             None => Ok(&self.vcodec),
-            Some(u) => self.inv_codecs.get(&u).ok_or_else(|| Error::NotFound(format!("clé de l'enquête {u}"))),
+            Some(u) => self.inv_codecs.get(&u).ok_or_else(|| Error::NotFound(format!("clé du projet {u}"))),
         }
     }
 
@@ -1332,8 +1332,8 @@ fn refs_aad(vault_id: &[u8; 16], at: u64) -> Vec<u8> {
 }
 
 fn decode_key(s: &str) -> Result<Key> {
-    let v = zeroize::Zeroizing::new(B64.decode(s).map_err(|_| Error::Corrupt("clé d'enquête illisible".into()))?);
-    let arr: [u8; 32] = v.as_slice().try_into().map_err(|_| Error::Corrupt("clé d'enquête de mauvaise taille".into()))?;
+    let v = zeroize::Zeroizing::new(B64.decode(s).map_err(|_| Error::Corrupt("clé de projet illisible".into()))?);
+    let arr: [u8; 32] = v.as_slice().try_into().map_err(|_| Error::Corrupt("clé de projet de mauvaise taille".into()))?;
     Ok(zeroize::Zeroizing::new(arr))
 }
 

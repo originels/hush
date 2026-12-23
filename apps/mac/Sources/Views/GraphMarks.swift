@@ -324,7 +324,7 @@ struct GraphToolbar: View {
 
     private var menu: some View {
         VStack(alignment: .leading, spacing: 2) {
-            GraphMenuRow(title: tr("Entité personnalisée"), symbol: "", key: "") { open = false; addEntity() }
+            GraphMenuRow(title: tr("Nœud personnalisé"), symbol: "", key: "") { open = false; addEntity() }
             GraphMenuRow(title: tr("Pièce jointe"), symbol: "paperclip", key: "") { open = false; attach() }
             ForEach(GraphTool.more, id: \.self) { t in
                 GraphMenuRow(title: t.title, symbol: t == .box ? "square" : (t == .oval ? "circle" : "highlighter"), key: String(t.key).uppercased()) {

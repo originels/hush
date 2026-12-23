@@ -50,7 +50,7 @@ struct LanguageCard: View {
                 LanguagePicker().labelsHidden().fixedSize()
                 Spacer()
             }
-            Text("Hush suit la langue du Mac, sauf si tu en choisis une ici. Les enquêtes, elles, restent dans la langue où elles ont été écrites.")
+            Text("Hush suit la langue du Mac, sauf si tu en choisis une ici. Les projets, eux, restent dans la langue où ils ont été écrits.")
                 .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

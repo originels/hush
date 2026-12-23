@@ -47,7 +47,7 @@ struct WelcomeView: View {
             HushLogo(size: 72)
             VStack(spacing: 6) {
                 Text("Hush").font(.system(size: 30, weight: .bold)).tracking(-0.6).foregroundColor(HushTheme.text)
-                Text("Tes enquêtes, rangées, reliées et gardées secrètes.")
+                Text("Tes projets, rangés, reliés et gardés secrets.")
                     .font(.system(size: 13))
                     .foregroundColor(HushTheme.secondary)
             }
@@ -102,7 +102,7 @@ struct WelcomeView: View {
 
     private func newVault() {
         let p = NSSavePanel()
-        p.nameFieldStringValue = tr("Enquêtes.hush")
+        p.nameFieldStringValue = tr("Projets.hush")
         p.allowedContentTypes = [UTType(filenameExtension: "hush") ?? .data]
         if p.runModal() == .OK, let u = p.url {
             try? FileManager.default.removeItem(at: u)
@@ -265,7 +265,7 @@ struct CreateVaultView: View {
                 }
             }
             HushLabel("Nom")
-            HushField(placeholder: "Mes enquêtes", text: $name)
+            HushField(placeholder: "Mes projets", text: $name)
 
             Toggle(isOn: $encrypt) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -320,7 +320,7 @@ struct CreateVaultView: View {
             do {
                 let h = try VaultHandle.create(
                     at: url,
-                    name: name.isEmpty ? tr("Mes enquêtes") : name,
+                    name: name.isEmpty ? tr("Mes projets") : name,
                     password: encrypt ? password : nil,
                     keyfile: nil,
                     author: author,

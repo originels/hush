@@ -38,7 +38,8 @@ On tutoie en français ; les autres langues gardent le ton direct de l'app (angl
 | Français | English | Español | Português (BR) | Deutsch | Türkçe | Русский | العربية | فارسی | 简体中文 |
 |---|---|---|---|---|---|---|---|---|---|
 | coffre | vault | bóveda | cofre | Tresor | kasa | хранилище | خزنة | گاوصندوق | 保险库 |
-| enquête | investigation | investigación | investigação | Recherche | soruşturma | расследование | تحقيق | پرونده | 调查 |
+| projet | project | proyecto | projeto | Projekt | proje | проект | مشروع | پروژه | 项目 |
+| nœud personnalisé | custom node | nodo personalizado | nó personalizado | eigener Knoten | özel düğüm | свой узел | عقدة مخصصة | گره دلخواه | 自定义节点 |
 | élément | item | elemento | item | Eintrag | öğe | элемент | عنصر | مورد | 条目 |
 | carte | card | tarjeta | cartão | Karte | kart | карточка | بطاقة | کارت | 卡片 |
 | flèche (entre deux cartes) | arrow | flecha | seta | Pfeil | ok | стрелка | سهم | پیکان | 箭头 |

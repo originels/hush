@@ -67,7 +67,7 @@ struct RestoreAccountForm: View {
                     .buttonStyle(HushButtonStyle(primary: true))
                     .disabled(empty)
             }
-            Text("La sauvegarde n'est utile que si tu en as fait une : elle ramène ta photo et les clés de tes anciennes enquêtes.")
+            Text("La sauvegarde n'est utile que si tu en as fait une : elle ramène ta photo et les clés de tes anciens projets.")
                 .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             if let failure {
@@ -178,7 +178,7 @@ struct IdentityCard: View {
                 Text("Ta photo reste sur ce Mac : les autres membres ne la voient pas.")
                     .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque enquête, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes enquêtes entre elles.")
+                Text("Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque projet, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes projets entre eux.")
                     .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -214,7 +214,7 @@ struct AccountKeyCard: View {
     var body: some View {
         HushCard(padding: 16) {
             HushLabel("Clé de récupération")
-            Text("C'est ton compte, écrit en lettres. Sur un autre appareil, entre cette clé : Hush recalcule le même compte. Tes enquêtes, elles, sont dans tes fichiers .hush : gardes-en une copie.")
+            Text("C'est ton compte, écrit en lettres. Sur un autre appareil, entre cette clé : Hush recalcule le même compte. Tes projets, eux, sont dans tes fichiers .hush : gardes-en une copie.")
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let key {
@@ -277,7 +277,7 @@ struct AccountBackupCard: View {
         HushCard(padding: 16) {
             HushLabel("Sauvegarde du compte")
             Text(needed
-                ? "Tes anciennes enquêtes ont des clés que ta clé de récupération ne recalcule pas. Cette sauvegarde les garde, avec ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre."
+                ? "Tes anciens projets ont des clés que ta clé de récupération ne recalcule pas. Cette sauvegarde les garde, avec ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre."
                 : "Ta clé de récupération suffit pour tes clés. Cette sauvegarde ajoute ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.")
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)

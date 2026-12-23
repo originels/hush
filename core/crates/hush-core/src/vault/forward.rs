@@ -61,7 +61,7 @@ fn newer(v: &mut Vault, inv: Uuid, item: Uuid, on_tree: impl FnOnce(&mut Value),
 /// An investigation with two linked items, then the unknown fields of a newer version.
 fn setup(dir: &Path) -> (Vault, Uuid, Uuid, Uuid) {
     let mut a = vault(&dir.join("a.hush"), "renard");
-    let inv = a.create_investigation("Enquête").unwrap();
+    let inv = a.create_investigation("Projet").unwrap();
     let x = a.add_item(inv, NewItem::text("un", "1")).unwrap();
     let y = a.add_item(inv, NewItem::text("deux", "2")).unwrap();
     a.link(inv, x, y, "vers").unwrap();

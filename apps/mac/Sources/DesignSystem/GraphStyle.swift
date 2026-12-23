@@ -60,7 +60,7 @@ extension Item {
     var isCustom: Bool { kind == .entity && (entityType == nil || entityType?.lowercased() == "autre") }
 
     /// The type as the graph writes it.
-    var shownType: String { isCustom ? tr("Entité personnalisée") : typeLabel }
+    var shownType: String { isCustom ? tr("Nœud personnalisé") : typeLabel }
 
     /// The details that have a value.
     var known: [Field] { (fields ?? []).filter { !$0.value.isEmpty } }

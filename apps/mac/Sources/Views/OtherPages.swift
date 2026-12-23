@@ -213,7 +213,7 @@ private struct VersionRow: View {
     private func confirmRestore() {
         let a = NSAlert()
         a.messageText = tr("Revenir à cette version ?")
-        a.informativeText = tr("L'enquête redevient comme le \(version.date.formatted(date: .long, time: .shortened)). Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.")
+        a.informativeText = tr("Le projet redevient comme le \(version.date.formatted(date: .long, time: .shortened)). Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.")
         a.addButton(withTitle: tr("Revenir"))
         a.addButton(withTitle: tr("Annuler"))
         if a.runModal() == .alertFirstButtonReturn { store.restore(version.id) }
@@ -281,9 +281,9 @@ struct TrashPage: View {
 
     var body: some View {
         let trash = store.current?.trash ?? []
-        PageFrame(title: tr("Corbeille"), subtitle: tr("Ce qui a été retiré de l'enquête reste récupérable.")) {
+        PageFrame(title: tr("Corbeille"), subtitle: tr("Ce qui a été retiré du projet reste récupérable.")) {
             if trash.isEmpty {
-                EmptyState(title: "La corbeille est vide", detail: "Rien n'a été retiré de cette enquête.", symbol: "trash")
+                EmptyState(title: "La corbeille est vide", detail: "Rien n'a été retiré de ce projet.", symbol: "trash")
             } else {
                 ScrollView {
                     VStack(spacing: 4) {

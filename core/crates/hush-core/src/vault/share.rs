@@ -117,7 +117,7 @@ impl Vault {
     /// The same, up to the version `at` (none: the current one).
     pub(super) fn share_at(&mut self, inv: Uuid, at: Option<Id>, dest: &Path, kdf: KdfParams) -> Result<String> {
         self.save()?;
-        let mut r = self.root.investigations.get(&inv).cloned().ok_or_else(|| Error::NotFound("enquête".into()))?;
+        let mut r = self.root.investigations.get(&inv).cloned().ok_or_else(|| Error::NotFound("projet".into()))?;
         if let Some(id) = at {
             // the title and status of that version: the current ones may be drafts
             let t = self.tree_at(inv, id)?;
@@ -321,7 +321,7 @@ impl Vault {
             }
             let v: Version = src.get_json(id, kind::VERSION)?;
             if v.investigation != inv {
-                return Err(Error::Corrupt("une version appartient à une autre enquête".into()));
+                return Err(Error::Corrupt("une version appartient à un autre projet".into()));
             }
             stack.push((id, true));
             for p in v.parents.iter().rev() {
@@ -363,7 +363,7 @@ impl Vault {
                 let v: Version = serde_json::from_slice(&data)?;
                 std::iter::once(v.tree).chain(v.parents).collect()
             }
-            other => return Err(Error::Corrupt(format!("objet inattendu dans une enquête ({other})"))),
+            other => return Err(Error::Corrupt(format!("objet inattendu dans un projet ({other})"))),
         };
         for i in needed {
             self.copy_object(src, inv, i, map, same)?;
@@ -401,7 +401,7 @@ impl Vault {
     }
 
     fn merge_into(&mut self, inv: Uuid, theirs: Id) -> Result<Received> {
-        let ours = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.head;
+        let ours = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.head;
         let j = self.join(inv, ours, theirs)?;
         match j.received.outcome {
             Outcome::FastForward => self.move_head(inv, theirs)?,
@@ -420,7 +420,7 @@ impl Vault {
     /// Makes a version the current one.
     pub(super) fn move_head(&mut self, inv: Uuid, to: Id) -> Result<()> {
         let t = self.tree_at(inv, to)?;
-        let r = self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
+        let r = self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("projet".into()))?;
         r.head = to;
         r.title = t.title;
         r.status = t.status;

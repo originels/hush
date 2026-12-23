@@ -25,7 +25,7 @@ struct InvestigationPage: View {
             }
             .sheet(isPresented: $resolving) { ConflictsSheet() }
         } else {
-            EmptyState(title: "Choisis une enquête", detail: "Ou crée-en une avec le + de la barre latérale.")
+            EmptyState(title: "Choisis un projet", detail: "Ou crée-en un avec le + de la barre latérale.")
         }
     }
 }
