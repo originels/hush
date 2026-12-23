@@ -154,44 +154,6 @@ extension HushHero where Trailing == EmptyView {
     }
 }
 
-/// Pill tabs, the active one in white (Nook's HubSegmentedTabs).
-struct PillTabs<Tab: Hashable>: View {
-    let tabs: [(Tab, LocalizedStringKey, String)]
-    @Binding var selection: Tab
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(tabs.map { PillTab(tab: $0.0, label: $0.1, symbol: $0.2) }, id: \.tab) { t in
-                let (tab, label, symbol) = (t.tab, t.label, t.symbol)
-                let active = selection == tab
-                Button {
-                    withAnimation(HushMotion.snap) { selection = tab }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold))
-                        Text(label).font(.system(size: 11.5, weight: active ? .semibold : .medium))
-                    }
-                    .foregroundColor(active ? HushTheme.onPrimary : HushTheme.body)
-                    .padding(.horizontal, 11)
-                    .frame(height: 28)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(active ? HushTheme.text : Color.white.opacity(0.045)))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(active ? Color.clear : Color.white.opacity(0.08), lineWidth: 0.75))
-                }
-                .buttonStyle(.plain)
-            }
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-private struct PillTab<Tab: Hashable> {
-    let tab: Tab
-    let label: LocalizedStringKey
-    let symbol: String
-}
-
 /// The lock of the open file: blue when encrypted, amber and open when not.
 struct LockBadge: View {
     let encrypted: Bool

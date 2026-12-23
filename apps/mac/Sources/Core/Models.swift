@@ -125,8 +125,18 @@ struct Tree: Decodable {
     let links: [GraphLink]
     let layout: [UUID: Point]?
     let members: [Member]
+    /// What is drawn on the graph beside the cards.
+    let board: [GraphMark]
+    /// The cards made larger or smaller by hand.
+    let cardSizes: [UUID: CGSize]
+    /// How the values of a card are shown, by detail name (« » for a link's address).
+    let faces: [UUID: [String: ValueFace]]
+    /// The cards hidden, locked, or shown although they are in a folder.
+    let flags: [UUID: CardFlags]
+    /// The note that gathers what is added to the report.
+    let report: UUID?
 
-    enum CodingKeys: String, CodingKey { case uuid, title, status, summary, tags, created, links, layout, members }
+    enum CodingKeys: String, CodingKey { case uuid, title, status, summary, tags, created, links, layout, members, board }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -138,6 +148,16 @@ struct Tree: Decodable {
         created = try c.decode(Date.self, forKey: .created)
         links = try c.decodeIfPresent([GraphLink].self, forKey: .links) ?? []
         members = try c.decodeIfPresent([Member].self, forKey: .members) ?? []
+        let drawn = (try c.decodeIfPresent([String: LenientMark].self, forKey: .board) ?? [:]).values.compactMap(\.mark)
+        cardSizes = Dictionary(drawn.compactMap { m in m.type == .size ? m.item.map { ($0, CGSize(width: m.w, height: m.h)) } : nil },
+                               uniquingKeysWith: { a, _ in a })
+        faces = Dictionary(drawn.compactMap { m in m.type == .faces ? m.item.map { ($0, m.faces ?? [:]) } : nil },
+                           uniquingKeysWith: { a, _ in a })
+        flags = Dictionary(drawn.compactMap { m in m.type == .flags ? m.item.map { ($0, m.flags ?? CardFlags()) } : nil },
+                           uniquingKeysWith: { a, _ in a })
+        report = drawn.first { $0.type == .report }?.item
+        board = drawn.filter(\.isDrawn)
+            .sorted { $0.z == $1.z ? $0.id < $1.id : $0.z < $1.z }
         // JSON object keys are uuid strings
         let raw = try c.decodeIfPresent([String: Point].self, forKey: .layout) ?? [:]
         layout = Dictionary(uniqueKeysWithValues: raw.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
@@ -363,6 +383,7 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
             case "link": tr("Lien")
             case "unlink": tr("Lien retiré")
             case "move": tr("Déplacement")
+            case "draw": tr("Dessin")
             case "relabel": tr("Flèche renommée")
             case "reverse": tr("Flèche inversée")
             case "rename": tr("Renommage")

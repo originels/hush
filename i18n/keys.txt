@@ -33,6 +33,7 @@
 %lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder.
 (vide)
 3 relais cachés
+Abonnés
 Accepter l'exclusion
 Active la synchronisation par Tor dans les réglages du coffre
 Active la synchronisation par Tor dans les réglages du coffre.
@@ -40,33 +41,55 @@ Activer Tor
 Admin
 Adresse
 Adresse IP
-Adresse du lien
+Adresse ou nom du lieu
+Afficher la mini-carte
+Afficher les détails
+Afficher les détails cachés
+Agrandir
 Ajout
 Ajoute une enquête qu'on t'a partagée, ou fusionne ses changements avec la tienne
-Ajoute une note, un lien, une entité, ou glisse des fichiers ici.
-Ajouter : %@
+Ajouter au graphe
+Ajouter au rapport
+Ajouter des fichiers
 Ajouter l'entité
-Ajouter la note
-Ajouter le lien
 Ajouter un détail
-Ajouter une carte reliée…
 Ajouté
+Ajouté au rapport
 Alertes
+Algorithme
 Ambre
 Annuler
+Annuler cette modification
+Année
 Aperçu
+Arbre en cercle
 Arrêtée
+Attribution
 Aucun autre membre joignable par Tor pour l'instant.
 Aucun fichier
+Aucun fichier dans cette enquête. Ajoute-les dans la page Fichiers.
 Aucun lien en cours. Un lien laisse entrer une ou plusieurs personnes, avec le rôle que tu choisis.
 Aucun successeur désigné.
 Aucune connexion pour l'instant. Le chemin apparaît à la première synchronisation avec un autre membre.
 Aucune enquête ouverte
 Aucune enquête pour l'instant
+Auteur
+Autre
 Autre champ…
+Avant : %@ · %@, %@
 Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit l'enquête à son prochain essai.
+Badge
+Banque
+Barre
+Biographie
 Bleu
 Bonjour %@
+Cacher
+Cacher la mini-carte
+Cacher sur la carte
+Cadre
+Carte d'identité, passeport ou permis
+Carte verrouillée
 Ce code n'ouvre pas ce partage. Vérifie-le avec la personne qui te l'a donné.
 Ce coffre n'est pas chiffré : quelqu'un qui copie le fichier pourrait aussi copier ta clé et signer à ta place.
 Ce fichier est trop gros pour un aperçu.
@@ -75,6 +98,7 @@ Ce lien n'est plus valable
 Ce que la flèche veut dire
 Ce qui a été retiré de l'enquête reste récupérable.
 Ce qui a été établi
+Centrer sur le graphe
 Cet élément n'existe plus.
 Cette clé et l'adresse Tor de l'enquête ne servent qu'ici : les membres de tes autres enquêtes ne peuvent pas savoir que c'est toi.
 Cette enquête
@@ -89,36 +113,48 @@ Chaque membre a une clé à lui dans cette enquête, différente de celles de se
 Chaque personne attend que tu la laisses entrer.
 Chaque relais ne connaît que le précédent et le suivant. Ton côté s'arrête au point de rendez-vous ; l'autre membre y arrive par trois relais à lui, que personne ne voit. Tor change de chemin régulièrement.
 Chaque version que tu écris est signée avec une clé créée sur ce Mac et gardée dans le coffre. Les autres membres voient ton nom suivi de ces 4 caractères ; pour être sûrs que c'est toi, comparez l'empreinte complète de vive voix.
-Chaque élément ajouté prend sa place ici, à sa date.
+Chercher un fichier
 Chiffrer le coffre
 Chiffré
 Choisir
 Choisir le fichier clé…
 Choisis ce que tu sais. Ce qui reste vide est ignoré.
+Choisis des fichiers ou des dossiers, ou glisse-les sur la page
 Choisis le fichier .hush qu'on t'a donné.
 Choisis un autre nom : c'est le fichier du coffre ouvert.
 Choisis une enquête
-Chronologie
 Cible
-Clic : sélectionner  ·  double-clic : ouvrir, ou ajouter dans le vide  ·  ● glisser : relier  ·  ⌫ : supprimer
 Clic : sélectionner la flèche · double-clic : la modifier
+Clique pour modifier
+Clique sur la carte à relier à « %@ »
 Close
 Code
 Code de secours partagé
 Code du partage
+Code postal
 Coffre Hush
 Colle deux morceaux du code de secours.
 Colle l'invitation qu'un membre t'a envoyée. Elle commence par « hush: ».
+Coller le style
 Compressé et versionné, mais lisible par quiconque a le fichier.
+Compte ou organisation
+Compte ou page
+Compte, groupe ou canal
 Comptes trouvés
 Conflit tranché
 Conflits
 Connexion au réseau Tor…
 Connexion par Tor… (jusqu'à une minute)
 Connexion à Tor
+Contact
+Contenu copié
+Coordonnées
 Copie le lien d'invitation, à envoyer par un canal sûr
 Copier
+Copier le contenu
 Copier le lien
+Copier le nom
+Copier le style
 Copié
 Corbeille
 Couleur
@@ -136,17 +172,24 @@ Date d'expiration
 Date de création
 Date de naissance
 Depuis cette version :
+Dernière apparition
 Dernière nouvelle du propriétaire : %@
 Description (facultative)
+Dessin
+Dessiner
 Deux admins pour exclure
-Disposer les cartes automatiquement selon leurs liens
+Dirigeant
 Donne le fichier et le code par deux chemins différents : le fichier par clé USB ou messagerie, le code de vive voix.
+Données exposées
 Dossier
 Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
 Débloquer
 Décision %@, signée par %@
 Déjà à jour : rien de nouveau
+Délivrable
+Délivré le
 Déplacement
+Déplacer la vue
 Désactiver Tor
 Désigner comme successeur
 Détails
@@ -155,7 +198,9 @@ Déverrouiller
 E-mail
 Effacer
 Elle passera à %@ le %@ si tu ne dis rien d'ici là.
+Ellipse
 Employeur
+Empreinte (hash)
 En attente du Wi‑Fi pour synchroniser.
 En cours
 En ligne
@@ -165,8 +210,12 @@ En pause : pas de Wi‑Fi
 Encore une fois
 Enquête d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.
 Enquêtes.hush
+Enregistrements MX
 Enregistrer
 Entité
+Entité personnalisée
+Entreprise, association ou groupe
+Entreprises et véhicules
 Entrée pour ajouter · Échap pour annuler
 Envoie-le par un canal sûr (Signal, en main propre), et le mot de passe par un autre. Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres.
 Envoie-le par un canal sûr (Signal, en main propre). Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres.
@@ -176,6 +225,7 @@ Exclure
 Exclure %@ ?
 Exclure %@…
 Exporter…
+FAI
 Fermer
 Fermer (Espace ou Échap)
 Fermer (les changements sont enregistrés)
@@ -191,36 +241,48 @@ Flèche
 Flèche inversée
 Flèche renommée
 Fonction
+Fournisseur
 Fuites de données
 Fuseau horaire
 Fusion
 Fusionnée avec ta version
 Fusionnée avec ta version : %@
 Garder la mienne
-Glisse des fichiers ou des dossiers sur l'enquête : ils sont découpés, compressés et chiffrés dans le coffre.
+Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
+Glisse pour agrandir la carte, double-clic pour sa taille d'origine
 Glisse vers une carte pour les relier, ou dans le vide pour créer une carte reliée
+Grand
 Graphe
+Gravité
+Grille
 Gris
 Historique
 Historique des décisions
+Hiérarchie horizontale
+Hiérarchie verticale
 Hors ligne
 Hush suit la langue du Mac, sauf si tu en choisis une ici. Les enquêtes, elles, restent dans la langue où elles ont été écrites.
 Hébergeur
+Identifiant
+Identité
 Il faut l'accord d'un second admin ou du propriétaire.
 Il n'existe aucun moyen de récupérer un mot de passe oublié. Après la création, crée un code de secours dans Réglages.
 Il n'y a plus de conflit dans cette enquête.
 Image
+Inscrit sur
 Inverser
 Invitation
 Invite, change les rôles, exclut les lecteurs et rédacteurs.
 Inviter…
+Isoler ses liens
 J'ai mon mot de passe
 Je suis toujours là
+Jetable
 Joignable par Tor : %@
+L'adresse d'un portefeuille
 L'autre coffre n'a rien envoyé.
 L'enquête disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
 L'enquête redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
-La chronologie est vide
 La corbeille est vide
 La nouvelle langue s'affiche au prochain lancement. Le coffre ouvert est enregistré et verrouillé.
 La synchronisation par Tor sera activée : le lien ne marche que pendant que Hush est ouvert.
@@ -229,14 +291,17 @@ Laisser entrer
 Langue
 Langue du système
 Le Markdown mis en forme, ou son texte brut
+Le VIN : 17 caractères
 Le chemin par Tor
 Le code n'ouvre que ce fichier. Tes autres enquêtes et ton mot de passe ne partent pas.
 Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire.
 Le fichier : %@
+Le hash d'un fichier ou d'un mot de passe
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
 Le partage contient seulement cette enquête et son historique, fermés par un code.
 Le tableau est vide
 Lecteur
+Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
 Les membres de tes enquêtes se synchronisent directement, de Mac à Mac, à travers Tor : personne ne voit qui parle à qui ni ce qui passe, et il n'y a aucun serveur. Les autres te joignent quand Hush est ouvert ; sinon, ils recevront tes changements à la prochaine occasion, par toi ou par un autre membre.
 Lien
@@ -245,23 +310,32 @@ Lien prêt
 Lien retiré
 Liens
 Liens d'invitation
+Liens de « %@ »
 Lieu
-Liste
 Lit et reçoit les changements, n'écrit rien.
 Majuscules, espaces et tirets n'ont pas d'importance.
 Marque
+Marque et modèle
+Masquer la valeur
 Masquer son historique
 Membres
 Mes enquêtes
 Mettre en avant
+Mettre en favori
 Mettre à la corbeille
+Mini-carte
 Mise en forme
 Mise à jour
 Mise à jour : %@
 Modification
+Modifier
+Modifier le texte
+Modifié le
+Modifié · %lld
 Modèle
 Moins
 Montrer dans le Finder
+Montrer les cachées · %lld
 Mot de passe
 Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak.
 Mot de passe du lien
@@ -270,19 +344,28 @@ Nationalité
 Ne font plus partie de l'enquête
 Ne plus être successeur
 Nom
+Nom affiché
 Nom complet
+Nom copié
+Nom d'hôte
 Nom dans cette enquête (sinon celui du coffre)
+Nom de famille
+Nom de l'organisation
+Nom de la fuite
 Nom du champ
 Nom du coffre
+Nom du compte
 Nom du lien (pour toi)
+Nom ou identifiant d'un compte
+Nom sur cette carte
 Nom, domaine, adresse…
+Nombre de lignes
 Non chiffré
 Note
 Note-les maintenant : ils ne seront plus jamais affichés.
 Notes
 Nouveau coffre
 Nouveau coffre…
-Nouveau lien
 Nouveau lien d'invitation
 Nouveau lien…
 Nouveau mot de passe
@@ -290,9 +373,11 @@ Nouvel essai dans une minute.
 Nouvelle enquête
 Nouvelle enquête, %lld éléments
 Nouvelle entité
-Nouvelle note
 Numéro d'entreprise
+Numéro de châssis
+Numéro du document
 Opérateur
+Organisation
 Ou crée-en une avec le + de la barre latérale.
 Ouverture…
 Ouvre une copie avec son app. La copie est effacée à la fermeture de Hush.
@@ -300,6 +385,8 @@ Ouvre une enquête pour voir ses membres.
 Ouvrir
 Ouvrir avec son app
 Ouvrir dans le navigateur
+Ouvrir le fichier
+Ouvrir le lien
 Ouvrir le lien dans le navigateur
 Ouvrir un coffre…
 Ouvrir…
@@ -314,32 +401,49 @@ Parti
 Pas d'aperçu pour ce type de fichier.
 Passer %@
 Pays
+Pense-bête
+Personnalisé
+Personnalisé / autre
 Personne ne peut le lire sans le mot de passe.
 Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres.
 Personne. Si tu disparais, l'enquête reste sans propriétaire : désigne un successeur depuis le menu d'un membre.
+Pièce jointe
 Plaque
 Plateformes
+Plus
 Plus de types
 Plus tard
+Point clé
 Point d'étape
+Ports ouverts
 Poser
 Poser un jalon
 Poser un jalon…
+Poser un pense-bête
+Première apparition
 Prendre celle de %@
+Produit touché
 Propriétaire
 Propriété
 Protection renforcée (1 Gio de mémoire, ouverture plus lente)
+Prénom
 Pseudo
 Qu'est-ce que tu ajoutes ?
 Quand l'autre personne te renvoie un partage, « Recevoir un partage » fusionne ses changements avec les tiens.
+Quelqu'un, par son nom
 Qui travaille sur cette enquête
 Quitter
 Quitter l'enquête
 Quitter l'enquête ?
 Quitter…
 Ranger
+Rangées serrées
+Rapport
 Recevoir
 Recevoir un partage
+Rechercher
+Rechercher dans l'enquête
+Rectangle
 Redémarrer
 Redémarrer Hush ?
 Refuser
@@ -347,6 +451,8 @@ Registrar
 Rejoindre
 Rejoindre une enquête
 Rejoindre une enquête avec une invitation reçue d'un membre
+Relier deux cartes
+Relier la carte
 Relier à
 Renommage
 Renommer
@@ -355,16 +461,19 @@ Renommer, partager ou supprimer l'enquête
 Renommer…
 Reprend la synchronisation par Tor avec les autres membres
 Retirer
+Retirer des favoris
 Retirer l'étoile
 Retirer un lien
 Retour
 Revenir
+Revenir à 100 %
 Revenir à cette version
 Revenir à cette version ?
 Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans le coffre, le reste est effacé à la fermeture.
 Rien encore
 Rien n'a été retiré de cette enquête.
 Rien n'est partagé avec les autres membres.
+Rien trouvé
 Rouge
 Règles et identité
 Récents
@@ -376,9 +485,15 @@ Récupère les changements des membres joignables par Tor, et leur donne les tie
 Récupération
 Récupérer
 Rédacteur
+Réduire
 Réessayer
 Réglages du coffre
 Réseau
+Réseau informatique
+Réseaux sociaux
+Résultat précédent
+Résultat suivant
+Rétablir
 Révoquer
 Révoquer « %@ » ?
 Rôle
@@ -388,32 +503,43 @@ Sera reliée à la carte d'origine · Entrée pour ajouter
 Serveurs DNS
 Seul le propriétaire change cette règle
 Seule la première case est obligatoire. Tu pourras tout changer ensuite.
+Seulement les 6 à 8 premiers chiffres
 Seuls les admins peuvent inviter dans cette enquête.
 Si le propriétaire ne donne pas de nouvelles dans les 7 jours, elle sera à toi. S'il répond, rien ne change.
 Signature vérifiée : cette version n'a pas changé depuis que son auteur l'a écrite.
+Site web
 Solde
 Son auteur n'avait pas le droit de la prendre
 Source
+Style
+Style copié
 Successeur
 Supprimer
 Supprimer l'enquête…
 Supprimer « %@ » ?
+Surligneur
 Synchronisation
 Synchronisation par Tor
 Synchronisation…
 Synchroniser
 Synchronisé
+Système
+Sécurité
+Sélectionner
+Sélectionner les résultats
 Séparés par des virgules
 Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
 Ta demande attend qu'un admin de l'enquête te laisse entrer.
 Ta version
+Taille d'origine
+Tape ou colle un e-mail, un téléphone, un nom…
 Tes enquêtes, rangées, reliées et gardées secrètes.
 Texte
 Titre
-Titre (facultatif)
 Titre de l'enquête
 Titre de la note
 Titre de la première enquête
+Titulaire
 Toi
 Toi dans cette enquête
 Ton coffre est prêt.
@@ -426,35 +552,60 @@ Tor ne répond pas
 Tor ne répond pas : %@
 Tout est tranché
 Tout est à jour.
+Tout montrer
+Tout sélectionner
 Tout voir
 Tout voir (%lld)
 Tout, nomme les admins, transmet l'enquête.
+Tracer un cadre
+Transactions
 Transmettre
 Transmettre l'enquête à %@ ?
 Transmettre l'enquête…
 Trois morceaux, deux suffisent pour rouvrir le coffre si tu oublies ton mot de passe. Donne chaque morceau à une personne de confiance différente.
 Trop de mots de passe faux : le lien s'est bloqué. Débloque-le si c'était bien la bonne personne.
+Trouver sur le graphe
 Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation.
 Type
+Type de carte
+Type de ligne
 Téléphone
+Un Google Docs, un PDF ou une page
+Un IBAN ou un numéro de compte
 Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.
+Un compte sur n'importe quel site
+Un mot de passe trouvé dans une fuite
+Un nom de domaine
 Un nom pour retrouver cet état, par exemple « rapport-client ».
-Un nom, un pseudo, un domaine, une adresse…
+Un nom utilisé sur un ou plusieurs sites
+Un numéro, avec son indicatif
 Un second admin devra l'accepter. %@ garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.
+Un serveur visible sur Internet, avec son port
+Une adresse IPv4 ou IPv6
+Une adresse e-mail
+Une adresse, une ville ou un point sur la carte
+Une base ou un fichier qui a fuité
 Une courte note, par exemple comment tu le sais
 Une enquête nouvelle est ajoutée à ton coffre. Une enquête que tu as déjà est fusionnée : ses changements rejoignent les tiens, rien n'est effacé.
 Une enquête rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient.
+Une machine ou un sous-domaine
 Une phrase de 6 mots ou plus
+Une plaque d'immatriculation
+Une vulnérabilité, par son numéro CVE
 Valeur
+Valide
 Verrouiller
 Vers %@ · %@
 Version %@
 Version de %@
 Vert
+Vider le graphe
+Vider le graphe ?
 Ville
 Violet
 Voir par où passe la connexion Tor
 Voir son historique
+Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.
 XChaCha20-Poly1305 · Argon2id %lld Mio, %lld passes · fichier clé : %@
 a écrit
@@ -470,6 +621,7 @@ autre
 bloqué après trop de mots de passe faux
 c'est le coffre déjà ouvert
 c'est ton propre coffre
+carte bancaire
 ce Mac
 ce coffre demande aussi : %@
 ce coffre n'est pas chiffré
@@ -485,12 +637,14 @@ clé inconnue
 coffre fermé
 coffre indisponible
 compte
+compte bancaire
 connaît
 correct
 crypto
 crée l'enquête
 des milliers d'années
 des millions d'années et plus
+document en ligne
 domaine
 donne au moins 6 caractères de l'identifiant de version
 désigne %@ comme successeur (%lld jours)
@@ -502,9 +656,11 @@ exclut %@
 exige deux admins pour exclure
 expiré le %@
 faible
+faille
 fait entrer %@ comme %@
 fait passer %@ %@
 fort
+fuite de données
 garde, l'entrée dans Tor
 hors ligne pour l'instant
 hébergé par
@@ -541,9 +697,11 @@ mot de passe, fichier clé ou clé physique incorrect
 même personne que
 n'exige plus deux admins pour exclure
 naviguer · Entrée pour choisir
+nom d'hôte
 non
 non chiffré
 non signée
+numéro de châssis
 on ne devient pas propriétaire par un lien
 organisation
 oui
@@ -551,6 +709,7 @@ par « %@ » · %@
 pas d'identité
 passe à une clé propre à cette enquête
 personne
+pièce d'identité
 plus de place
 point de rendez-vous
 possède
@@ -567,6 +726,7 @@ résout vers, possède, a écrit…
 révoqué
 salle d'attente
 sans libellé
+service exposé
 signature invalide
 signée
 son coffre .onion
@@ -591,11 +751,14 @@ véhicule
 À donner par un autre canal que le lien. 5 essais faux bloquent le lien.
 À jour, %@.
 Âge
+Écarter les cartes
 Échange avec les autres membres…
 École
-Écris ta note…
+Écrire un texte
 Écrit cette enquête seule dans un fichier fermé par un code, pour la donner à quelqu'un
 Écrit, fait des points de sauvegarde, tranche les conflits.
 Écrite avant que Hush signe les versions.
+Étendre aux voisins
 Étiquettes
+Étiquettes et notes
 Étoile

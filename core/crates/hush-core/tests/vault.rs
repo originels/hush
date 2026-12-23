@@ -375,3 +375,26 @@ fn moving_cards_does_not_flood_history() {
     v.save().unwrap();
     assert_eq!(v.history(inv).unwrap().len(), before + 3, "a move after an edit is a new version");
 }
+
+#[test]
+fn the_board_is_saved_element_by_element() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("b.hush");
+    let mut v = new_vault(&path, true);
+    let inv = v.create_investigation("Board").unwrap();
+    v.save().unwrap();
+    let before = v.history(inv).unwrap().len();
+    let r = serde_json::json!({"id": "r1", "type": "rectangle", "x": 10.0});
+    let a = serde_json::json!({"id": "a1", "type": "arrow"});
+    v.board_put(inv, vec![r.clone(), a]).unwrap();
+    v.save().unwrap();
+    v.board_remove(inv, &["a1".to_string()]).unwrap();
+    v.save().unwrap();
+    drop(v);
+    let mut v = reopen(&path);
+    let t = v.investigation(inv).unwrap();
+    assert_eq!(t.board.len(), 1);
+    assert_eq!(t.board["r1"], r);
+    assert_eq!(v.history(inv).unwrap().len(), before + 1, "drawing in a row makes one version");
+    assert!(v.board_put(inv, vec![serde_json::json!({"type": "x"})]).is_err(), "an element needs an id");
+}

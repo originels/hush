@@ -513,6 +513,22 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             v.move_card(u(r, "inv")?, u(r, "item")?, x, y)?;
             json!(true)
         }
+        "board_put" => {
+            let els = r.get("elements").and_then(Value::as_array).cloned().ok_or_else(|| invalid("elements manquant"))?;
+            v.board_put(u(r, "inv")?, els)?;
+            json!(true)
+        }
+        "board_remove" => {
+            let ids: Vec<String> = r
+                .get("ids")
+                .and_then(Value::as_array)
+                .ok_or_else(|| invalid("ids manquant"))?
+                .iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect();
+            v.board_remove(u(r, "inv")?, &ids)?;
+            json!(true)
+        }
         "export_file" => {
             let (inv, item) = (u(r, "inv")?, u(r, "item")?);
             let dest = s(r, "path")?;

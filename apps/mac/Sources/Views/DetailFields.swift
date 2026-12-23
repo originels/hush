@@ -48,17 +48,17 @@ enum FieldCatalog {
         FieldKind(key: "Telegram", symbol: "paperplane", label: "Telegram"),
         FieldKind(key: "Signal", symbol: "bubble.left.and.bubble.right", label: "Signal"),
         FieldKind(key: "WhatsApp", symbol: "phone.bubble", label: "WhatsApp"),
-        FieldKind(key: "Discord", symbol: "at", label: "Discord"),
-        FieldKind(key: "X (Twitter)", symbol: "at", label: "X (Twitter)"),
-        FieldKind(key: "Instagram", symbol: "at", label: "Instagram"),
-        FieldKind(key: "Facebook", symbol: "at", label: "Facebook"),
-        FieldKind(key: "TikTok", symbol: "at", label: "TikTok"),
-        FieldKind(key: "Snapchat", symbol: "at", label: "Snapchat"),
-        FieldKind(key: "LinkedIn", symbol: "at", label: "LinkedIn"),
-        FieldKind(key: "GitHub", symbol: "at", label: "GitHub"),
-        FieldKind(key: "Reddit", symbol: "at", label: "Reddit"),
-        FieldKind(key: "YouTube", symbol: "at", label: "YouTube"),
-        FieldKind(key: "Mastodon", symbol: "at", label: "Mastodon"),
+        FieldKind(key: "Discord", symbol: "gamecontroller", label: "Discord"),
+        FieldKind(key: "X (Twitter)", symbol: "bird", label: "X (Twitter)"),
+        FieldKind(key: "Instagram", symbol: "camera", label: "Instagram"),
+        FieldKind(key: "Facebook", symbol: "person.2", label: "Facebook"),
+        FieldKind(key: "TikTok", symbol: "music.note", label: "TikTok"),
+        FieldKind(key: "Snapchat", symbol: "bolt.horizontal", label: "Snapchat"),
+        FieldKind(key: "LinkedIn", symbol: "briefcase", label: "LinkedIn"),
+        FieldKind(key: "GitHub", symbol: "chevron.left.forwardslash.chevron.right", label: "GitHub"),
+        FieldKind(key: "Reddit", symbol: "bubble.left", label: "Reddit"),
+        FieldKind(key: "YouTube", symbol: "play.rectangle", label: "YouTube"),
+        FieldKind(key: "Mastodon", symbol: "megaphone", label: "Mastodon"),
         FieldKind(key: "Registrar", symbol: "building.columns", label: tr("Registrar")),
         FieldKind(key: "Hébergeur", symbol: "server.rack", label: tr("Hébergeur")),
         FieldKind(key: "Serveurs DNS", symbol: "point.3.connected.trianglepath.dotted", label: tr("Serveurs DNS")),
@@ -73,6 +73,53 @@ enum FieldCatalog {
         FieldKind(key: "Modèle", symbol: "shippingbox", label: tr("Modèle")),
         FieldKind(key: "Réseau", symbol: "bitcoinsign.circle", label: tr("Réseau")),
         FieldKind(key: "Solde", symbol: "chart.bar", label: tr("Solde")),
+        FieldKind(key: "Prénom", symbol: "person", label: tr("Prénom")),
+        FieldKind(key: "Nom de famille", symbol: "person", label: tr("Nom de famille")),
+        FieldKind(key: "Fournisseur", symbol: "envelope.badge", label: tr("Fournisseur")),
+        FieldKind(key: "Délivrable", symbol: "checkmark.circle", label: tr("Délivrable")),
+        FieldKind(key: "Jetable", symbol: "trash", label: tr("Jetable")),
+        FieldKind(key: "Inscrit sur", symbol: "list.bullet", label: tr("Inscrit sur")),
+        FieldKind(key: "Type de ligne", symbol: "phone.connection", label: tr("Type de ligne")),
+        FieldKind(key: "Valide", symbol: "checkmark.seal", label: tr("Valide")),
+        FieldKind(key: "FAI", symbol: "antenna.radiowaves.left.and.right", label: tr("FAI")),
+        FieldKind(key: "Organisation", symbol: "building.2", label: tr("Organisation")),
+        FieldKind(key: "Proxy", symbol: "arrow.triangle.branch", label: "Proxy"),
+        FieldKind(key: "Enregistrements MX", symbol: "envelope.open", label: tr("Enregistrements MX")),
+        FieldKind(key: "Nom d'hôte", symbol: "server.rack", label: tr("Nom d'hôte")),
+        FieldKind(key: "Ports ouverts", symbol: "door.left.hand.open", label: tr("Ports ouverts")),
+        FieldKind(key: "Système", symbol: "desktopcomputer", label: tr("Système")),
+        FieldKind(key: "Transactions", symbol: "arrow.left.arrow.right", label: tr("Transactions")),
+        FieldKind(key: "Attribution", symbol: "person.crop.circle.badge.questionmark", label: tr("Attribution")),
+        FieldKind(key: "Première apparition", symbol: "clock.arrow.circlepath", label: tr("Première apparition")),
+        FieldKind(key: "Dernière apparition", symbol: "clock.badge.checkmark", label: tr("Dernière apparition")),
+        FieldKind(key: "Empreinte (hash)", symbol: "number", label: tr("Empreinte (hash)")),
+        FieldKind(key: "Mot de passe", symbol: "lock", label: tr("Mot de passe")),
+        FieldKind(key: "Algorithme", symbol: "function", label: tr("Algorithme")),
+        FieldKind(key: "Identifiant", symbol: "number.square", label: tr("Identifiant")),
+        FieldKind(key: "Nom affiché", symbol: "textformat", label: tr("Nom affiché")),
+        FieldKind(key: "Biographie", symbol: "text.quote", label: tr("Biographie")),
+        FieldKind(key: "Abonnés", symbol: "person.3", label: tr("Abonnés")),
+        FieldKind(key: "Code postal", symbol: "mappin", label: tr("Code postal")),
+        FieldKind(key: "Coordonnées", symbol: "location", label: tr("Coordonnées")),
+        FieldKind(key: "Dirigeant", symbol: "person.badge.key", label: tr("Dirigeant")),
+        FieldKind(key: "Site web", symbol: "safari", label: tr("Site web")),
+        FieldKind(key: "Banque", symbol: "building.columns", label: tr("Banque")),
+        FieldKind(key: "Titulaire", symbol: "person.text.rectangle", label: tr("Titulaire")),
+        FieldKind(key: "BIC", symbol: "number", label: "BIC"),
+        FieldKind(key: "Type de carte", symbol: "creditcard", label: tr("Type de carte")),
+        FieldKind(key: "Année", symbol: "calendar", label: tr("Année")),
+        FieldKind(key: "Couleur", symbol: "paintpalette", label: tr("Couleur")),
+        FieldKind(key: "Propriétaire", symbol: "key", label: tr("Propriétaire")),
+        FieldKind(key: "Numéro de châssis", symbol: "barcode", label: tr("Numéro de châssis")),
+        FieldKind(key: "Numéro du document", symbol: "doc.text", label: tr("Numéro du document")),
+        FieldKind(key: "Délivré le", symbol: "calendar", label: tr("Délivré le")),
+        FieldKind(key: "Gravité", symbol: "exclamationmark.triangle", label: tr("Gravité")),
+        FieldKind(key: "Produit touché", symbol: "shippingbox", label: tr("Produit touché")),
+        FieldKind(key: "Date", symbol: "calendar", label: tr("Date")),
+        FieldKind(key: "Nombre de lignes", symbol: "number", label: tr("Nombre de lignes")),
+        FieldKind(key: "Données exposées", symbol: "eye", label: tr("Données exposées")),
+        FieldKind(key: "Auteur", symbol: "pencil", label: tr("Auteur")),
+        FieldKind(key: "Modifié le", symbol: "calendar.badge.clock", label: tr("Modifié le")),
     ]
 
     private static let byKey: [String: FieldKind] = Dictionary(uniqueKeysWithValues: all.map { ($0.key.lowercased(), $0) })
@@ -85,31 +132,104 @@ enum FieldCatalog {
     }
 
     static func label(_ name: String) -> String { kind(name)?.label ?? name }
-    static func symbol(_ name: String) -> String { kind(name)?.symbol ?? "text.alignleft" }
+
+    /// The icon of a detail: its own for a known name, else what a word of the name says, else what the value looks like.
+    static func symbol(_ name: String, value: String = "") -> String {
+        if let k = kind(name) { return k.symbol }
+        let plain = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        let words = Set(plain.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        if let hit = hints.first(where: { h in h.words.contains { words.contains($0) } }) { return hit.symbol }
+        return symbol(ofValue: value) ?? "text.alignleft"
+    }
+
+    /// Words of a name typed by hand, in French and in English, without accents.
+    private static let hints: [(words: [String], symbol: String)] = [
+        (["mail", "email", "courriel", "gmail"], "envelope"),
+        (["telephone", "phone", "tel", "mobile", "portable", "numero"], "phone"),
+        (["password", "passe", "mdp", "pin"], "lock"),
+        (["pseudo", "username", "login", "handle"], "at"),
+        (["ip", "ipv4", "ipv6", "dns", "reseau", "network", "wifi", "mac"], "network"),
+        (["url", "lien", "link", "profil", "profile"], "link"),
+        (["site", "web", "domaine", "domain"], "globe"),
+        (["naissance", "birth", "birthday", "anniversaire"], "gift"),
+        (["date", "jour", "day", "mois", "annee", "year", "vu", "seen"], "calendar"),
+        (["heure", "hour", "time", "duree"], "clock"),
+        (["adresse", "address", "rue", "street", "maison", "domicile"], "house"),
+        (["ville", "city", "lieu", "place", "location", "position", "gps"], "mappin.and.ellipse"),
+        (["pays", "country", "region"], "globe.europe.africa"),
+        (["nom", "name", "prenom", "surnom", "alias"], "person"),
+        (["ami", "amis", "friend", "friends", "famille", "family", "frere", "soeur", "mere", "pere"], "person.2"),
+        (["travail", "job", "metier", "entreprise", "company", "work"], "briefcase"),
+        (["ecole", "school", "etudes", "universite"], "graduationcap"),
+        (["argent", "money", "prix", "price", "montant", "amount", "salaire", "euros"], "banknote"),
+        (["banque", "bank", "iban", "carte", "card"], "creditcard"),
+        (["voiture", "car", "vehicule", "vehicle", "moto"], "car"),
+        (["jeu", "jeux", "game", "xbox", "playstation", "psn", "steam", "gamertag"], "gamecontroller"),
+        (["photo", "image", "avatar", "picture"], "photo"),
+        (["video", "chaine", "channel"], "play.rectangle"),
+        (["fichier", "file", "document", "pdf"], "doc"),
+        (["appareil", "device", "ordinateur", "computer", "pc", "os"], "desktopcomputer"),
+        (["taille", "height", "poids", "weight", "size", "longueur", "length", "largeur", "width", "hauteur"], "ruler"),
+        (["couleur", "color", "colour", "yeux", "cheveux"], "paintpalette"),
+        (["type", "categorie", "category"], "smallcircle.filled.circle"),
+        (["statut", "status", "etat"], "circle.lefthalf.filled"),
+        (["note", "remarque", "commentaire", "description", "bio"], "text.quote"),
+        (["id", "identifiant", "uid", "code"], "number.square"),
+    ]
+
+    private static let shapes: [(pattern: String, symbol: String)] = [
+        ("^[a-z][a-z0-9+.-]*://\\S+$", "link"),
+        ("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", "envelope"),
+        ("^@\\S+$", "at"),
+        ("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?$", "network"),
+        ("^(\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4})$", "calendar"),
+        ("^(0x[0-9a-f]{40}|bc1[0-9a-z]{20,})$", "wallet.pass"),
+        ("^\\+\\d[\\d ().-]{6,}$|^0\\d([ .-]?\\d{2}){4}$", "phone"),
+        ("^([a-z0-9-]+\\.)+[a-z]{2,}$", "globe"),
+        ("^[0-9a-f]{32,}$", "number"),
+        ("^-?[\\d .,]*\\d[\\d .,]*$", "number"),
+    ]
+
+    private static func symbol(ofValue value: String) -> String? {
+        let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        // long texts are not worth a look
+        guard !v.isEmpty, v.count < 300 else { return nil }
+        return shapes.first { v.range(of: $0.pattern, options: [.regularExpression, .caseInsensitive]) != nil }?.symbol
+    }
     /// What is written in the file: the French name for a known one, as typed otherwise.
     static func stored(_ name: String) -> String {
         kind(name)?.key ?? name.trimmingCharacters(in: .whitespaces)
     }
 
-    /// The chips offered for a type of entity, or for a note or a link.
-    static func suggestions(kind: ItemKind, type: String?) -> [String] {
-        let common = kind == .link ? [source, tags] : [source, link, tags]
-        guard kind == .entity else { return common }
-        let byType: [String] = switch type?.lowercased() {
-        case "personne": ["Date de naissance", "Nationalité", "Ville", "Employeur"]
-        case "pseudo": ["Plateformes", "Lien du profil", "Comptes trouvés", "E-mail"]
-        case "e-mail", "email": ["Fuites de données", "Plateformes", "Nom complet"]
-        case "téléphone", "phone": ["Opérateur", "Pays", "Telegram", "WhatsApp"]
-        case "domaine", "domain": ["Registrar", "Hébergeur", "Date de création", "Serveurs DNS"]
-        case "ip": ["Pays", "Opérateur", "ASN", "Hébergeur"]
-        case "organisation": ["Pays", "Ville", "Numéro d'entreprise"]
-        case "lieu", "place": ["Adresse", "Ville", "Pays"]
-        case "compte": ["Plateformes", "Lien du profil", "Date de création"]
-        case "véhicule": ["Plaque", "Marque", "Modèle"]
-        case "crypto": ["Réseau", "Solde", "Date de création"]
-        default: []
+    /// The chips offered for a type of entity: its own details; source, link and tags stay under « Autre champ… ».
+    static func suggestions(type: String) -> [String] {
+        switch EntityTypes.kind(type).map({ $0.key }) {
+        case "e-mail": ["Fournisseur", "Délivrable", "Jetable", "Inscrit sur", "Fuites de données", source]
+        case "téléphone": ["Opérateur", "Type de ligne", "Pays", "Valide", "Inscrit sur", "Fuites de données"]
+        case "pseudo": ["Comptes trouvés", "Plateformes", "Lien du profil", "E-mail", "Fuites de données", "Téléphone"]
+        case "personne": ["Prénom", "Nom de famille", "Date de naissance", "Âge", "Adresse", "Téléphone"]
+        case "pièce d'identité": ["Nom complet", "Date de naissance", "Nationalité", "Pays", "Délivré le", "Date d'expiration"]
+        case "ip": ["FAI", "Organisation", "ASN", "Pays", "Ville", "Proxy"]
+        case "domaine": ["Registrar", "Date de création", "Date d'expiration", "Serveurs DNS", "Adresse IP", "Enregistrements MX"]
+        case "crypto": ["Réseau", "Solde", "Transactions", "Attribution", "Première apparition", "Dernière apparition"]
+        case "nom d'hôte": ["Adresse IP", "Hébergeur", "Ports ouverts", "Système", "Première apparition", "Dernière apparition"]
+        case "service exposé": ["Adresse IP", "Ports ouverts", "Système", "Hébergeur", "Pays", "Dernière apparition"]
+        case "compte", "Discord", "Telegram", "Instagram", "X (Twitter)", "TikTok", "Snapchat", "Facebook", "GitHub":
+            ["Identifiant", "Nom affiché", "Lien du profil", "Abonnés", "Biographie", "Date de création"]
+        case "lieu": ["Adresse", "Ville", "Code postal", "Pays", "Coordonnées"]
+        case "organisation": ["Numéro d'entreprise", "Dirigeant", "Adresse", "Pays", "Site web", "Date de création"]
+        case "compte bancaire": ["Titulaire", "Banque", "BIC", "Pays"]
+        case "carte bancaire": ["Banque", "Type de carte", "Réseau", "Pays"]
+        case "véhicule": ["Plaque", "Marque", "Modèle", "Année", "Couleur", "Propriétaire"]
+        case "plaque": ["Pays", "Marque", "Modèle", "Couleur", "Propriétaire", "Numéro de châssis"]
+        case "numéro de châssis": ["Marque", "Modèle", "Année", "Plaque", "Pays", "Propriétaire"]
+        case "faille": ["Gravité", "Produit touché", "Date", source, link]
+        case "empreinte": ["Algorithme", "Mot de passe", "E-mail", "Pseudo", "Fuites de données", source]
+        case "mot de passe": ["Empreinte (hash)", "E-mail", "Pseudo", "Fuites de données", source, "Téléphone"]
+        case "fuite de données": ["Date", "Site web", "Nombre de lignes", "Données exposées", source]
+        case "document en ligne": ["Auteur", "Date de création", "Modifié le", link]
+        default: ["E-mail", "Pseudo", "Téléphone", "Nom complet", "Adresse", "Pays"]
         }
-        return byType + common
     }
 
     /// The known names matching what is typed: those starting with it first.
@@ -162,8 +282,8 @@ struct DetailRow: View {
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
-                if FieldCatalog.kind(draft.name) != nil {
-                    Image(systemName: FieldCatalog.symbol(draft.name)).font(.system(size: 11.5))
+                if !draft.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Image(systemName: FieldCatalog.symbol(draft.name, value: draft.value)).font(.system(size: 11.5))
                         .foregroundColor(HushTheme.secondary).frame(width: 14)
                 }
                 TextField(tr("Nom du champ"), text: $draft.name)

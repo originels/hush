@@ -11,10 +11,6 @@ enum Page: Hashable {
     case members
 }
 
-enum InvTab: String, CaseIterable, Hashable {
-    case graph, list, timeline
-}
-
 /// The open vault and what the window shows. Every write goes through the core and is saved at once.
 @MainActor
 final class VaultStore: ObservableObject {
@@ -22,11 +18,17 @@ final class VaultStore: ObservableObject {
     @Published private(set) var meta: VaultMeta?
     @Published private(set) var investigations: [InvSummary] = []
     @Published private(set) var current: InvestigationData?
-    @Published private(set) var history: [VersionInfo] = []
+    @Published private(set) var history: [VersionInfo] = [] {
+        didSet {
+            edits = Dictionary(history.flatMap(\.actions).compactMap { a in a.op == "edit" ? a.item.map { ($0, 1) } : nil },
+                               uniquingKeysWith: +)
+        }
+    }
+    /// How many times each item was edited since it was added.
+    private(set) var edits: [UUID: Int] = [:]
     /// This vault's owner: the name and key that sign every version.
     @Published private(set) var identity: IdentityInfo?
     @Published var page: Page = .home
-    @Published var tab: InvTab = .graph
     @Published var selection: UUID? {
         didSet { if selection != nil { selectedLink = nil } }
     }
@@ -51,15 +53,29 @@ final class VaultStore: ObservableObject {
     /// When the last sync round ended, for the sync bar.
     @Published private(set) var lastSync: Date?
     private var lastTorTry: Date?
+    /// Versions to go back to, and forward again, while nothing else changed the investigation.
+    @Published private var undoSteps: [String] = []
+    @Published private var redoSteps: [String] = []
+    @Published private var stepHead: String?
     let network = NetworkWatch.shared
 
     @AppStorage("author") var author: String = NSFullUserName().split(separator: " ").first.map(String.init) ?? tr("moi")
 
     var isOpen: Bool { handle != nil }
 
+    /// The investigation that writes go to: the open one, also on its Files, History, Trash and Members pages.
     var currentInvestigation: UUID? {
-        if case let .investigation(u) = page { return u }
-        return nil
+        switch page {
+        case .home: nil
+        case .investigation(let u): u
+        case .files, .history, .trash, .members: current?.tree.uuid
+        }
+    }
+
+    /// The graph is shown, not one of the other pages.
+    var onBoard: Bool {
+        if case .investigation = page { return true }
+        return false
     }
 
     // MARK: - Opening and closing
@@ -251,6 +267,7 @@ final class VaultStore: ObservableObject {
     }
 
     func open(_ inv: UUID) {
+        if inv != current?.tree.uuid { forgetSteps() }
         page = .investigation(inv)
         selection = nil
         selectedLink = nil
@@ -293,11 +310,52 @@ final class VaultStore: ObservableObject {
     /// Runs a change in the core, saves, and refreshes the window.
     func write(_ body: (VaultHandle) throws -> Void) {
         guard let h = handle else { return }
+        let inv = currentInvestigation, before = history.first?.id
         attempt {
             try body(h)
             try h.call("save")
         }
         reload()
+        guard inv != nil, inv == current?.tree.uuid, let before, let now = history.first?.id, now != before else { return }
+        // someone else's changes came in between: going back over them would erase them
+        if before != stepHead { undoSteps = [] }
+        undoSteps = undoSteps.suffix(99) + [before]
+        redoSteps = []
+        stepHead = now
+    }
+
+    // MARK: - Undo and redo
+
+    // Each write makes a version: undoing restores the one before, as a new version.
+    var canUndo: Bool { !undoSteps.isEmpty && history.first?.id == stepHead }
+    var canRedo: Bool { !redoSteps.isEmpty && history.first?.id == stepHead }
+
+    func undo() {
+        guard canUndo, let to = undoSteps.popLast(), let from = stepHead, goBack(to) else { return }
+        redoSteps.append(from)
+    }
+
+    func redo() {
+        guard canRedo, let to = redoSteps.popLast(), let from = stepHead, goBack(to) else { return }
+        undoSteps.append(from)
+    }
+
+    private func goBack(_ version: String) -> Bool {
+        guard let h = handle, let inv = currentInvestigation else { return false }
+        var done = false
+        attempt {
+            try h.call("restore", ["inv": inv, "version": version])
+            done = true
+        }
+        reload()
+        if done { stepHead = history.first?.id } else { forgetSteps() }
+        return done
+    }
+
+    private func forgetSteps() {
+        undoSteps = []
+        redoSteps = []
+        stepHead = nil
     }
 
     func attempt(_ body: () throws -> Void) {
@@ -352,14 +410,17 @@ final class VaultStore: ObservableObject {
         return created
     }
 
-    func addFiles(_ urls: [URL], near point: CGPoint? = nil) {
-        guard let inv = currentInvestigation else { return }
+    @discardableResult
+    func addFiles(_ urls: [URL], near point: CGPoint? = nil) -> [UUID] {
+        guard let inv = currentInvestigation else { return [] }
         var last: UUID?
+        var added: [UUID] = []
         write { h in
             for (i, url) in urls.enumerated() {
                 let s: String = try h.get("add_path", ["inv": inv, "path": url.path])
                 if let u = UUID(uuidString: s) {
                     last = u
+                    added.append(u)
                     if let p = point {
                         try h.call("move", ["inv": inv, "item": u, "x": p.x + Double(i) * 24, "y": p.y + Double(i) * 24])
                     }
@@ -367,6 +428,90 @@ final class VaultStore: ObservableObject {
             }
         }
         selection = last
+        return added
+    }
+
+    /// Saves and removes things drawn on the graph.
+    func writeMarks(put: [GraphMark] = [], remove: [String] = []) {
+        guard let inv = currentInvestigation, !put.isEmpty || !remove.isEmpty else { return }
+        write { h in
+            if !put.isEmpty {
+                try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode(put))])
+            }
+            if !remove.isEmpty { try h.call("board_remove", ["inv": inv, "ids": remove]) }
+        }
+    }
+
+    /// How a card's values are shown; what is back to normal is not kept.
+    func setFace(_ item: UUID, _ name: String, _ face: ValueFace) {
+        guard let inv = currentInvestigation else { return }
+        var all = current?.tree.faces[item] ?? [:]
+        all[name] = face == ValueFace() ? nil : face
+        let id = "faces-\(item.uuidString.lowercased())"
+        write { h in
+            if all.isEmpty {
+                try h.call("board_remove", ["inv": inv, "ids": [id]])
+            } else {
+                let m = GraphMark(id: id, type: .faces, x: 0, y: 0, w: 0, h: 0, item: item, faces: all)
+                try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode([m]))])
+            }
+        }
+    }
+
+    /// Hides, locks or shows cards, as one version; `at` keeps the place of those that had none saved.
+    func setFlags(_ items: [UUID], at places: [UUID: CGPoint] = [:], _ change: (inout CardFlags) -> Void) {
+        guard let inv = currentInvestigation, !items.isEmpty else { return }
+        var put: [GraphMark] = [], remove: [String] = []
+        for u in items {
+            var f = current?.tree.flags[u] ?? CardFlags()
+            change(&f)
+            let id = "flags-\(u.uuidString.lowercased())"
+            if f == CardFlags() { remove.append(id) } else { put.append(GraphMark(id: id, type: .flags, x: 0, y: 0, w: 0, h: 0, item: u, flags: f)) }
+        }
+        write { h in
+            if !put.isEmpty { try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode(put))]) }
+            if !remove.isEmpty { try h.call("board_remove", ["inv": inv, "ids": remove]) }
+            for (u, p) in places { try h.call("move", ["inv": inv, "item": u, "x": p.x, "y": p.y]) }
+        }
+    }
+
+    /// Cards to the trash and drawings off the graph, as one version.
+    func clear(cards: [UUID], marks: [String]) {
+        guard let inv = currentInvestigation, !cards.isEmpty || !marks.isEmpty else { return }
+        write { h in
+            for u in cards { try h.call("delete_item", ["inv": inv, "item": u]) }
+            if !marks.isEmpty { try h.call("board_remove", ["inv": inv, "ids": marks]) }
+        }
+        if let s = selection, cards.contains(s) { selection = nil }
+    }
+
+    /// Writes a card at the end of the report, a note made the first time. Returns the note.
+    @discardableResult
+    func addToReport(_ item: Item, at p: CGPoint) -> UUID? {
+        if let u = current?.tree.report, let note = self.item(u) {
+            update(u, ["text": [note.text ?? "", item.asText].filter { !$0.isEmpty }.joined(separator: "\n\n")])
+            return u
+        }
+        let before = selection
+        guard let u = addItem(kind: .text, title: tr("Rapport"), text: item.asText, at: p) else { return nil }
+        writeMarks(put: [GraphMark(id: "report", type: .report, x: 0, y: 0, w: 0, h: 0, item: u)])
+        selection = before
+        return u
+    }
+
+    /// Gives a card a size, its middle being at `p`; no size: back to the one its content asks for.
+    func resizeCard(_ item: UUID, _ size: CGSize?, at p: CGPoint) {
+        guard let inv = currentInvestigation else { return }
+        let id = "size-\(item.uuidString.lowercased())"
+        write { h in
+            if let size {
+                let m = GraphMark(id: id, type: .size, x: 0, y: 0, w: size.width, h: size.height, item: item)
+                try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode([m]))])
+            } else {
+                try h.call("board_remove", ["inv": inv, "ids": [id]])
+            }
+            try h.call("move", ["inv": inv, "item": item, "x": p.x, "y": p.y])
+        }
     }
 
     func update(_ item: UUID, _ fields: [String: Any?]) {

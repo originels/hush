@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The investigation as a board.
 /// - drag a card to move it; drag its ● handle onto another card to link them, or into the void to create a linked card
@@ -24,13 +25,93 @@ struct GraphView: View {
     @State private var monitor: Any?
     @FocusState private var focused: Bool
 
+    @State private var tool: GraphTool = .select
+    @State private var selectedMark: String?
+    /// The text, note or frame name being written; a new one is only saved once written.
+    @State private var editingMark: GraphMark?
+    @State private var markText = ""
+    @State private var stroke: [CGPoint] = []
+    @State private var framing: CGRect?
+    @State private var markDrag: MarkDrag?
+    @State private var resizing: (id: String, by: CGSize)?
+    /// The value being changed, in its panel.
+    @State private var valueEdit: ValueEdit?
+    /// The rest of the panel is open.
+    @State private var valueMore = false
+    /// The card whose linking dot is under the pointer.
+    @State private var overHandle: UUID?
+    /// The card being resized, by how much on screen.
+    @State private var cardResize: (id: UUID, by: CGSize)?
+    @State private var adding: AddPlace?
+    @State private var moreOpen = false
+
+    /// The menu of a right-click.
+    @State private var menu: GraphMenuRequest?
+    /// Several cards and drawings held together.
+    @State private var picked: Set<UUID> = []
+    @State private var pickedMarks: Set<String> = []
+    /// Only this card and those linked to it are lit.
+    @State private var focusOn: UUID?
+    /// The card whose details are beside the graph.
+    @State private var details: Details?
+    /// The card a link is being drawn from; the next click gives the other end.
+    @State private var connecting: UUID?
+    @State private var picking: Picking?
+    @State private var clearing = false
+    @State private var copied: CopiedStyle?
+    @State private var notice: Notice?
+    /// The graph in the window.
+    @State private var frame: CGRect = .zero
+    @AppStorage("graphMinimap") private var showsMap = true
+
+    struct Details: Equatable {
+        let item: UUID
+        let writing: Bool
+    }
+
+    enum Picking { case board, everything, files }
+
+    struct CopiedStyle {
+        let color: String
+        let size: CGSize?
+    }
+
+    struct Notice: Equatable {
+        let id = UUID()
+        let text: String
+        let item: UUID?
+    }
+
+    /// A mark being moved; a frame takes what is inside along.
+    struct MarkDrag {
+        var by: CGSize
+        let marks: Set<String>
+        let cards: Set<UUID>
+    }
+
+    struct ValueEdit: Identifiable {
+        let id = UUID()
+        let item: UUID
+        /// The detail's name; none for the address of a link.
+        let name: String?
+        let change: ValuePanel.Change?
+        let opened = Date()
+    }
+
+    struct AddPlace: Identifiable {
+        let id = UUID()
+        let at: CGPoint
+    }
+
     var body: some View {
         let nodes = visibleItems
         let pos = positions(for: nodes)
         let links = store.current?.tree.links ?? []
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                GridBackground(pan: pan, zoom: zoom)
+                // the dots go on behind the sidebar; only the page itself takes the clicks
+                GridBackground(pan: CGSize(width: pan.width + Sidebar.width, height: pan.height), zoom: zoom)
+                    .padding(.leading, -Sidebar.width)
                     .contentShape(Rectangle())
                     .gesture(backgroundDrag)
                     .gesture(SpatialTapGesture(count: 2, coordinateSpace: .named("graph")).onEnded { v in
@@ -43,6 +124,12 @@ struct GraphView: View {
                         focused = true
                         quickAdd = nil
                         renaming = nil
+                        valueEdit = nil
+                        commitMark()
+                        selectedMark = nil
+                        moreOpen = false
+                        if picking != .board { picking = nil }
+                        unpick()
                         if let l = hitLink(v.location, links: links, pos: pos, nodes: nodes) {
                             store.selectedLink = l
                         } else {
@@ -50,6 +137,8 @@ struct GraphView: View {
                             store.selectedLink = nil
                         }
                     }))
+
+                marksLayer(marks.filter(\.isBehind), pos: pos, nodes: nodes).opacity(focusOn == nil ? 1 : 0.14)
 
                 Group {
                     if store.selectedLink != nil {
@@ -79,6 +168,7 @@ struct GraphView: View {
                             store.openLink(l)
                         }
                         .scaleEffect(max(0.72, min(zoom, 1.1)))
+                        .opacity(isLit(l) ? 1 : 0.12)
                         .position(g.mid)
                     }
                 }
@@ -86,14 +176,40 @@ struct GraphView: View {
                 ForEach(nodes) { item in
                     if showsHandle(item), let r = rect(item.uuid, pos: pos, nodes: nodes) {
                         LinkHandle(tint: item.tint)
+                            .scaleEffect(max(0.55, min(zoom, 1)))
+                            // before .position, which fills the whole graph
+                            .onHover { h in
+                                if h { overHandle = item.uuid } else if overHandle == item.uuid { overHandle = nil }
+                            }
+                            .help("Glisse vers une carte pour les relier, ou dans le vide pour créer une carte reliée")
                             .position(x: r.maxX, y: r.midY)
                             .gesture(handleDrag(item.uuid, pos: pos, nodes: nodes))
-                            .onHover { if $0 { hovered = item.uuid } }
-                            .help("Glisse vers une carte pour les relier, ou dans le vide pour créer une carte reliée")
+                            .zIndex(2)
                     }
                 }
 
-                if nodes.isEmpty && quickAdd == nil {
+                ForEach(nodes) { item in
+                    if store.selection == item.uuid && renaming == nil && dragging == nil && !isLocked(item.uuid), let r = rect(item.uuid, pos: pos, nodes: nodes) {
+                        let g = CardGrip.side(zoom)
+                        CardGrip(tint: item.tint, side: g)
+                            .help("Glisse pour agrandir la carte, double-clic pour sa taille d'origine")
+                            .position(x: r.maxX - g / 2 - 3 * zoom, y: r.maxY - g / 2 - 3 * zoom)
+                            .gesture(gripDrag(item, pos: pos))
+                            .simultaneousGesture(TapGesture(count: 2).onEnded { resetSize(item, pos: pos) })
+                            .zIndex(2.5)
+                    }
+                }
+
+                // cards take 1 and 2: what follows goes over them
+                marksLayer(marks.filter { !$0.isBehind }, pos: pos, nodes: nodes).opacity(focusOn == nil ? 1 : 0.14).zIndex(3)
+                resizeHandle.zIndex(4)
+
+                sidebarCover.zIndex(4.5)
+
+                if tool != .select { toolLayer(pos: pos, nodes: nodes).zIndex(5) }
+                if connecting != nil { connectLayer(pos: pos, nodes: nodes).zIndex(6) }
+
+                if nodes.isEmpty && marks.isEmpty && tool == .select && quickAdd == nil {
                     EmptyState(title: "Le tableau est vide",
                                detail: "Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.")
                         .allowsHitTesting(false)
@@ -113,22 +229,107 @@ struct GraphView: View {
                     }
                     .position(x: min(max(q.screen.x + 130, 140), max(140, geo.size.width - 140)),
                               y: min(max(q.screen.y + 70, 80), max(80, geo.size.height - 80)))
+                    .zIndex(10)
+                }
+
+                if let v = valueEdit, let item = nodes.first(where: { $0.uuid == v.item }), let r = rect(v.item, pos: pos, nodes: nodes) {
+                    let y = r.minY + (GraphCard.bottom(of: v.name, item, faces(item)) - 2) * zoom
+                    let tall: CGFloat = valueMore ? 420 : 195
+                    let low = max(8, geo.size.height - tall)
+                    // no room under the value: beside the card, not over it
+                    let under = r.maxX - 45 * zoom, right = r.maxX + 14
+                    let beside = right + ValuePanel.width + 8 <= geo.size.width ? right : r.minX - ValuePanel.width - 14
+                    let x = y <= low ? under : beside
+                    ValuePanel(item: item, name: v.name, history: v.change, face: faces(item)[v.name ?? ""] ?? ValueFace(), more: $valueMore) { f in
+                        if f.hidden == true { valueEdit = nil; focused = true }
+                        store.setFace(item.uuid, v.name ?? "", f)
+                    } done: { value in
+                        valueEdit = nil
+                        focused = true
+                        if let value { saveValue(item, v.name, value) }
+                    } remove: {
+                        valueEdit = nil
+                        focused = true
+                        saveValue(item, v.name, nil)
+                    }
+                    .id(v.id)
+                    .offset(x: min(max(x, 8), max(8, geo.size.width - ValuePanel.width - 8)),
+                            y: min(max(y, 8), low))
+                    .zIndex(30)
                 }
 
                 HStack(alignment: .bottom) {
-                    Text("Clic : sélectionner  ·  double-clic : ouvrir, ou ajouter dans le vide  ·  ● glisser : relier  ·  ⌫ : supprimer")
-                        .font(.system(size: 10.5))
-                        .foregroundColor(HushTheme.muted)
-                        .padding(.horizontal, 10).frame(height: 26)
-                        .background(Capsule().fill(Color.black.opacity(0.7)))
+                    GraphZoomBar(zoom: zoom, map: $showsMap, finding: picking == .board) { k in
+                        withAnimation(HushMotion.snap) {
+                            setZoom(k.map { zoom * $0 } ?? 1, around: CGPoint(x: viewSize.width / 2, y: viewSize.height / 2))
+                        }
+                    } fit: {
+                        fit(pos: pos, nodes: nodes, animated: true)
+                    } find: {
+                        picking = picking == .board ? nil : .board
+                    }
                     Spacer()
-                    GraphControls(zoom: $zoom, fit: { fit(pos: pos, nodes: nodes, animated: true) }, arrange: { arrange(nodes: nodes, pos: pos, links: links) })
+                    VStack(alignment: .trailing, spacing: 8) {
+                        if showsMap && !nodes.isEmpty {
+                            GraphMinimap(cards: nodes.compactMap { n in
+                                pos[n.uuid].map { p in
+                                    let s = cardSize(n)
+                                    return (CGRect(x: p.x - s.width / 2, y: p.y - s.height / 2, width: s.width, height: s.height), n.tint)
+                                }
+                            }, view: CGRect(origin: world(.zero), size: CGSize(width: viewSize.width / zoom, height: viewSize.height / zoom))) { look(at: $0) }
+                        }
+                        GraphUndoBar(canUndo: store.canUndo, canRedo: store.canRedo, undo: stepBack, redo: stepForward)
+                    }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .zIndex(8)
+
+                GraphToolbar(tool: $tool, open: $moreOpen,
+                             addEntity: { adding = AddPlace(at: freePlace(pos: pos, nodes: nodes)) },
+                             attach: { picking = .files })
+                    .padding(.top, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .zIndex(moreOpen ? 26 : 20)
+
+                underBar(pos: pos, nodes: nodes)
+                    .padding(.top, 70)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .zIndex(21)
+
+                if let d = details, let item = store.item(d.item) {
+                    GraphDetails(item: item, writing: d.writing) { u in
+                        reveal(u)
+                        details = Details(item: u, writing: false)
+                    } close: {
+                        details = nil
+                        focused = true
+                    }
+                    .id("\(d.item)\(d.writing)")
+                    .padding(.top, 66).padding(.trailing, 10).padding(.bottom, 48)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .zIndex(25)
+                }
+
+                if let m = menu {
+                    // a click anywhere else closes the menu
+                    Color.clear.contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0).onEnded { _ in menu = nil })
+                        .zIndex(39)
+                    Group {
+                        if let item = nodes.first(where: { $0.uuid == m.item }) {
+                            GraphMenuPanel(kicker: item.shownType, title: item.title, groups: cardMenu(item, pos: pos, nodes: nodes), at: m.at, room: geo.size,
+                                           color: item.color, paint: { store.update(item.uuid, ["color": $0]) }) { menu = nil }
+                        } else {
+                            GraphMenuPanel(kicker: tr("Graphe"), groups: boardMenu(at: m.at, pos: pos, nodes: nodes, links: links), at: m.at, room: geo.size) { menu = nil }
+                        }
+                    }
+                    .id(m.id)
+                    .zIndex(40)
+                }
             }
             .coordinateSpace(name: "graph")
-            .clipped()
+            .clipShape(UnderSidebar())
             .gesture(MagnifyGesture()
                 .onChanged { v in
                     let s = zoomStart ?? zoom
@@ -141,7 +342,10 @@ struct GraphView: View {
                 if !framed { fit(pos: pos, nodes: nodes, animated: false); framed = true }
             }
             .onChange(of: geo.size) { _, s in viewSize = s }
+            .onChange(of: geo.frame(in: .global), initial: true) { _, f in frame = f }
             .onChange(of: store.currentInvestigation) { _, _ in
+                unpick()
+                menu = nil; focusOn = nil; details = nil; connecting = nil; linking = nil; picking = nil; notice = nil
                 framed = false
                 fit(pos: positions(for: visibleItems), nodes: visibleItems, animated: false)
                 framed = true
@@ -152,8 +356,49 @@ struct GraphView: View {
         .focusEffectDisabled()
         .focused($focused)
         .onDeleteCommand(perform: deleteSelection)
+        .onKeyPress(characters: .letters, phases: .down) { press in
+            guard press.modifiers.isEmpty, quickAdd == nil, renaming == nil, valueEdit == nil, editingMark == nil, menu == nil, connecting == nil, !isTyping else { return .ignored }
+            // N is also the sticky note: with a card selected, it takes its neighbours
+            if press.characters.lowercased() == "n", let u = store.selection ?? picked.first {
+                pickNeighbours(of: u)
+                return .handled
+            }
+            guard let t = GraphTool.allCases.first(where: { String($0.key) == press.characters.lowercased() }) else { return .ignored }
+            tool = t
+            return .handled
+        }
+        .onKeyPress(characters: .decimalDigits, phases: .down) { press in
+            guard press.characters == "0", renaming == nil, valueEdit == nil, editingMark == nil, quickAdd == nil, !isTyping else { return .ignored }
+            fit(pos: pos, nodes: nodes, animated: true)
+            return .handled
+        }
+        .confirmationDialog(tr("Vider le graphe ?"), isPresented: $clearing, titleVisibility: .visible) {
+            Button(tr("Vider le graphe"), role: .destructive) {
+                // a picture is a file too: without its frame it would come back as a card
+                let cards = Array(Set(nodes.map(\.uuid)).union(marks.compactMap(\.item)))
+                unpick()
+                details = nil
+                store.clear(cards: cards, marks: marks.map(\.id))
+            }
+            Button(tr("Annuler"), role: .cancel) {}
+        } message: {
+            Text(verbatim: tr("Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant."))
+        }
+        .task(id: notice) {
+            guard notice != nil else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { notice = nil }
+        }
+        .onChange(of: tool) { _, _ in
+            commitMark()
+            quickAdd = nil
+            focused = editingMark == nil
+        }
+        .onChange(of: store.selection) { _, s in if s != nil { selectedMark = nil } }
+        .onChange(of: store.selectedLink) { _, l in if l != nil { selectedMark = nil } }
+        .sheet(item: $adding) { place in AddEntitySheet(at: place.at) }
         .onExitCommand {
-            if quickAdd != nil { quickAdd = nil } else if renaming != nil { renaming = nil } else {
+            if menu != nil { menu = nil } else if connecting != nil { connecting = nil; linking = nil } else if picking != nil { picking = nil } else if valueEdit != nil { valueEdit = nil } else if moreOpen { moreOpen = false } else if tool != .select { tool = .select } else if selectedMark != nil { selectedMark = nil } else if quickAdd != nil { quickAdd = nil } else if renaming != nil { renaming = nil } else if !picked.isEmpty || !pickedMarks.isEmpty { unpick() } else if focusOn != nil { focusOn = nil } else if details != nil { details = nil } else {
                 store.selection = nil
                 store.selectedLink = nil
             }
@@ -189,42 +434,124 @@ struct GraphView: View {
     private func card(_ item: Item, rect r: CGRect, pos: [UUID: CGPoint], nodes: [Item], links: [GraphLink]) -> some View {
         let isTarget = linking.map { lk in lk.from != item.uuid && r.contains(lk.to) } ?? false
         GraphCard(item: item,
-                  selected: store.selection == item.uuid,
+                  size: cardSize(item),
+                  edits: store.edits[item.uuid] ?? 0,
+                  selected: store.selection == item.uuid || picked.contains(item.uuid),
                   hovered: hovered == item.uuid,
                   target: isTarget,
+                  locked: isLocked(item.uuid),
                   links: links.filter { $0.from == item.uuid || $0.to == item.uuid }.count,
                   renaming: renaming == item.uuid ? $renameText : nil,
+                  faces: faces(item),
+                  editValue: { name in
+                      quickAdd = nil
+                      renaming = nil
+                      store.selection = item.uuid
+                      valueMore = false
+                      valueEdit = ValueEdit(item: item.uuid, name: name, change: valueHistory(item, name))
+                  },
+                  showAll: {
+                      for (name, f) in faces(item) where f.hidden == true {
+                          var f = f
+                          f.hidden = nil
+                          store.setFace(item.uuid, name, f)
+                      }
+                  },
                   commitRename: { commitRename(item) })
             .scaleEffect(zoom, anchor: .center)
             .frame(width: r.width, height: r.height)
-            .position(x: r.midX, y: r.midY)
+            .opacity(isLit(item.uuid) ? 1 : 0.14)
             .onHover { h in
                 if h { hovered = item.uuid } else if hovered == item.uuid { hovered = nil }
             }
+            .position(x: r.midX, y: r.midY)
             .gesture(cardDrag(item, pos: pos, nodes: nodes))
             .simultaneousGesture(TapGesture(count: 2).onEnded {
+                guard valueEdit == nil else { return }
                 renaming = nil
                 store.openItem(item.uuid)
             })
             .simultaneousGesture(TapGesture().onEnded {
+                // this very click may have opened the panel, which takes the keyboard
+                if let v = valueEdit {
+                    if Date().timeIntervalSince(v.opened) < 0.2 { return }
+                    valueEdit = nil
+                }
                 focused = renaming == nil
                 quickAdd = nil
+                if NSEvent.modifierFlags.contains(.shift) {
+                    if let s = store.selection { picked.insert(s) }
+                    store.selection = nil
+                    picked.formSymmetricDifference([item.uuid])
+                    return
+                }
+                unpick()
+                if details != nil { details = Details(item: item.uuid, writing: false) }
                 store.selection = item.uuid
             })
-            .contextMenu {
-                CardMenu(item: item, rename: {
-                    renameText = item.title
-                    renaming = item.uuid
-                }, addLinked: {
-                    let w = CGPoint(x: (pos[item.uuid]?.x ?? 0) + 280, y: pos[item.uuid]?.y ?? 0)
-                    quickAdd = QuickAddRequest(world: w, screen: screen(w), linkFrom: item.uuid)
-                })
-            }
+            .accessibilityAction(.showMenu) { menu = GraphMenuRequest(at: CGPoint(x: r.midX, y: r.midY), item: item.uuid) }
             .zIndex(store.selection == item.uuid || dragging?.0 == item.uuid ? 2 : 1)
     }
 
+    /// The size on the graph: given by hand, or the one the content asks for.
+    private func cardSize(_ item: Item) -> CGSize {
+        let base = store.current?.tree.cardSizes[item.uuid] ?? GraphCard.size(item, faces(item))
+        guard let z = cardResize, z.id == item.uuid else { return base }
+        return CGSize(width: max(GraphCard.least.width, base.width + z.by.width / zoom),
+                      height: max(GraphCard.least.height, base.height + z.by.height / zoom))
+    }
+
+    /// The corner pulls while the top left stays where it is.
+    private func gripDrag(_ item: Item, pos: [UUID: CGPoint]) -> some Gesture {
+        DragGesture(minimumDistance: 1, coordinateSpace: .named("graph"))
+            .onChanged { v in cardResize = (item.uuid, v.translation) }
+            .onEnded { _ in
+                let new = cardSize(item)
+                cardResize = nil
+                setSize(item, new, new, pos: pos)
+            }
+    }
+
+    private func resetSize(_ item: Item, pos: [UUID: CGPoint]) {
+        guard store.current?.tree.cardSizes[item.uuid] != nil else { return }
+        setSize(item, nil, GraphCard.size(item, faces(item)), pos: pos)
+    }
+
+    private func setSize(_ item: Item, _ saved: CGSize?, _ new: CGSize, pos: [UUID: CGPoint]) {
+        guard let p = pos[item.uuid] else { return }
+        let old = cardSize(item)
+        store.resizeCard(item.uuid, saved, at: CGPoint(x: p.x + (new.width - old.width) / 2, y: p.y + (new.height - old.height) / 2))
+    }
+
     private func showsHandle(_ item: Item) -> Bool {
-        renaming != item.uuid && dragging == nil && (hovered == item.uuid || store.selection == item.uuid || linking?.from == item.uuid)
+        renaming != item.uuid && dragging == nil && (hovered == item.uuid || overHandle == item.uuid || linking?.from == item.uuid)
+    }
+
+    private func faces(_ item: Item) -> [String: ValueFace] { store.current?.tree.faces[item.uuid] ?? [:] }
+
+    /// Changes a detail, or the address of a link when there is no name; no value: removes it.
+    private func saveValue(_ item: Item, _ name: String?, _ value: String?) {
+        guard let now = store.item(item.uuid) else { return }
+        if value == nil, faces(item)[name ?? ""] != nil { store.setFace(item.uuid, name ?? "", ValueFace()) }
+        guard let name else { return store.update(item.uuid, ["url": value]) }
+        var list = now.fields ?? []
+        if let i = list.firstIndex(where: { $0.name == name }) {
+            if let value { list[i].value = value } else { list.remove(at: i) }
+        }
+        store.update(item.uuid, ["fields": list.map { ["name": $0.name, "value": $0.value] }])
+    }
+
+    /// The last change of a value: what it was, by whom and when. None if it never changed.
+    private func valueHistory(_ item: Item, _ name: String?) -> ValuePanel.Change? {
+        func value(_ i: Item?) -> String? {
+            guard let name else { return i?.url }
+            return i?.fields?.first { $0.name == name }?.value
+        }
+        let list = store.itemHistory(item.uuid)
+        for (now, before) in zip(list, list.dropFirst()) where value(now.1) != value(before.1) {
+            return .init(before: value(before.1), author: now.0.author, date: now.0.date)
+        }
+        return nil
     }
 
     private func commitRename(_ item: Item) {
@@ -235,12 +562,311 @@ struct GraphView: View {
     }
 
     private func deleteSelection() {
-        guard renaming == nil, quickAdd == nil else { return }
-        if let u = store.selection {
+        guard renaming == nil, quickAdd == nil, editingMark == nil, valueEdit == nil else { return }
+        if !picked.isEmpty || !pickedMarks.isEmpty {
+            let cards = picked.filter { !isLocked($0) && store.item($0) != nil }, drawn = pickedMarks
+            unpick()
+            store.clear(cards: Array(cards), marks: Array(drawn))
+        } else if let m = selectedMark {
+            selectedMark = nil
+            store.writeMarks(remove: [m])
+        } else if let u = store.selection {
+            if isLocked(u) { return NSSound.beep() }
             store.delete(u)
         } else if let l = store.selectedLink {
             store.removeLink(l)
         }
+    }
+
+    // MARK: - Tools and what they draw
+
+    /// What is drawn on the graph, with the one being written.
+    private var marks: [GraphMark] {
+        // a picture whose image went to the trash is not shown
+        let saved = (store.current?.tree.board ?? []).filter { m in m.item.map { store.item($0) != nil } ?? true }
+        guard let e = editingMark, !saved.contains(where: { $0.id == e.id }) else { return saved }
+        return saved + [e]
+    }
+
+    private func markRect(_ m: GraphMark) -> CGRect {
+        var r = CGRect(origin: screen(m.rect.origin), size: CGSize(width: m.w * zoom, height: m.h * zoom))
+        if let d = markDrag, d.marks.contains(m.id) { r = r.offsetBy(dx: d.by.width, dy: d.by.height) }
+        if let z = resizing, z.id == m.id {
+            let w = max(80 * zoom, r.width + z.by.width)
+            // a picture keeps its proportions
+            r.size = CGSize(width: w, height: m.type == .picture ? w * m.h / max(1, m.w) : max(50 * zoom, r.height + z.by.height))
+        }
+        return r
+    }
+
+    private func marksLayer(_ list: [GraphMark], pos: [UUID: CGPoint], nodes: [Item]) -> some View {
+        ForEach(list) { m in
+            let r = markRect(m)
+            MarkView(mark: m, zoom: zoom, selected: selectedMark == m.id || pickedMarks.contains(m.id),
+                     editing: editingMark?.id == m.id ? $markText : nil, commit: commitMark,
+                     done: { commitMark(); focused = true })
+                .frame(width: r.width, height: r.height)
+                .position(x: r.midX, y: r.midY)
+                .gesture(markMove(m, pos: pos, nodes: nodes))
+                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                    if let it = m.item.flatMap({ store.item($0) }) { store.preview(it) } else { edit(m) }
+                })
+                .simultaneousGesture(TapGesture().onEnded { select(m) })
+                .contextMenu {
+                    if m.hasText { Button(tr("Modifier le texte")) { edit(m) } }
+                    if let u = m.item {
+                        Button(tr("Ouvrir…")) { store.openItem(u) }
+                    } else {
+                        Menu(tr("Couleur")) {
+                            ForEach(CardColor.allCases) { c in
+                                Button(c.label) { recolor(m, c.rawValue) }
+                            }
+                            Divider()
+                            Button(tr("Par défaut")) { recolor(m, nil) }
+                        }
+                    }
+                    Divider()
+                    Button(tr("Supprimer"), role: .destructive) {
+                        selectedMark = nil
+                        store.writeMarks(remove: [m.id])
+                    }
+                }
+        }
+    }
+
+    /// The corner that resizes the selected note or frame.
+    @ViewBuilder
+    private var resizeHandle: some View {
+        if let m = marks.first(where: { $0.id == selectedMark }), m.resizes, editingMark == nil {
+            let r = markRect(m)
+            RoundedRectangle(cornerRadius: 3).fill(Color.black)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(HushTheme.accent, lineWidth: 1.5))
+                .frame(width: 10, height: 10)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+                .pointerStyle(.frameResize(position: .bottomTrailing))
+                .position(x: r.maxX, y: r.maxY)
+                .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("graph"))
+                    .onChanged { v in resizing = (m.id, v.translation) }
+                    .onEnded { _ in
+                        let size = markRect(m).size
+                        resizing = nil
+                        var n = m
+                        n.w = size.width / zoom
+                        n.h = size.height / zoom
+                        store.writeMarks(put: [n])
+                    })
+        }
+    }
+
+    private func select(_ m: GraphMark) {
+        guard editingMark?.id != m.id else { return }
+        commitMark()
+        focused = true
+        quickAdd = nil
+        moreOpen = false
+        store.selection = nil
+        store.selectedLink = nil
+        unpick()
+        selectedMark = m.id
+    }
+
+    private func edit(_ m: GraphMark) {
+        guard m.hasText, editingMark?.id != m.id else { return }
+        commitMark()
+        selectedMark = nil
+        markText = m.text ?? ""
+        editingMark = m
+    }
+
+    /// Ends the writing: an empty text or note goes away.
+    private func commitMark() {
+        guard var m = editingMark else { return }
+        editingMark = nil
+        let saved = store.current?.tree.board.contains { $0.id == m.id } ?? false
+        let t = markText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty && !m.isBehind {
+            if saved { store.writeMarks(remove: [m.id]) }
+            return
+        }
+        guard !saved || t != (m.text ?? "") else { return }
+        m.text = t
+        m.fitText()
+        store.writeMarks(put: [m])
+    }
+
+    private func recolor(_ m: GraphMark, _ c: String?) {
+        var n = m
+        n.color = c
+        store.writeMarks(put: [n])
+    }
+
+    private func markMove(_ m: GraphMark, pos: [UUID: CGPoint], nodes: [Item]) -> some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .named("graph"))
+            .onChanged { v in
+                guard editingMark?.id != m.id else { return }
+                if markDrag == nil {
+                    var ids: Set<String> = [m.id], cards: Set<UUID> = []
+                    if pickedMarks.contains(m.id) {
+                        ids = pickedMarks
+                        cards = picked.filter { !isLocked($0) }
+                    } else if m.type == .area {
+                        ids.formUnion(marks.filter { m.rect.contains($0.rect) }.map(\.id))
+                        cards = Set(nodes.map(\.uuid).filter { !isLocked($0) && pos[$0].map(m.rect.contains) ?? false })
+                    }
+                    markDrag = MarkDrag(by: v.translation, marks: ids, cards: cards)
+                }
+                markDrag?.by = v.translation
+            }
+            .onEnded { v in drop(v.translation, pos: pos) }
+    }
+
+    /// Leaves the drawings and cards that were moving together where they are.
+    private func drop(_ by: CGSize, pos: [UUID: CGPoint]) {
+        guard let d = markDrag else { return }
+        markDrag = nil
+        let dx = by.width / zoom, dy = by.height / zoom
+        store.writeMarks(put: marks.filter { d.marks.contains($0.id) }.map { o in
+            var n = o
+            n.x += dx
+            n.y += dy
+            return n
+        })
+        let moved = pos.filter { d.cards.contains($0.key) }.mapValues { CGPoint(x: $0.x + dx, y: $0.y + dy) }
+        if !moved.isEmpty { store.moveMany(moved) }
+    }
+
+    /// While a tool is held, it takes the pointer over the whole graph, cards included.
+    private func toolLayer(pos: [UUID: CGPoint], nodes: [Item]) -> some View {
+        Canvas { ctx, _ in
+            if !stroke.isEmpty {
+                let marker = tool == .marker
+                ctx.stroke(GraphMark.path(stroke.map(screen)),
+                           with: .color(marker ? CardColor.amber.color.opacity(0.38) : HushTheme.body),
+                           style: GraphMark.scaled(marker ? GraphMark.markerStyle : GraphMark.inkStyle, zoom))
+            }
+            if let f = framing {
+                let p = tool == .oval ? Path(ellipseIn: f) : Path(roundedRect: f, cornerRadius: 12 * zoom)
+                ctx.fill(p, with: .color(HushTheme.accent.opacity(0.07)))
+                ctx.stroke(p, with: .color(HushTheme.accent), lineWidth: 1.5)
+            }
+        }
+        .contentShape(Rectangle())
+        .pointerStyle(tool.pointer)
+        .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("graph"))
+            .onChanged { v in use(v, pos: pos, nodes: nodes) }
+            .onEnded { v in finish(v, pos: pos, nodes: nodes) })
+    }
+
+    private func use(_ v: DragGesture.Value, pos: [UUID: CGPoint], nodes: [Item]) {
+        switch tool {
+        case .hand:
+            let s = panStart ?? pan
+            panStart = s
+            pan = CGSize(width: s.width + v.translation.width, height: s.height + v.translation.height)
+        case .arrow:
+            if let from = linking?.from ?? cardAt(v.startLocation, pos: pos, nodes: nodes) { linking = (from, v.location) }
+        case .pen, .marker:
+            let p = world(v.location)
+            if let l = stroke.last, hypot(p.x - l.x, p.y - l.y) * zoom < 2 { return }
+            stroke.append(p)
+        case .frame, .box, .oval:
+            framing = CGRect(x: min(v.startLocation.x, v.location.x), y: min(v.startLocation.y, v.location.y),
+                             width: abs(v.translation.width), height: abs(v.translation.height))
+        case .select, .text, .sticky:
+            break
+        }
+    }
+
+    private func finish(_ v: DragGesture.Value, pos: [UUID: CGPoint], nodes: [Item]) {
+        let p = world(v.location)
+        switch tool {
+        case .hand:
+            panStart = nil
+        case .arrow:
+            guard linking != nil else { return }
+            tool = .select
+            // after the tool change, which closes the panel a link into the void opens
+            DispatchQueue.main.async { finishLink(at: v.location, pos: pos, nodes: nodes) }
+        case .pen, .marker:
+            let pts = stroke
+            stroke = []
+            if !pts.isEmpty { store.writeMarks(put: [.ink(pts, tool == .marker ? .marker : .ink)]) }
+        case .text:
+            write(GraphMark(type: .label, x: p.x, y: p.y - 11, w: 24, h: 22))
+        case .sticky:
+            write(GraphMark(type: .sticky, x: p.x - 90, y: p.y - 65, w: 180, h: 130))
+        case .frame, .box, .oval:
+            guard let f = framing, let type = tool.area else { return }
+            framing = nil
+            guard f.width > 20, f.height > 20 else { return }
+            let o = world(f.origin)
+            let m = GraphMark(type: type, x: o.x, y: o.y, w: f.width / zoom, h: f.height / zoom)
+            if type == .area {
+                write(m)
+            } else {
+                tool = .select
+                store.writeMarks(put: [m])
+                selectedMark = m.id
+            }
+        case .select:
+            break
+        }
+    }
+
+    /// Back to selecting, with the new text, note or frame name open for writing.
+    private func write(_ m: GraphMark) {
+        tool = .select
+        DispatchQueue.main.async { edit(m) }
+    }
+
+    /// Images chosen on the Mac: they go into the investigation, and show as pictures on the graph.
+    private func pickImages(at place: CGPoint? = nil) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.image]
+        guard panel.runModal() == .OK else { return }
+        tool = .select
+        let urls = panel.urls
+        let c = place ?? world(CGPoint(x: viewSize.width / 2, y: viewSize.height / 2))
+        let added = store.addFiles(urls)
+        guard added.count == urls.count else { return }
+        let new = zip(urls, added).enumerated().map { i, p -> GraphMark in
+            let s = NSImage(contentsOf: p.0)?.size ?? CGSize(width: 320, height: 240)
+            let k = min(1, 320 / max(s.width, s.height, 1))
+            let w = max(40, s.width * k), h = max(40, s.height * k), d = Double(i) * 28
+            return GraphMark(type: .picture, x: c.x - w / 2 + d, y: c.y - h / 2 + d, w: w, h: h, item: p.1)
+        }
+        store.selection = nil
+        store.writeMarks(put: new)
+        selectedMark = new.last?.id
+    }
+
+    /// The free place nearest to the middle of the view.
+    private func freePlace(pos: [UUID: CGPoint], nodes: [Item]) -> CGPoint {
+        let c = world(CGPoint(x: viewSize.width / 2, y: viewSize.height / 2))
+        // what is drawn over the cards would hide a new one
+        var busy = marks.filter { !$0.isBehind }.map(\.rect)
+        for n in nodes {
+            guard let p = pos[n.uuid] else { continue }
+            let z = cardSize(n)
+            busy.append(CGRect(x: p.x - z.width / 2, y: p.y - z.height / 2, width: z.width, height: z.height))
+        }
+        func free(_ p: CGPoint) -> Bool {
+            let mine = CGRect(x: p.x - 124, y: p.y - 75, width: 248, height: 150)
+            return !busy.contains { $0.intersects(mine) }
+        }
+        if free(c) { return c }
+        for ring in 1..<60 {
+            let d = CGFloat(ring) * 40
+            // around the middle, as wide as the view is
+            let around = (0..<24).map { i -> CGPoint in
+                let a = CGFloat(i) / 24 * 2 * .pi
+                return CGPoint(x: c.x + cos(a) * d * 1.5, y: c.y + sin(a) * d)
+            }
+            if let p = around.first(where: free) { return p }
+        }
+        return c
     }
 
     // MARK: - Geometry
@@ -248,7 +874,13 @@ struct GraphView: View {
     /// Top-level items, plus anything linked.
     private var visibleItems: [Item] {
         let linked = Set((store.current?.tree.links ?? []).flatMap { [$0.from, $0.to] })
-        return store.items.filter { $0.folder == nil || linked.contains($0.uuid) }
+        // an image shown as a picture has no card besides, unless arrows hold on to it
+        let pictured = Set((store.current?.tree.board ?? []).compactMap(\.item))
+        let flags = store.current?.tree.flags ?? [:]
+        return store.items.filter { i in
+            let f = flags[i.uuid]
+            return f?.hidden != true && ((i.folder == nil && !pictured.contains(i.uuid)) || linked.contains(i.uuid) || f?.shown == true)
+        }
     }
 
     /// Saved positions, and free slots for the cards that have none yet.
@@ -264,9 +896,9 @@ struct GraphView: View {
             }
             var c: CGPoint
             repeat {
-                c = CGPoint(x: 160 + Double(slot % 4) * 270, y: 110 + Double(slot / 4) * 160)
+                c = CGPoint(x: 160 + Double(slot % 4) * 300, y: 110 + Double(slot / 4) * 160)
                 slot += 1
-            } while taken.contains { abs($0.x - c.x) < 230 && abs($0.y - c.y) < 120 }
+            } while taken.contains { abs($0.x - c.x) < 290 && abs($0.y - c.y) < 120 }
             taken.append(c)
             out[item.uuid] = c
         }
@@ -280,7 +912,16 @@ struct GraphView: View {
             p.x += off.width / zoom
             p.y += off.height / zoom
         }
-        let s = GraphCard.size(item)
+        if let d = markDrag, d.cards.contains(id) {
+            p.x += d.by.width / zoom
+            p.y += d.by.height / zoom
+        }
+        let s = cardSize(item)
+        if cardResize?.id == id {
+            let base = store.current?.tree.cardSizes[id] ?? GraphCard.size(item, faces(item))
+            p.x += (s.width - base.width) / 2
+            p.y += (s.height - base.height) / 2
+        }
         let c = screen(p)
         return CGRect(x: c.x - s.width * zoom / 2, y: c.y - s.height * zoom / 2, width: s.width * zoom, height: s.height * zoom)
     }
@@ -336,6 +977,7 @@ struct GraphView: View {
     private func edgeStyle(_ l: GraphLink, nodes: [Item]) -> EdgeStyle {
         let a = nodes.first { $0.uuid == l.from }?.tint ?? HushTheme.accent
         let b = nodes.first { $0.uuid == l.to }?.tint ?? HushTheme.accent
+        if !isLit(l) { return EdgeStyle(from: a, to: b, opacity: 0.08, active: false, flowing: false) }
         if store.selectedLink == l { return EdgeStyle(from: a, to: b, opacity: 1, active: true, flowing: true) }
         if let s = store.selection, s == l.from || s == l.to {
             return EdgeStyle(from: a, to: b, opacity: 0.95, active: true, flowing: true)
@@ -412,6 +1054,11 @@ struct GraphView: View {
                 guard renaming != item.uuid else { return }
                 if NSEvent.modifierFlags.contains(.option) || linking != nil {
                     linking = (item.uuid, v.location)
+                } else if isLocked(item.uuid) {
+                    return
+                } else if picked.contains(item.uuid) {
+                    if markDrag == nil { markDrag = MarkDrag(by: v.translation, marks: pickedMarks, cards: picked.filter { !isLocked($0) }) }
+                    markDrag?.by = v.translation
                 } else {
                     dragging = (item.uuid, v.translation)
                 }
@@ -419,6 +1066,8 @@ struct GraphView: View {
             .onEnded { v in
                 if linking != nil {
                     finishLink(at: v.location, pos: pos, nodes: nodes)
+                } else if markDrag != nil {
+                    drop(v.translation, pos: pos)
                 } else if let p = pos[item.uuid], dragging != nil {
                     dragging = nil
                     store.move(item.uuid, to: CGPoint(x: p.x + v.translation.width / zoom, y: p.y + v.translation.height / zoom))
@@ -454,13 +1103,17 @@ struct GraphView: View {
     }
 
     private func fit(pos: [UUID: CGPoint], nodes: [Item], animated: Bool) {
-        guard viewSize.width > 0, !nodes.isEmpty else { return }
+        guard viewSize.width > 0, !nodes.isEmpty || !marks.isEmpty else { return }
         var minX = CGFloat.infinity, minY = CGFloat.infinity, maxX = -CGFloat.infinity, maxY = -CGFloat.infinity
         for n in nodes {
             guard let p = pos[n.uuid] else { continue }
-            let s = GraphCard.size(n)
+            let s = cardSize(n)
             minX = min(minX, p.x - s.width / 2); maxX = max(maxX, p.x + s.width / 2)
             minY = min(minY, p.y - s.height / 2); maxY = max(maxY, p.y + s.height / 2)
+        }
+        for m in marks {
+            minX = min(minX, m.rect.minX); maxX = max(maxX, m.rect.maxX)
+            minY = min(minY, m.rect.minY); maxY = max(maxY, m.rect.maxY)
         }
         let margin: CGFloat = 70
         let z = min(1.15, max(0.3, min((viewSize.width - 2 * margin) / max(1, maxX - minX), (viewSize.height - 2 * margin) / max(1, maxY - minY))))
@@ -521,33 +1174,384 @@ struct GraphView: View {
                 p[a]!.y += v.dy / m * min(m, temp)
             }
         }
-        // last pass: push apart any two cards that still touch
-        for _ in 0..<60 {
-            for (i, a) in ids.enumerated() {
-                for b in ids[(i + 1)...] {
-                    let sa = GraphCard.size(nodes[i]), sb = GraphCard.size(nodes.first { $0.uuid == b }!)
-                    let ox = (sa.width + sb.width) / 2 + 40 - abs(p[a]!.x - p[b]!.x)
-                    let oy = (sa.height + sb.height) / 2 + 36 - abs(p[a]!.y - p[b]!.y)
-                    guard ox > 0 && oy > 0 else { continue }
-                    if ox / (sa.width + sb.width) < oy / (sa.height + sb.height) {
-                        let s: CGFloat = p[a]!.x < p[b]!.x ? -1 : 1
-                        p[a]!.x += s * ox / 2; p[b]!.x -= s * ox / 2
-                    } else {
-                        let s: CGFloat = p[a]!.y < p[b]!.y ? -1 : 1
-                        p[a]!.y += s * oy / 2; p[b]!.y -= s * oy / 2
-                    }
+        place(p, gap: 38, pos: pos, nodes: nodes)
+    }
+
+    private func lay(_ l: GraphLayout, pos: [UUID: CGPoint], nodes: [Item], links: [GraphLink]) {
+        let free = nodes.map(\.uuid).filter { !isLocked($0) }
+        let sizes = Dictionary(uniqueKeysWithValues: nodes.map { ($0.uuid, cardSize($0)) })
+        let new = l.places(free, sizes: sizes, links: links)
+        // around the middle the cards had
+        let a = GraphLayout.bounds(pos.filter { free.contains($0.key) }, sizes), b = GraphLayout.bounds(new, sizes)
+        guard !new.isEmpty else { return }
+        place(new.mapValues { CGPoint(x: $0.x + a.midX - b.midX, y: $0.y + a.midY - b.midY) }, gap: 24, pos: pos, nodes: nodes)
+    }
+
+    /// Moves the cards there, without two on top of each other; the locked ones do not move.
+    private func place(_ new: [UUID: CGPoint], gap: CGFloat, pos: [UUID: CGPoint], nodes: [Item], show: Bool = true) {
+        let locked = Set(nodes.map(\.uuid).filter(isLocked))
+        var p = new
+        for u in locked { p[u] = pos[u] }
+        let sizes = Dictionary(uniqueKeysWithValues: nodes.map { ($0.uuid, cardSize($0)) })
+        p = GraphLayout.spread(p, sizes: sizes, fixed: locked, gap: gap)
+        for u in p.keys where !locked.contains(u) { p[u] = CGPoint(x: (p[u]!.x / 10).rounded() * 10, y: (p[u]!.y / 10).rounded() * 10) }
+        withAnimation(HushMotion.slide) { store.moveMany(p.filter { !locked.contains($0.key) && pos[$0.key] != $0.value }) }
+        if show { fit(pos: p, nodes: nodes, animated: true) }
+    }
+
+    // MARK: - Right-click
+
+    /// Keys typed in a box also pass through the graph.
+    private var isTyping: Bool { NSApp.keyWindow?.firstResponder is NSText }
+
+    private func isLocked(_ u: UUID) -> Bool { store.current?.tree.flags[u]?.locked == true }
+
+    /// The cards at the other end of its arrows.
+    private func neighbours(_ u: UUID) -> Set<UUID> {
+        Set((store.current?.tree.links ?? []).compactMap { $0.from == u ? $0.to : ($0.to == u ? $0.from : nil) })
+    }
+
+    private func isLit(_ u: UUID) -> Bool {
+        guard let f = focusOn else { return true }
+        return u == f || neighbours(f).contains(u)
+    }
+
+    private func isLit(_ l: GraphLink) -> Bool { focusOn == nil || l.from == focusOn || l.to == focusOn }
+
+    private func unpick() {
+        picked = []
+        pickedMarks = []
+    }
+
+    private func pickNeighbours(of u: UUID) {
+        let from = picked.union([u])
+        picked = from.union(from.flatMap(neighbours)).filter { id in visibleItems.contains { $0.uuid == id } }
+        store.selection = nil
+    }
+
+    private func pickAll(_ nodes: [Item]) {
+        store.selection = nil
+        store.selectedLink = nil
+        selectedMark = nil
+        picked = Set(nodes.map(\.uuid))
+        pickedMarks = Set(marks.map(\.id))
+    }
+
+    /// Brings a place of the graph to the middle of the view.
+    private func look(at p: CGPoint) {
+        pan = CGSize(width: viewSize.width / 2 - p.x * zoom, height: viewSize.height / 2 - p.y * zoom)
+    }
+
+    /// Shows an item on the graph, whatever kept it away, and selects it.
+    private func reveal(_ u: UUID) {
+        if let m = marks.first(where: { $0.item == u }) {
+            withAnimation(HushMotion.slide) { look(at: CGPoint(x: m.rect.midX, y: m.rect.midY)) }
+            store.selection = nil
+            selectedMark = m.id
+            return
+        }
+        var nodes = visibleItems
+        if !nodes.contains(where: { $0.uuid == u }) {
+            let p = store.current?.tree.layout?[u] == nil ? [u: freePlace(pos: positions(for: nodes), nodes: nodes)] : [:]
+            store.setFlags([u], at: p) { f in
+                f.hidden = nil
+                if store.item(u)?.folder != nil { f.shown = true }
+            }
+            nodes = visibleItems
+        }
+        if let p = positions(for: nodes)[u] { withAnimation(HushMotion.slide) { look(at: p) } }
+        if focusOn != nil && !isLit(u) { focusOn = nil }
+        unpick()
+        store.selection = u
+    }
+
+    /// A file of the investigation on the graph: an image as itself, the rest as a card.
+    private func attach(_ item: Item) {
+        guard item.kind == .image, !marks.contains(where: { $0.item == item.uuid }) else { return reveal(item.uuid) }
+        Task {
+            var s = CGSize(width: 320, height: 240)
+            if let d = await store.fileData(item, max: 40 << 20), let i = NSImage(data: d), i.size.width > 0 { s = i.size }
+            let nodes = visibleItems
+            let c = freePlace(pos: positions(for: nodes), nodes: nodes)
+            let k = min(1, 320 / max(s.width, s.height, 1)), w = max(40, s.width * k), h = max(40, s.height * k)
+            store.writeMarks(put: [GraphMark(type: .picture, x: c.x - w / 2, y: c.y - h / 2, w: w, h: h, item: item.uuid)])
+            reveal(item.uuid)
+        }
+    }
+
+    private func copyText(_ t: String, _ said: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(t, forType: .string)
+        notice = Notice(text: said, item: nil)
+    }
+
+    private func copyStyle(_ item: Item) {
+        copied = CopiedStyle(color: item.color ?? "", size: store.current?.tree.cardSizes[item.uuid])
+        notice = Notice(text: tr("Style copié"), item: nil)
+    }
+
+    private func pasteStyle(_ item: Item, pos: [UUID: CGPoint]) {
+        guard let c = copied else { return }
+        if (item.color ?? "") != c.color { store.update(item.uuid, ["color": c.color]) }
+        // a locked card keeps its size
+        if !isLocked(item.uuid), let size = c.size, size != cardSize(item) { setSize(item, size, size, pos: pos) }
+    }
+
+    /// The line under the tools: a list to choose from, or what is going on.
+    @ViewBuilder
+    private func underBar(pos: [UUID: CGPoint], nodes: [Item]) -> some View {
+        if picking == .board {
+            GraphFindBar { hits(for: $0, pos: pos, nodes: nodes) } show: { h in
+                if let u = h.item { reveal(u) } else if let m = marks.first(where: { $0.id == h.mark }) {
+                    withAnimation(HushMotion.slide) { look(at: CGPoint(x: m.rect.midX, y: m.rect.midY)) }
+                    store.selection = nil
+                    selectedMark = m.id
                 }
+            } select: { all in
+                store.selection = nil
+                store.selectedLink = nil
+                selectedMark = nil
+                picked = Set(all.compactMap { h in h.item.flatMap { u in nodes.contains { $0.uuid == u } ? u : nil } })
+                pickedMarks = Set(all.compactMap(\.mark))
+                focused = true
+            } close: {
+                picking = nil
+                focused = true
+            }
+        } else if let p = picking {
+            GraphPicker(prompt: p == .files ? tr("Chercher un fichier") : tr("Rechercher dans l'enquête"),
+                        empty: p == .files ? tr("Aucun fichier dans cette enquête. Ajoute-les dans la page Fichiers.") : tr("Rien encore"),
+                        items: p == .files ? store.items.filter { $0.file != nil } : store.items) { item in
+                picking = nil
+                focused = true
+                switch p {
+                case .files: attach(item)
+                case .board, .everything: store.openItem(item.uuid)
+                }
+            } close: {
+                picking = nil
+                focused = true
+            }
+            .id(p)
+        } else if let c = connecting, let i = store.item(c) {
+            GraphNotice(text: tr("Clique sur la carte à relier à « \(i.title) »")) { connecting = nil; linking = nil }
+        } else if let n = notice {
+            GraphNotice(text: n.text, action: n.item.map { u in (tr("Ouvrir"), { notice = nil; store.openItem(u) }) }) { notice = nil }
+        } else if let f = focusOn, let i = store.item(f) {
+            GraphNotice(text: tr("Liens de « \(i.title) »"), action: (tr("Tout montrer"), { focusOn = nil })) { focusOn = nil }
+        }
+    }
+
+    /// What the words are on: cards, texts, notes and pictures, from top to bottom.
+    private func hits(for query: String, pos: [UUID: CGPoint], nodes: [Item]) -> [GraphHit] {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        var all: [(GraphHit, CGPoint)] = nodes.compactMap { n in
+            n.matches(query) ? pos[n.uuid].map { (GraphHit(item: n.uuid, mark: nil), $0) } : nil
+        }
+        let cards = Set(nodes.map(\.uuid))
+        for m in marks {
+            let c = CGPoint(x: m.rect.midX, y: m.rect.midY)
+            if let u = m.item, let i = store.item(u) {
+                if !cards.contains(u) && i.matches(query) { all.append((GraphHit(item: u, mark: m.id), c)) }
+            } else if (m.text ?? "").holds(query) {
+                all.append((GraphHit(item: nil, mark: m.id), c))
             }
         }
-        let snapped = p.mapValues { CGPoint(x: ($0.x / 10).rounded() * 10, y: ($0.y / 10).rounded() * 10) }
-        withAnimation(HushMotion.slide) { store.moveMany(snapped) }
-        fit(pos: snapped, nodes: nodes, animated: true)
+        return all.sorted { ($0.1.y, $0.1.x) < ($1.1.y, $1.1.x) }.map(\.0)
+    }
+
+    /// The arrow follows the pointer until a click gives its other end.
+    private func connectLayer(pos: [UUID: CGPoint], nodes: [Item]) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .pointerStyle(.rectSelection)
+            .gesture(SpatialTapGesture(coordinateSpace: .named("graph")).onEnded { v in
+                guard let c = connecting else { return }
+                linking = (c, v.location)
+                connecting = nil
+                finishLink(at: v.location, pos: pos, nodes: nodes)
+            })
+    }
+
+    private func cardMenu(_ item: Item, pos: [UUID: CGPoint], nodes: [Item]) -> [[GraphMenuEntry]] {
+        let u = item.uuid, locked = isLocked(u)
+        var first = [GraphMenuEntry(title: tr("Modifier"), symbol: "pencil") { store.openItem(u) }]
+        if item.file != nil {
+            first.append(GraphMenuEntry(title: tr("Ouvrir le fichier"), symbol: "doc") { store.preview(item) })
+            first.append(GraphMenuEntry(title: tr("Exporter…"), symbol: "square.and.arrow.up") { store.export(item) })
+        }
+        if let s = item.url, let url = URL(string: s), url.scheme != nil {
+            first.append(GraphMenuEntry(title: tr("Ouvrir le lien"), symbol: "arrow.up.forward.square") { NSWorkspace.shared.open(url) })
+        }
+        first += [
+            GraphMenuEntry(title: tr("Style"), symbol: "paintpalette", colors: true),
+            GraphMenuEntry(title: tr("Copier le style"), symbol: "paintbrush", key: "⌥⌘C") { copyStyle(item) },
+        ]
+        if copied != nil { first.append(GraphMenuEntry(title: tr("Coller le style"), symbol: "paintbrush.fill", key: "⌥⌘V") { pasteStyle(item, pos: pos) }) }
+        first += [
+            GraphMenuEntry(title: tr("Afficher les détails"), symbol: "sidebar.right") { details = Details(item: u, writing: false) },
+            GraphMenuEntry(title: tr("Centrer sur le graphe"), symbol: "scope") {
+                if let p = pos[u] { withAnimation(HushMotion.slide) { look(at: p) } }
+            },
+            GraphMenuEntry(title: tr("Isoler ses liens"), symbol: "dot.viewfinder") { focusOn = u },
+            GraphMenuEntry(title: tr("Étendre aux voisins"), symbol: "", key: "N") { pickNeighbours(of: u) },
+            GraphMenuEntry(title: tr("Renommer"), symbol: "character.cursor.ibeam") {
+                renameText = item.title
+                renaming = u
+            },
+            GraphMenuEntry(title: tr("Étiquettes et notes"), symbol: "tag") { details = Details(item: u, writing: true) },
+            GraphMenuEntry(title: tr("Copier le nom"), symbol: "square.on.square") { copyText(item.title, tr("Nom copié")) },
+            GraphMenuEntry(title: tr("Copier le contenu"), symbol: "doc.on.clipboard") { copyText(item.asText, tr("Contenu copié")) },
+            GraphMenuEntry(title: tr("Taille d'origine"), symbol: "arrow.down.left.square", disabled: locked || store.current?.tree.cardSizes[u] == nil) { resetSize(item, pos: pos) },
+        ]
+        return [first, [
+            GraphMenuEntry(title: tr("Ajouter au rapport"), symbol: "doc.badge.plus", disabled: store.current?.tree.report == u) {
+                if let r = store.addToReport(item, at: freePlace(pos: pos, nodes: nodes)) { notice = Notice(text: tr("Ajouté au rapport"), item: r) }
+            },
+            GraphMenuEntry(title: tr("Relier la carte"), symbol: "link") { connecting = u },
+            GraphMenuEntry(title: item.starred == true ? tr("Retirer des favoris") : tr("Mettre en favori"), symbol: item.starred == true ? "bookmark.fill" : "bookmark") {
+                store.update(u, ["starred": !(item.starred ?? false)])
+            },
+            GraphMenuEntry(title: locked ? tr("Déverrouiller") : tr("Verrouiller"), symbol: locked ? "lock.open" : "lock") {
+                store.setFlags([u], at: pos[u].map { [u: $0] } ?? [:]) { $0.locked = locked ? nil : true }
+            },
+            GraphMenuEntry(title: tr("Cacher"), symbol: "eye.slash") {
+                store.selection = nil
+                if focusOn == u { focusOn = nil }
+                store.setFlags([u], at: pos[u].map { [u: $0] } ?? [:]) { $0.hidden = true }
+            },
+        ], [GraphMenuEntry(title: tr("Mettre à la corbeille"), symbol: "trash", key: "⌫", danger: true) { store.delete(u) }]]
+    }
+
+    private func boardMenu(at s: CGPoint, pos: [UUID: CGPoint], nodes: [Item], links: [GraphLink]) -> [[GraphMenuEntry]] {
+        let p = world(s)
+        let hidden = store.items.filter { store.current?.tree.flags[$0.uuid]?.hidden == true }.map(\.uuid)
+        var view = [GraphMenuEntry(title: tr("Tout sélectionner"), symbol: "cursorarrow", key: "⌘A") { pickAll(nodes) }]
+        if !hidden.isEmpty {
+            view.append(GraphMenuEntry(title: tr("Montrer les cachées · \(hidden.count)"), symbol: "eye") { store.setFlags(hidden) { $0.hidden = nil } })
+        }
+        view += [
+            GraphMenuEntry(title: tr("Tout voir"), symbol: "viewfinder", key: "0") { fit(pos: pos, nodes: nodes, animated: true) },
+            GraphMenuEntry(title: showsMap ? tr("Cacher la mini-carte") : tr("Afficher la mini-carte"), symbol: "map") { showsMap.toggle() },
+            GraphMenuEntry(title: tr("Écarter les cartes"), symbol: "arrow.up.left.and.down.right.and.arrow.up.right.and.down.left", disabled: nodes.count < 2) {
+                place(pos.filter { e in nodes.contains { $0.uuid == e.key } }, gap: 16, pos: pos, nodes: nodes, show: false)
+            },
+        ]
+        return [[
+            GraphMenuEntry(title: tr("Pense-bête"), symbol: "note") { write(GraphMark(type: .sticky, x: p.x, y: p.y, w: 180, h: 130)) },
+            GraphMenuEntry(title: tr("Texte"), symbol: "textformat") { write(GraphMark(type: .label, x: p.x, y: p.y - 11, w: 24, h: 22)) },
+            GraphMenuEntry(title: tr("Entité personnalisée"), symbol: "") { adding = AddPlace(at: p) },
+            GraphMenuEntry(title: tr("Image"), symbol: "photo") { pickImages(at: p) },
+        ], [
+            GraphMenuEntry(title: tr("Rechercher"), symbol: "magnifyingglass") { picking = .everything },
+            GraphMenuEntry(title: tr("Trouver sur le graphe"), symbol: "text.viewfinder", key: "⌘F") { picking = .board },
+        ], view,
+        [GraphMenuEntry(title: tr("Ranger"), symbol: "wand.and.stars", disabled: nodes.count < 2) { arrange(nodes: nodes, pos: pos, links: links) }]
+            + GraphLayout.allCases.map { l in
+            GraphMenuEntry(title: l.title, symbol: l.symbol, disabled: nodes.count < 2) { lay(l, pos: pos, nodes: nodes, links: links) }
+        }, [
+            GraphMenuEntry(title: tr("Vider le graphe"), symbol: "trash", danger: true, disabled: nodes.isEmpty && marks.isEmpty) { clearing = true },
+        ]]
+    }
+
+    /// Where an event is on the graph; none when it is elsewhere, or for another window.
+    private func place(of e: NSEvent) -> CGPoint? {
+        guard let w = e.window, w.sheetParent == nil, w.attachedSheet == nil, !(w is NSPanel), let h = w.contentView?.bounds.height else { return nil }
+        let p = CGPoint(x: e.locationInWindow.x - frame.minX, y: h - e.locationInWindow.y - frame.minY)
+        return CGRect(origin: .zero, size: viewSize).contains(p) ? p : nil
+    }
+
+    /// Opens our menu for a right-click; false where the usual one, or none, belongs.
+    private func rightClick(_ e: NSEvent) -> Bool {
+        guard let s = place(of: e), tool == .select, renaming == nil else { return false }
+        // the tools, the panels and what is written keep the click
+        if s.y < 66 && abs(s.x - viewSize.width / 2) < 175 { return false }
+        if picking == .board && s.y < 116 && abs(s.x - viewSize.width / 2) < 225 { return false }
+        if (picking != nil && picking != .board) || valueEdit != nil || quickAdd != nil || editingMark != nil { return false }
+        if details != nil && s.x > viewSize.width - GraphDetails.width - 10 { return false }
+        let nodes = visibleItems
+        let pos = positions(for: nodes)
+        // the card in front first
+        let order = nodes.filter { $0.uuid == store.selection } + nodes.reversed().filter { $0.uuid != store.selection }
+        let card = cardAt(s, pos: pos, nodes: order)
+        if menu == nil && marks.contains(where: { (!$0.isBehind || card == nil) && markRect($0).contains(s) }) { return false }
+        connecting = nil
+        linking = nil
+        moreOpen = false
+        focused = true
+        if let card {
+            unpick()
+            selectedMark = nil
+            store.selection = card
+        }
+        menu = GraphMenuRequest(at: s, item: card)
+        return true
+    }
+
+    /// The shortcuts with ⌘; false when they are not for the graph.
+    private func shortcut(_ e: NSEvent) -> Bool {
+        guard let w = e.window, w.isKeyWindow, w.sheetParent == nil, w.attachedSheet == nil, !(w is NSPanel), !(w.firstResponder is NSText), menu == nil else { return false }
+        let nodes = visibleItems
+        switch (e.modifierFlags.intersection([.command, .option, .shift, .control]), e.charactersIgnoringModifiers?.lowercased()) {
+        case (.command, "a"): pickAll(nodes)
+        case (.command, "f"): picking = .board
+        case (.command, "z"): stepBack()
+        case ([.command, .shift], "z"): stepForward()
+        case ([.command, .option], "c"):
+            guard let i = store.item(store.selection) else { return false }
+            copyStyle(i)
+        case ([.command, .option], "v"):
+            guard copied != nil, let i = store.item(store.selection) else { return false }
+            pasteStyle(i, pos: positions(for: nodes))
+        default: return false
+        }
+        return true
+    }
+
+    private func stepBack() { step { store.undo() } }
+    private func stepForward() { step { store.redo() } }
+
+    /// Lets go of what may be gone after the step.
+    private func step(_ move: () -> Void) {
+        valueEdit = nil
+        renaming = nil
+        selectedMark = nil
+        unpick()
+        withAnimation(HushMotion.snap) { move() }
+        if let u = store.selection, store.item(u) == nil { store.selection = nil }
+        if let l = store.selectedLink, store.current?.tree.links.contains(l) != true { store.selectedLink = nil }
+        if let d = details, store.item(d.item) == nil { details = nil }
+        if let f = focusOn, store.item(f) == nil { focusOn = nil }
+        focused = true
+    }
+
+    /// The dots alone behind the sidebar: cards fade out before its words.
+    private var sidebarCover: some View {
+        GridBackground(pan: CGSize(width: pan.width + Sidebar.width, height: pan.height), zoom: zoom)
+            .background(Color.black)
+            .frame(width: Sidebar.width)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
+            .offset(x: -Sidebar.width)
+            .allowsHitTesting(false)
     }
 
     private func installScroll() {
         guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { e in
-            guard inside, quickAdd == nil else { return e }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .mouseMoved, .rightMouseDown, .leftMouseDown, .keyDown]) { e in
+            switch e.type {
+            case .rightMouseDown: return rightClick(e) ? nil : e
+            case .leftMouseDown: return e.modifierFlags.contains(.control) && rightClick(e) ? nil : e
+            case .keyDown: return shortcut(e) ? nil : e
+            case .mouseMoved:
+                // the arrow being drawn follows the pointer
+                if let c = connecting, let p = place(of: e) { linking = (c, p) }
+                return e
+            default: break
+            }
+            // lists scroll by themselves
+            guard inside, place(of: e) != nil, quickAdd == nil, menu == nil, picking == nil || picking == .board else { return e }
+            if details != nil, let s = place(of: e), s.x > viewSize.width - GraphDetails.width - 10 { return e }
             let mul: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 12
             if e.modifierFlags.contains(.command) {
                 let c = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
@@ -571,26 +1575,235 @@ struct QuickAddRequest: Equatable {
 
 struct GraphCard: View {
     let item: Item
+    let size: CGSize
+    /// How many times it was edited since it was added.
+    let edits: Int
     let selected: Bool
     let hovered: Bool
     let target: Bool
+    let locked: Bool
     let links: Int
     let renaming: Binding<String>?
+    let faces: [String: ValueFace]
+    /// A click on a value: the detail's name, none for the link.
+    let editValue: (String?) -> Void
+    let showAll: () -> Void
     let commitRename: () -> Void
     @FocusState private var editing: Bool
 
     static let width: CGFloat = 216
 
-    static func size(_ item: Item) -> CGSize {
+    /// An entity's card: name and type, a line for each detail, then what it is.
+    static let head: CGFloat = 48
+    static let row: CGFloat = 25
+
+    /// A line of the card.
+    struct Row: Identifiable {
+        /// The detail's name; none for the address of a link.
+        let name: String?
+        let label: String
+        let value: String
+        let face: ValueFace
+        var id: String { name ?? "" }
+        var height: CGFloat { face.style == "large" ? 34 : GraphCard.row }
+    }
+
+    /// What the card shows: key facts first, without what is hidden.
+    static func rows(_ item: Item, _ faces: [String: ValueFace]) -> [Row] {
+        var out = item.known.map { f in
+            let face = faces[f.name] ?? ValueFace()
+            return Row(name: f.name, label: face.name ?? FieldCatalog.label(f.name), value: f.value, face: face)
+        }
+        if let c = item.caption {
+            let face = faces[""] ?? ValueFace()
+            out.append(Row(name: nil, label: face.name ?? tr("Lien"), value: c, face: face))
+        }
+        out.removeAll { $0.face.hidden == true }
+        return out.filter { $0.face.key == true } + out.filter { $0.face.key != true }
+    }
+
+    /// Where the line of a detail ends, from the top of the card.
+    static func bottom(of name: String?, _ item: Item, _ faces: [String: ValueFace]) -> CGFloat {
+        var y = head
+        for r in rows(item, faces) {
+            y += r.height
+            if r.name == name { break }
+        }
+        return y
+    }
+
+    private static let foot: CGFloat = 25
+    static let least = CGSize(width: 170, height: head + foot)
+
+    static func size(_ item: Item, _ faces: [String: ValueFace]) -> CGSize {
+        if item.kind == .entity {
+            let lines = rows(item, faces).prefix(9).map(\.height).reduce(0, +)
+            let h = head + lines + (item.preview == nil ? 0 : 40) + foot
+            return CGSize(width: 220, height: h)
+        }
         var h: CGFloat = 24 + 36
         if item.preview != nil { h += 8 + 30 }
         if item.caption != nil { h += 8 + 15 }
         return CGSize(width: width, height: h)
     }
 
+    @ViewBuilder
     var body: some View {
+        if item.kind == .entity { entityCard } else { plainCard }
+    }
+
+    @ViewBuilder
+    private func name(size: CGFloat, weight: Font.Weight) -> some View {
+        if let renaming {
+            TextField("", text: renaming)
+                .textFieldStyle(.plain)
+                .font(.system(size: size, weight: weight))
+                .foregroundColor(HushTheme.text)
+                .focused($editing)
+                .onSubmit(commitRename)
+                .onAppear { editing = true }
+        } else {
+            Text(item.title)
+                .font(.system(size: size, weight: weight))
+                .foregroundColor(HushTheme.text)
+                .lineLimit(1)
+        }
+    }
+
+    private var marks: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            if locked { lock }
+            if item.starred == true {
+                Image(systemName: "star.fill").font(.system(size: 9)).foregroundColor(Color(hex: "#F5B544"))
+            }
+            if links > 0 {
+                Text("\(links)")
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(HushTheme.secondary)
+                    .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 15)
+                    .background(Capsule().fill(Color.white.opacity(0.07)))
+                    .help("\(links) liens")
+            }
+        }
+    }
+
+    private var lock: some View {
+        Image(systemName: "lock.fill").font(.system(size: 8.5)).foregroundColor(HushTheme.secondary)
+            .help(tr("Carte verrouillée")).accessibilityLabel(tr("Carte verrouillée"))
+    }
+
+    private var entityCard: some View {
         let tint = item.tint
-        VStack(alignment: .leading, spacing: 8) {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let rows = Self.rows(item, faces)
+        let hidden = faces.values.filter { $0.hidden == true }.count
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Group {
+                    if item.isCustom {
+                        NodesIcon().stroke(tint, style: StrokeStyle(lineWidth: 1.1, lineCap: .round)).frame(width: 12, height: 12)
+                    } else {
+                        Image(systemName: item.symbol).font(.system(size: 11, weight: .medium)).foregroundColor(tint)
+                    }
+                }
+                    .frame(width: 25, height: 25)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.15)))
+                VStack(alignment: .leading, spacing: 1.5) {
+                    name(size: 11.5, weight: .bold)
+                    Text(item.shownType)
+                        .font(.system(size: 9.8))
+                        .foregroundColor(HushTheme.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if locked { lock }
+                if item.starred == true {
+                    Image(systemName: "star.fill").font(.system(size: 8.5)).foregroundColor(Color(hex: "#F5B544"))
+                }
+            }
+            .padding(.horizontal, 11)
+            .frame(height: Self.head)
+            VStack(spacing: 0) {
+                ForEach(rows) { detail($0) }
+                if let p = item.preview {
+                    Text(verbatim: p)
+                        .font(.system(size: 9.8))
+                        .foregroundColor(HushTheme.secondary)
+                        .padding(.horizontal, 11).padding(.vertical, 7)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .overlay(alignment: .top) { rule(inset: 11) }
+                }
+            }
+            .frame(height: max(0, size.height - Self.head - Self.foot), alignment: .top)
+            .clipped()
+            HStack(spacing: 4) {
+                Text("Personnalisé")
+                if edits > 0 {
+                    Image(systemName: "pencil.line").font(.system(size: 8.5))
+                    Text("Modifié · \(edits)")
+                }
+                if hidden > 0 {
+                    Button(action: showAll) {
+                        HStack(spacing: 2.5) {
+                            Image(systemName: "eye.slash").font(.system(size: 8))
+                            Text(verbatim: "\(hidden)")
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 3)
+                    .help(tr("Afficher les détails cachés"))
+                }
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 9))
+            .foregroundColor(HushTheme.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .frame(height: Self.foot)
+            .background(Color.white.opacity(0.045))
+            .overlay(alignment: .top) { rule(inset: 0) }
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Color(hex: "#08090B"))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(tint.opacity(selected || target ? 1 : (hovered ? 0.65 : 0.38)),
+                                    style: StrokeStyle(lineWidth: selected || target ? 1.5 : 1, dash: target ? [5, 4] : [])))
+        .shadow(color: selected || target ? tint.opacity(0.3) : .clear, radius: 16)
+        .scaleEffect(target ? 1.03 : 1)
+        .animation(HushMotion.snap, value: selected)
+        .animation(HushMotion.snap, value: hovered)
+        .animation(HushMotion.snap, value: target)
+        .contentShape(shape)
+    }
+
+    private func rule(inset: CGFloat) -> some View {
+        Rectangle().fill(Color.white.opacity(0.12)).frame(height: 0.75).padding(.horizontal, inset)
+    }
+
+    /// A detail: its name on the left, its value on the right.
+    private func detail(_ r: Row) -> some View {
+        HStack(spacing: 5) {
+            if r.face.key == true {
+                Image(systemName: "star.fill").font(.system(size: 7.5)).foregroundColor(Color(hex: "#F5B544")).frame(width: 7.5)
+            } else {
+                Image(systemName: r.name.map { FieldCatalog.symbol($0, value: r.value) } ?? "link")
+                    .font(.system(size: 8, weight: .medium)).foregroundColor(item.tint).frame(width: 11)
+            }
+            Text(verbatim: r.label).font(.system(size: 9.5)).foregroundColor(HushTheme.secondary).layoutPriority(1)
+            Spacer(minLength: 5)
+            CardValue(value: r.value, face: r.face, tint: item.tint) { editValue(r.name) }
+                .padding(.trailing, -1)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 11)
+        .frame(height: r.height)
+        .overlay(alignment: .top) { rule(inset: 11) }
+    }
+
+    private var plainCard: some View {
+        let tint = item.tint
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -608,43 +1821,17 @@ struct GraphCard: View {
                         .tracking(0.9)
                         .foregroundColor(tint.opacity(0.95))
                         .lineLimit(1)
-                    if let renaming {
-                        TextField("", text: renaming)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(HushTheme.text)
-                            .focused($editing)
-                            .onSubmit(commitRename)
-                            .onAppear { editing = true }
-                    } else {
-                        Text(item.title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(HushTheme.text)
-                            .lineLimit(1)
-                    }
+                    name(size: 13, weight: .semibold)
                 }
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 4) {
-                    if item.starred == true {
-                        Image(systemName: "star.fill").font(.system(size: 9)).foregroundColor(Color(hex: "#F5B544"))
-                    }
-                    if links > 0 {
-                        Text("\(links)")
-                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                            .foregroundColor(HushTheme.secondary)
-                            .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 15)
-                            .background(Capsule().fill(Color.white.opacity(0.07)))
-                            .help("\(links) liens")
-                    }
-                }
+                marks
             }
             if let p = item.preview {
                 Text(p)
                     .font(.system(size: 11))
                     .foregroundColor(HushTheme.secondary)
-                    .lineLimit(2)
                     .lineSpacing(1)
-                    .frame(height: 30, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             if let c = item.caption {
                 HStack(spacing: 5) {
@@ -658,7 +1845,7 @@ struct GraphCard: View {
             }
         }
         .padding(12)
-        .frame(width: Self.size(item).width, height: Self.size(item).height, alignment: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .background(
             ZStack {
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
@@ -683,6 +1870,339 @@ struct GraphCard: View {
         .animation(HushMotion.snap, value: hovered)
         .animation(HushMotion.snap, value: target)
         .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+    }
+}
+
+/// A value on a card: a dashed box under the pointer, and a click to change it.
+private struct CardValue: View {
+    let value: String
+    let face: ValueFace
+    let tint: Color
+    let edit: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        look
+            .lineLimit(1).truncationMode(.middle)
+            .padding(.horizontal, 3)
+            .frame(minWidth: 117, alignment: .trailing)
+            .frame(height: face.style == "large" ? 25 : 17)
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(tint.opacity(hover ? 0.7 : 0), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+            .contentShape(Rectangle())
+            .pointerStyle(.link)
+            .onHover { hover = $0 }
+            .onTapGesture(perform: edit)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, edit)
+            .help(tr("Clique pour modifier"))
+    }
+
+    private var text: Text {
+        Text(verbatim: face.masked == true ? String(repeating: "•", count: 8) : value)
+    }
+
+    @ViewBuilder
+    private var look: some View {
+        let color = face.tint ?? HushTheme.text
+        switch face.style {
+        case "badge":
+            text.font(.system(size: 9, weight: .semibold)).foregroundColor(face.tint ?? tint)
+                .padding(.horizontal, 7).frame(height: 15)
+                .background(Capsule().fill((face.tint ?? tint).opacity(0.18)))
+        case "large":
+            text.font(.system(size: 15, weight: .bold)).foregroundColor(color)
+        case "code":
+            text.font(.system(size: 9, design: .monospaced)).foregroundColor(color)
+                .padding(.horizontal, 5).frame(height: 15)
+                .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Color.white.opacity(0.1)))
+        case "bar":
+            HStack(spacing: 6) {
+                if face.masked != true, let part = Self.part(value) {
+                    Capsule().fill(Color.white.opacity(0.12)).frame(width: 60, height: 4)
+                        .overlay(alignment: .leading) { Capsule().fill(face.tint ?? tint).frame(width: 60 * part, height: 4) }
+                }
+                text.font(.system(size: 9.5, weight: .medium, design: .monospaced)).foregroundColor(color)
+            }
+        default:
+            text.font(.system(size: 9.5, weight: .medium, design: .monospaced)).foregroundColor(color)
+        }
+    }
+
+    /// How full the bar is: « 40 », « 40 % » or « 2/5 »; nothing for a value that is not a number.
+    static func part(_ v: String) -> CGFloat? {
+        let n = v.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "%", with: "")
+            .split(separator: "/").map { Double($0.trimmingCharacters(in: .whitespaces)) }
+        guard let a = n.first ?? nil else { return nil }
+        if n.count == 2 {
+            guard let b = n[1], b > 0 else { return nil }
+            return min(max(a / b, 0), 1)
+        }
+        return n.count == 1 ? min(max(a / 100, 0), 1) : nil
+    }
+}
+
+/// The panel to change a value of a card: the box, what it was before, then Remove, More and Save.
+struct ValuePanel: View {
+    struct Change {
+        let before: String?
+        let author: String
+        let date: Date
+    }
+
+    static let width: CGFloat = 320
+    let item: Item
+    let name: String?
+    let change: Change?
+    let face: ValueFace
+    @Binding var more: Bool
+    let setFace: (ValueFace) -> Void
+    /// The new value; none: nothing changes.
+    let done: (String?) -> Void
+    let remove: () -> Void
+    @State private var draft: String
+    @State private var cardName: String
+    @State private var copied = false
+    @FocusState private var focus: Bool
+
+    init(item: Item, name: String?, history: Change?, face: ValueFace, more: Binding<Bool>, setFace: @escaping (ValueFace) -> Void,
+         done: @escaping (String?) -> Void, remove: @escaping () -> Void) {
+        self.item = item
+        self.name = name
+        change = history
+        self.done = done
+        self.remove = remove
+        self.face = face
+        _more = more
+        self.setFace = setFace
+        _cardName = State(initialValue: face.name ?? "")
+        _draft = State(initialValue: Self.value(item, name))
+    }
+
+    private static func value(_ item: Item, _ name: String?) -> String {
+        guard let name else { return item.url ?? "" }
+        return item.fields?.first { $0.name == name }?.value ?? ""
+    }
+
+    private var clean: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 9) {
+                Text(verbatim: label)
+                    .font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.secondary)
+                TextField("", text: $draft)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14.5))
+                    .foregroundColor(HushTheme.text)
+                    .focused($focus)
+                    .onSubmit(save)
+                    .onExitCommand { done(nil) }
+                    .padding(.horizontal, 11)
+                    .frame(height: 37)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.black))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(focus ? HushTheme.accent.opacity(0.9) : Color.white.opacity(0.16), lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(HushTheme.accent.opacity(focus ? 0.28 : 0), lineWidth: 2).padding(-2))
+                if let change {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Avant : \(Text(verbatim: change.before ?? "—").foregroundColor(HushTheme.text)) · \(change.author), \(change.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()))")
+                            .foregroundColor(HushTheme.secondary)
+                            .lineLimit(2)
+                        Button {
+                            if let b = change.before { done(b) } else { remove() }
+                        } label: {
+                            Text("Annuler cette modification").foregroundColor(HushTheme.accent).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .padding(.top, 2)
+                }
+                if more { options }
+            }
+            .padding(.horizontal, 12).padding(.top, 13).padding(.bottom, 14)
+            Rectangle().fill(Color.white.opacity(0.12)).frame(height: 0.75)
+            HStack(spacing: 8) {
+                Button(action: remove) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "trash").font(.system(size: 12.5))
+                        Text("Supprimer")
+                    }
+                    .foregroundColor(Color(hex: "#F0696B")).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button { more.toggle() } label: {
+                    HStack(spacing: 6) {
+                        Text("Plus")
+                        Image(systemName: more ? "chevron.up" : "chevron.down").font(.system(size: 9.5, weight: .semibold))
+                    }
+                    .foregroundColor(more ? HushTheme.accent : HushTheme.secondary)
+                    .padding(.horizontal, 9).frame(height: 30)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HushTheme.accent.opacity(more ? 0.16 : 0)))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Spacer(minLength: 0)
+                Button(action: save) {
+                    Text("Enregistrer").foregroundColor(.white)
+                        .padding(.horizontal, 15).frame(height: 30)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HushTheme.accent))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(clean.isEmpty)
+                .opacity(clean.isEmpty ? 0.45 : 1)
+            }
+            .font(.system(size: 12.5, weight: .semibold))
+            .lineLimit(1)
+            .padding(.leading, 18).padding(.trailing, 10)
+            .frame(height: 49)
+        }
+        .frame(width: Self.width)
+        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Color(hex: "#08090B")))
+        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .shadow(color: .black.opacity(0.6), radius: 16, y: 8)
+        .contentShape(Rectangle())
+        .onTapGesture {}
+        .onAppear { DispatchQueue.main.async { focus = true } }
+    }
+
+    private var label: String { name.map(FieldCatalog.label) ?? tr("Lien") }
+
+    private func change(_ f: (inout ValueFace) -> Void) {
+        var n = face
+        f(&n)
+        setFace(n)
+    }
+
+    /// How the value looks on this card: applied at once, the name with Save.
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Rectangle().fill(Color.white.opacity(0.12)).frame(height: 0.75)
+            HStack(spacing: 9) {
+                Text("Nom sur cette carte").foregroundColor(HushTheme.secondary).fixedSize()
+                TextField(label, text: $cardName)
+                    .textFieldStyle(.plain).font(.system(size: 13.5)).foregroundColor(HushTheme.text)
+                    .onSubmit(save)
+                    .onExitCommand { done(nil) }
+                    .padding(.horizontal, 10).frame(height: 32)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            }
+            HStack(spacing: 8) {
+                Text("Couleur").foregroundColor(HushTheme.secondary)
+                Spacer()
+                ForEach(ValueFace.colors, id: \.name) { c in
+                    Button { change { $0.color = face.color == c.name ? nil : c.name } } label: {
+                        Circle().fill(c.color).frame(width: 20, height: 20)
+                            .overlay(Circle().strokeBorder(Color.white, lineWidth: face.color == c.name ? 2 : 0).padding(-3))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 0) {
+                ForEach([(nil, tr("Texte")), ("badge", tr("Badge")), ("large", tr("Grand")), ("code", tr("Code")), ("bar", tr("Barre"))]
+                        as [(String?, String)], id: \.1) { k, title in
+                    Button { change { $0.style = k } } label: {
+                        Text(verbatim: title).font(.system(size: 11.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundColor(face.style == k ? HushTheme.accent : HushTheme.secondary)
+                            .frame(maxWidth: .infinity).frame(height: 28)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(HushTheme.accent.opacity(face.style == k ? 0.16 : 0)))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(2.5)
+            .overlay(RoundedRectangle(cornerRadius: 10.5, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+                GridRow {
+                    option(copied ? "checkmark" : "square.on.square", tr("Copier"), on: false) {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(Self.value(item, name), forType: .string)
+                        copied = true
+                    }
+                    option(face.key == true ? "star.fill" : "star", tr("Point clé"), on: face.key == true) {
+                        change { $0.key = face.key == true ? nil : true }
+                    }
+                }
+                GridRow {
+                    option("theatermasks", tr("Masquer la valeur"), on: face.masked == true) {
+                        change { $0.masked = face.masked == true ? nil : true }
+                    }
+                    option("eye.slash", tr("Cacher sur la carte"), on: false) { change { $0.hidden = true } }
+                }
+            }
+        }
+        .font(.system(size: 12, weight: .medium))
+        .padding(.top, 5)
+    }
+
+    private func option(_ symbol: String, _ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol).font(.system(size: 11.5)).frame(width: 15)
+                    .foregroundColor(on ? HushTheme.accent : HushTheme.secondary)
+                Text(verbatim: title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                    .foregroundColor(on ? HushTheme.accent : HushTheme.text)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 28)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func save() {
+        guard !clean.isEmpty else { return }
+        let n = cardName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if n != (face.name ?? "") { change { $0.name = n.isEmpty ? nil : n } }
+        done(clean == Self.value(item, name) ? nil : clean)
+    }
+}
+
+/// Four points joined by lines: a thing of no listed type.
+struct NodesIcon: Shape {
+    func path(in r: CGRect) -> Path {
+        let k = r.width * 0.13
+        let at = [(0.5, 0.13), (0.13, 0.5), (0.87, 0.5), (0.5, 0.87)].map {
+            CGPoint(x: r.minX + r.width * $0.0, y: r.minY + r.height * $0.1)
+        }
+        var p = Path()
+        for c in at { p.addEllipse(in: CGRect(x: c.x - k, y: c.y - k, width: 2 * k, height: 2 * k)) }
+        for (a, b) in [(0, 1), (1, 2), (2, 3)] {
+            let d = hypot(at[b].x - at[a].x, at[b].y - at[a].y)
+            let v = CGPoint(x: (at[b].x - at[a].x) / d * k, y: (at[b].y - at[a].y) / d * k)
+            p.move(to: CGPoint(x: at[a].x + v.x, y: at[a].y + v.y))
+            p.addLine(to: CGPoint(x: at[b].x - v.x, y: at[b].y - v.y))
+        }
+        return p
+    }
+}
+
+/// The slanted lines at the bottom right of a card, to make it larger.
+private struct CardGrip: View {
+    let tint: Color
+    let side: CGFloat
+    /// It follows the zoom, like the card.
+    static func side(_ zoom: CGFloat) -> CGFloat { min(max(8.5 * zoom, 5), 13) }
+    @State private var hover = false
+
+    var body: some View {
+        Path { p in
+            for k in [0, side / 3, side * 2 / 3] {
+                p.move(to: CGPoint(x: side, y: k))
+                p.addLine(to: CGPoint(x: k, y: side))
+            }
+        }
+        .stroke(hover ? tint : HushTheme.secondary, style: StrokeStyle(lineWidth: max(0.6, side * 0.09), lineCap: .round))
+        .frame(width: side, height: side)
+        .frame(width: 18, height: 18)
+        .contentShape(Rectangle())
+        .pointerStyle(.frameResize(position: .bottomTrailing))
+        .onHover { hover = $0 }
     }
 }
 
@@ -770,9 +2290,7 @@ private struct QuickAddPanel: View {
             }
             if kind == .entity {
                 Menu {
-                    ForEach(EntityTypes.all, id: \.self) { t in
-                        Button { entityType = t } label: { Label(EntityTypes.label(t), systemImage: EntityTypes.symbol(t)) }
-                    }
+                    EntityTypeItems { entityType = $0 }
                 } label: {
                     Label(EntityTypes.label(entityType), systemImage: EntityTypes.symbol(entityType))
                 }
@@ -818,14 +2336,10 @@ private struct QuickAddPanel: View {
 struct CardMenu: View {
     @EnvironmentObject var store: VaultStore
     let item: Item
-    var rename: (() -> Void)? = nil
-    var addLinked: (() -> Void)? = nil
 
     var body: some View {
         Button("Ouvrir…") { store.openItem(item.uuid) }
         Divider()
-        if let rename { Button("Renommer", action: rename) }
-        if let addLinked { Button("Ajouter une carte reliée…", action: addLinked) }
         Menu("Couleur") {
             ForEach(CardColor.allCases) { c in
                 Button(c.label) { store.update(item.uuid, ["color": c.rawValue]) }
@@ -835,9 +2349,7 @@ struct CardMenu: View {
         }
         if item.kind == .entity {
             Menu("Type") {
-                ForEach(EntityTypes.all, id: \.self) { t in
-                    Button(EntityTypes.label(t)) { store.update(item.uuid, ["entity_type": t]) }
-                }
+                EntityTypeItems { t in store.update(item.uuid, ["entity_type": t]) }
             }
         }
         Button(item.starred == true ? "Retirer l'étoile" : "Mettre en avant") { store.update(item.uuid, ["starred": !(item.starred ?? false)]) }
@@ -871,6 +2383,13 @@ struct CardMenu: View {
     }
 }
 
+/// The page and what is behind the sidebar on its left.
+private struct UnderSidebar: Shape {
+    func path(in r: CGRect) -> Path {
+        Path(CGRect(x: r.minX - Sidebar.width, y: r.minY, width: r.width + Sidebar.width, height: r.height))
+    }
+}
+
 private struct GridBackground: View {
     let pan: CGSize
     let zoom: CGFloat
@@ -899,40 +2418,149 @@ private struct GridBackground: View {
     }
 }
 
-private struct GraphControls: View {
-    @Binding var zoom: CGFloat
+/// Bottom left: zoom, the whole graph, find a card, the minimap.
+private struct GraphZoomBar: View {
+    let zoom: CGFloat
+    @Binding var map: Bool
+    let finding: Bool
+    /// Multiplies the zoom; nil is back to 100 %.
+    let scale: (CGFloat?) -> Void
     let fit: () -> Void
-    let arrange: () -> Void
+    let find: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            Button(action: arrange) {
-                Label("Ranger", systemImage: "wand.and.stars").font(.system(size: 11, weight: .medium))
-                    .foregroundColor(HushTheme.body).padding(.horizontal, 10).frame(height: 28)
+        HStack(spacing: 2) {
+            GraphBarButton(symbol: "minus", help: tr("Réduire")) { scale(1 / 1.2) }
+            Button { scale(nil) } label: {
+                Text(verbatim: "\(Int((zoom * 100).rounded()))%").font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .foregroundColor(HushTheme.text).frame(width: 46, height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color(hex: "#0D0E12")))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
-            .help("Disposer les cartes automatiquement selon leurs liens")
-
-            HStack(spacing: 0) {
-                control("minus") { zoom = max(0.3, zoom / 1.2) }
-                Text(verbatim: "\(Int(zoom * 100)) %").font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                    .foregroundColor(HushTheme.secondary).frame(width: 46, height: 28)
-                control("plus") { zoom = min(2.5, zoom * 1.2) }
-                Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1, height: 16)
-                control("arrow.up.left.and.arrow.down.right", action: fit).help("Tout voir")
-            }
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color(hex: "#0D0E12")))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+            .help("Revenir à 100 %")
+            GraphBarButton(symbol: "plus", help: tr("Agrandir")) { scale(1.2) }
+            Rectangle().fill(Color.white.opacity(0.14)).frame(width: 1, height: 16).padding(.horizontal, 4)
+            GraphBarButton(symbol: "viewfinder", help: tr("Tout voir")) { fit() }
+            GraphBarButton(symbol: "", help: tr("Trouver sur le graphe"), on: finding) { find() }
+            GraphBarButton(symbol: "map", help: map ? tr("Cacher la mini-carte") : tr("Afficher la mini-carte"), on: map) { map.toggle() }
         }
-        .animation(HushMotion.snap, value: zoom)
+        .modifier(GraphBar())
+    }
+}
+
+private struct GraphHit: Hashable {
+    let item: UUID?
+    let mark: String?
+}
+
+/// Under the tools: goes from one result to the next on the graph.
+private struct GraphFindBar: View {
+    let search: (String) -> [GraphHit]
+    let show: (GraphHit) -> Void
+    let select: ([GraphHit]) -> Void
+    let close: () -> Void
+    @State private var text = ""
+    @State private var at = 0
+    @FocusState private var focus: Bool
+
+    var body: some View {
+        let list = search(text)
+        HStack(spacing: 2) {
+            FindIcon().foregroundColor(HushTheme.secondary).frame(width: 22).padding(.trailing, 7)
+            TextField(tr("Trouver sur le graphe"), text: $text)
+                .textFieldStyle(.plain).font(.system(size: 13.5)).foregroundColor(HushTheme.text)
+                .focused($focus)
+                .onSubmit {
+                    move(NSEvent.modifierFlags.contains(.shift) ? -1 : 1, list)
+                    focus = true
+                }
+                .onExitCommand(perform: close)
+            if !text.isEmpty {
+                Text(verbatim: list.isEmpty ? tr("Rien trouvé") : "\(min(at, list.count - 1) + 1)/\(list.count)")
+                    .font(.system(size: 11.5)).monospacedDigit().foregroundColor(HushTheme.muted).lineLimit(1).fixedSize().padding(.trailing, 4)
+            }
+            Group {
+                GraphBarButton(symbol: "chevron.up", help: tr("Résultat précédent")) { move(-1, list) }
+                GraphBarButton(symbol: "chevron.down", help: tr("Résultat suivant")) { move(1, list) }
+                GraphBarButton(symbol: "cursorarrow", help: tr("Sélectionner les résultats")) { select(list) }
+            }
+            .disabled(list.isEmpty)
+            GraphBarButton(symbol: "xmark", help: tr("Fermer"), action: close)
+        }
+        .padding(.leading, 13).padding(.trailing, 7)
+        .frame(width: 440, height: 42)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: "#0B0C0F")))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture {}
+        .onAppear { DispatchQueue.main.async { focus = true } }
+        .onChange(of: text) { _, t in
+            at = 0
+            if let f = search(t).first { show(f) }
+        }
     }
 
-    private func control(_ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: { withAnimation(HushMotion.snap) { action() } }) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .bold)).foregroundColor(HushTheme.body).frame(width: 30, height: 28)
+    private func move(_ d: Int, _ list: [GraphHit]) {
+        guard !list.isEmpty else { return }
+        at = (min(at, list.count - 1) + d + list.count) % list.count
+        show(list[at])
+    }
+}
+
+private struct FindIcon: View {
+    var body: some View {
+        ZStack {
+            Image(systemName: "viewfinder").font(.system(size: 13, weight: .medium))
+            Image(systemName: "magnifyingglass").font(.system(size: 6.5, weight: .bold))
+        }
+    }
+}
+
+/// Bottom right: back and forth through what was just done.
+private struct GraphUndoBar: View {
+    let canUndo: Bool
+    let canRedo: Bool
+    let undo: () -> Void
+    let redo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            GraphBarButton(symbol: "arrow.uturn.backward", help: tr("Annuler") + " — ⌘Z") { undo() }.disabled(!canUndo)
+            GraphBarButton(symbol: "arrow.uturn.forward", help: tr("Rétablir") + " — ⇧⌘Z") { redo() }.disabled(!canRedo)
+        }
+        .modifier(GraphBar())
+    }
+}
+
+private struct GraphBar: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(4)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(hex: "#0B0C0F")))
+            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+    }
+}
+
+private struct GraphBarButton: View {
+    let symbol: String
+    let help: String
+    var on = false
+    let action: () -> Void
+    @State private var hover = false
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if symbol.isEmpty { FindIcon() } else { Image(systemName: symbol).font(.system(size: 13, weight: .medium)) }
+            }
+            .foregroundColor(on ? HushTheme.accent : HushTheme.text.opacity(enabled ? 1 : 0.35))
+            .frame(width: 30, height: 28)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(on ? HushTheme.accent.opacity(0.16) : Color.white.opacity(hover && enabled ? 0.08 : 0)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(Text(verbatim: help))
+        .accessibilityLabel(Text(verbatim: help))
     }
 }

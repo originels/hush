@@ -183,6 +183,10 @@ pub struct Tree {
     /// Where each card sits on the graph.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub layout: BTreeMap<Uuid, Point>,
+    /// The drawing board: element id → element, as the app draws it. The core keeps each element
+    /// whole and merges them one by one; it never reads inside.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub board: BTreeMap<String, serde_json::Value>,
     /// Items changed on both sides of a merge, waiting for someone to choose.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conflicts: Vec<Conflict>,

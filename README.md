@@ -17,7 +17,7 @@ Hush ne fait aucune recherche à ta place : il range, relie, suit et protège.
 | Format `.hush` (`docs/FORMAT.md`) | écrit et implémenté |
 | Cœur Rust `core/crates/hush-core` | coffre chiffré ou non, enquêtes avec leur propre clé, fichiers et dossiers, liens, corbeille, historique (versions, points d'étape, comparaison, restauration, jalons), fichier clé, code de secours partagé, changement de mot de passe |
 | Commande `hush` `core/crates/hush-cli` | utilisable |
-| App macOS `apps/mac` (`docs/DESIGN.md`) | première version : ouverture, création, déverrouillage (mot de passe, fichier clé, code de secours), graphe, liste, chronologie, fichiers, historique avec comparaison et retour arrière, corbeille, réglages du coffre |
+| App macOS `apps/mac` (`docs/DESIGN.md`) | première version : ouverture, création, déverrouillage (mot de passe, fichier clé, code de secours), graphe, fichiers, historique avec comparaison et retour arrière, corbeille, réglages du coffre |
 | Synchronisation par Tor (`docs/SYNC.md`) | une adresse onion par enquête partagée, liens d'invitation, salle d'attente |
 | Membres et rôles | lecteur, rédacteur, admin, propriétaire ; décisions signées, exclusion à deux admins, successeur |
 

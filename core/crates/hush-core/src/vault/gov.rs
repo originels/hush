@@ -978,6 +978,7 @@ mod legacy {
             trash: Default::default(),
             links: vec![],
             layout: Default::default(),
+            board: Default::default(),
             conflicts: vec![],
             members,
         };

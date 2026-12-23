@@ -29,48 +29,6 @@ enum CardColor: String, CaseIterable, Identifiable {
     }
 }
 
-enum EntityTypes {
-    static let all = ["personne", "pseudo", "organisation", "domaine", "ip", "e-mail", "téléphone", "lieu", "compte", "véhicule", "crypto", "autre"]
-
-    static func symbol(_ t: String?) -> String {
-        switch t?.lowercased() {
-        case "personne": "person.fill"
-        case "pseudo": "at"
-        case "organisation": "building.2.fill"
-        case "domaine", "domain": "globe"
-        case "ip": "network"
-        case "e-mail", "email": "envelope.fill"
-        case "téléphone", "phone": "phone.fill"
-        case "lieu", "place": "mappin.and.ellipse"
-        case "compte": "person.crop.circle"
-        case "véhicule": "car.fill"
-        case "crypto": "bitcoinsign.circle.fill"
-        default: "circle.hexagongrid.fill"
-        }
-    }
-
-    /// The type in the app's language. Types are stored in French in the vault, so every member's
-    /// Hush shows them in its own language; a type typed by hand stays as written.
-    static func label(_ t: String) -> String {
-        let s: String = switch t.lowercased() {
-        case "personne": tr("personne")
-        case "pseudo": tr("pseudo")
-        case "organisation": tr("organisation")
-        case "domaine", "domain": tr("domaine")
-        case "ip": tr("ip")
-        case "e-mail", "email": tr("e-mail")
-        case "téléphone", "phone": tr("téléphone")
-        case "lieu", "place": tr("lieu")
-        case "compte": tr("compte")
-        case "véhicule": tr("véhicule")
-        case "crypto": tr("crypto")
-        case "autre": tr("autre")
-        default: t
-        }
-        return s.count <= 3 ? s.uppercased() : s.prefix(1).uppercased() + s.dropFirst()
-    }
-}
-
 extension Item {
     /// The card's colour: the one chosen, or the default of its kind.
     var tint: Color {
@@ -91,6 +49,15 @@ extension Item {
         return kind.label
     }
 
+    /// A thing of no listed type.
+    var isCustom: Bool { kind == .entity && (entityType == nil || entityType?.lowercased() == "autre") }
+
+    /// The type as the graph writes it.
+    var shownType: String { isCustom ? tr("Entité personnalisée") : typeLabel }
+
+    /// The details that have a value.
+    var known: [Field] { (fields ?? []).filter { !$0.value.isEmpty } }
+
     /// One line under the title.
     var caption: String? {
         if let f = file { return "\(f.size.humanSize) · \(f.name.split(separator: ".").last.map { $0.uppercased() } ?? f.mime)" }
@@ -103,7 +70,11 @@ extension Item {
         guard let t = text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
         let lines = t.split(separator: "\n", omittingEmptySubsequences: true)
         let body = lines.first.map(String.init) == title ? lines.dropFirst() : lines[...]
-        let s = body.joined(separator: " ")
+        // the words without their Markdown signs
+        let s = body.map {
+            $0.replacingOccurrences(of: "^#{1,6} ", with: "", options: .regularExpression)
+                .replacingOccurrences(of: "\\*{1,2}([^*]+)\\*{1,2}", with: "$1", options: .regularExpression)
+        }.joined(separator: " ")
         return s.isEmpty ? nil : s
     }
 }

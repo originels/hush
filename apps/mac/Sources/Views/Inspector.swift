@@ -59,11 +59,7 @@ struct Inspector: View {
                 HStack(spacing: 8) {
                     if item.kind == .entity {
                         Menu {
-                            ForEach(EntityTypes.all, id: \.self) { t in
-                                Button { store.update(item.uuid, ["entity_type": t]) } label: {
-                                    Label(EntityTypes.label(t), systemImage: EntityTypes.symbol(t))
-                                }
-                            }
+                            EntityTypeItems { t in store.update(item.uuid, ["entity_type": t]) }
                         } label: {
                             Label(item.typeLabel, systemImage: item.symbol)
                         }

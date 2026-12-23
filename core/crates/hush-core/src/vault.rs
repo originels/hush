@@ -526,6 +526,7 @@ impl Vault {
             trash: BTreeMap::new(),
             links: vec![],
             layout: BTreeMap::new(),
+            board: BTreeMap::new(),
             conflicts: vec![],
             members: vec![],
         };
@@ -815,6 +816,34 @@ impl Vault {
         Ok(())
     }
 
+    /// Adds or replaces elements of the drawing board. Each element is a JSON object with a string `id`.
+    pub fn board_put(&mut self, inv: Uuid, elements: Vec<serde_json::Value>) -> Result<()> {
+        let w = self.edit(inv)?;
+        let mut changed = false;
+        for e in elements {
+            let id = e.get("id").and_then(|v| v.as_str()).ok_or_else(|| Error::Invalid("élément sans id".into()))?.to_string();
+            if w.tree.board.get(&id) != Some(&e) {
+                w.tree.board.insert(id, e);
+                changed = true;
+            }
+        }
+        if changed && !w.actions.iter().any(|a| a.op == "draw") {
+            w.actions.push(act("draw", None, ""));
+        }
+        Ok(())
+    }
+
+    /// Takes elements off the drawing board.
+    pub fn board_remove(&mut self, inv: Uuid, ids: &[String]) -> Result<()> {
+        let w = self.edit(inv)?;
+        let before = w.tree.board.len();
+        w.tree.board.retain(|k, _| !ids.contains(k));
+        if w.tree.board.len() != before && !w.actions.iter().any(|a| a.op == "draw") {
+            w.actions.push(act("draw", None, ""));
+        }
+        Ok(())
+    }
+
     /// Changes what an arrow says.
     pub fn relabel_link(&mut self, inv: Uuid, from: Uuid, to: Uuid, label: impl Into<String>) -> Result<()> {
         let label = label.into();
@@ -1017,8 +1046,8 @@ impl Vault {
         let tree_id = self.put_json(Some(inv), kind::TREE, &tree)?;
         let mut parents: Vec<Id> = head.into_iter().chain(extra_parent).collect();
         let mut actions = actions;
-        // Moving cards is layout, not content: successive moves by the same person make one version.
-        let only_moves = |a: &[Action]| !a.is_empty() && a.iter().all(|x| x.op == "move");
+        // Moving cards and drawing are layout, not content: successive ones by the same person make one version.
+        let only_moves = |a: &[Action]| !a.is_empty() && a.iter().all(|x| x.op == "move" || x.op == "draw");
         if kind_ == VersionKind::Auto && only_moves(&actions) {
             if let Some(h) = head {
                 let prev: Version = self.get_json(h, kind::VERSION)?;

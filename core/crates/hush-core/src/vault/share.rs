@@ -427,7 +427,7 @@ impl Vault {
         }
         let b = match base {
             Some(id) => self.tree_at(inv, id)?,
-            None => Tree { items: Default::default(), trash: Default::default(), links: vec![], layout: Default::default(), conflicts: vec![], members: vec![], ..o.clone() },
+            None => Tree { items: Default::default(), trash: Default::default(), links: vec![], layout: Default::default(), board: Default::default(), conflicts: vec![], members: vec![], ..o.clone() },
         };
         let author = self.get_json::<Version>(theirs, kind::VERSION)?.author;
         let (merged, new_conflicts) = self.merge_trees(inv, &b, &o, &t, &author)?;
@@ -519,6 +519,15 @@ impl Vault {
             }
             if let Some(p) = pick3(&b.layout.get(&u), &o.layout.get(&u), &t.layout.get(&u)) {
                 m.layout.insert(u, *p);
+            }
+        }
+
+        // the board, element by element: the side that changed an element wins, and a removal counts as a change
+        let ids: BTreeSet<String> = b.board.keys().chain(o.board.keys()).chain(t.board.keys()).cloned().collect();
+        m.board.clear();
+        for id in ids {
+            if let Some(e) = pick3(&b.board.get(&id), &o.board.get(&id), &t.board.get(&id)) {
+                m.board.insert(id, e.clone());
             }
         }
 

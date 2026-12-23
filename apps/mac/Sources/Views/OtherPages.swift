@@ -1,18 +1,38 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct FilesPage: View {
     @EnvironmentObject var store: VaultStore
     /// The file under the pointer: Space shows it large, like the Finder.
     @State private var hovered: UUID?
     @State private var looking: UUID?
+    @State private var dropping = false
+
+    private func pick() {
+        let p = NSOpenPanel()
+        p.allowsMultipleSelection = true
+        p.canChooseDirectories = true
+        if p.runModal() == .OK { store.addFiles(p.urls) }
+    }
 
     var body: some View {
         let files = store.items.filter { $0.file != nil }
         let total = files.reduce(UInt64(0)) { $0 + ($1.file?.size ?? 0) }
         PageFrame(title: tr("Fichiers"), subtitle: [tr("\(files.count) fichiers"), total.humanSize, store.current?.tree.title ?? "", tr("Espace pour un aperçu")].joined(separator: " · ")) {
+            Button(action: pick) { Label("Ajouter des fichiers", systemImage: "plus") }
+                .buttonStyle(HushButtonStyle(primary: true))
+                .help("Choisis des fichiers ou des dossiers, ou glisse-les sur la page")
+        } content: {
             if files.isEmpty {
-                EmptyState(title: "Aucun fichier", detail: "Glisse des fichiers ou des dossiers sur l'enquête : ils sont découpés, compressés et chiffrés dans le coffre.")
+                VStack(spacing: 12) {
+                    Image(systemName: "paperclip").font(.system(size: 22)).foregroundColor(HushTheme.muted)
+                    Text("Aucun fichier").font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
+                    Text("Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.")
+                        .font(.system(size: 12)).foregroundColor(HushTheme.secondary).multilineTextAlignment(.center).frame(maxWidth: 340)
+                    Button(action: pick) { Text("Ajouter des fichiers") }.buttonStyle(HushButtonStyle())
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
@@ -21,6 +41,20 @@ struct FilesPage: View {
                         }
                     }
                 }
+            }
+        }
+        .contentShape(Rectangle())
+        .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
+            loadURLs(providers) { store.addFiles($0) }
+            return true
+        }
+        .overlay {
+            if dropping {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(HushTheme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(HushTheme.accent.opacity(0.07)))
+                    .padding(8)
+                    .allowsHitTesting(false)
             }
         }
         .overlay {
