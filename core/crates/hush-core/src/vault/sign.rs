@@ -18,11 +18,14 @@ use crate::crypto;
 use crate::error::{Error, Result};
 use crate::id::{hex, Id};
 use crate::model::*;
+use crate::unknown;
 
 pub(super) struct Me {
     pub name: String,
     pub signing: SigningKey,
+    pub photo: Option<String>,
     pub personas: Vec<Persona>,
+    pub extra: Extra,
 }
 
 /// How far a version can be trusted.
@@ -37,14 +40,19 @@ pub enum Trust {
     Invalid,
 }
 
+/// The biggest profile picture kept, in bytes: it is rewritten with the identity.
+const MAX_PHOTO: usize = 256 << 10;
+
 /// This vault's identity as shown to people.
 #[derive(Debug, Clone, Serialize)]
 pub struct IdentityInfo {
     pub name: String,
     /// Public key, hex.
     pub key: String,
-    /// 4 characters, shown after the name: `renard · 7F3A`.
+    /// 4 characters, shown after the name: `renard#7F3A`.
     pub fingerprint: String,
+    /// The name as others see it: `renard#7F3A`.
+    pub handle: String,
     /// The long form, to compare out loud: 8 groups of 4.
     pub fingerprint_long: String,
 }
@@ -52,6 +60,36 @@ pub struct IdentityInfo {
 /// The short fingerprint of a public key (hex): 4 upper-case hex digits of its SHA-256.
 pub fn fingerprint(key_hex: &str) -> String {
     long_fingerprint(key_hex)[..4].to_string()
+}
+
+/// How a member is shown: `renard#7F3A`. The 4 characters come from the key, not from what the
+/// member says; a `#` inside the name is dropped, so that nobody can write someone else's.
+pub fn handle(name: &str, key_hex: &str) -> String {
+    let name: String = name.chars().filter(|c| *c != '#' && !hidden(*c)).collect();
+    format!("{}#{}", name.trim(), fingerprint(key_hex))
+}
+
+/// Characters that do not show, or that change the order of the others.
+fn hidden(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+}
+
+/// The longest name one can choose, in characters.
+const MAX_NAME: usize = 32;
+
+/// A name as chosen by its owner, ready to be shown before its `#7F3A`.
+fn checked_name(name: &str) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(Error::Invalid("le nom ne peut pas être vide".into()));
+    }
+    if name.chars().any(|c| c == '#' || hidden(c)) {
+        return Err(Error::Invalid("le pseudo ne peut pas contenir « # » : Hush l'ajoute avec tes 4 caractères".into()));
+    }
+    if name.chars().count() > MAX_NAME {
+        return Err(Error::Invalid("le pseudo est trop long : 32 caractères au plus".into()));
+    }
+    Ok(name.to_string())
 }
 
 fn long_fingerprint(key_hex: &str) -> String {
@@ -71,6 +109,9 @@ struct Payload<'a> {
     kind: VersionKind,
     message: &'a str,
     actions: &'a [Action],
+    /// Fields of the version added after signatures.
+    #[serde(skip_serializing_if = "Extra::is_empty")]
+    newer: Extra,
 }
 
 impl Vault {
@@ -83,7 +124,7 @@ impl Vault {
             let bytes: [u8; 32] =
                 raw.as_slice().try_into().map_err(|_| Error::Corrupt("identité de mauvaise taille".into()))?;
             self.author = ident.name.clone();
-            self.me = Some(Me { name: ident.name, signing: SigningKey::from_bytes(&bytes), personas: ident.personas });
+            self.me = Some(Me { name: ident.name, signing: SigningKey::from_bytes(&bytes), photo: ident.photo, personas: ident.personas, extra: ident.extra });
         }
         Ok(())
     }
@@ -92,7 +133,7 @@ impl Vault {
     pub(super) fn ensure_identity(&mut self) -> Result<()> {
         if self.me.is_none() {
             let signing = SigningKey::from_bytes(&crypto::random_bytes::<32>());
-            self.me = Some(Me { name: self.author.clone(), signing, personas: vec![] });
+            self.me = Some(Me { name: self.author.clone(), signing, photo: None, personas: vec![], extra: Extra::new() });
             self.store_identity()?;
         }
         Ok(())
@@ -104,7 +145,9 @@ impl Vault {
             name: me.name.clone(),
             secret: B64.encode(me.signing.to_bytes()),
             created: Utc::now(),
+            photo: me.photo.clone(),
             personas: me.personas.clone(),
+            extra: me.extra.clone(),
         };
         let id = self.put_json(None, kind::IDENTITY, &ident)?;
         self.root.identity = Some(id);
@@ -120,15 +163,29 @@ impl Vault {
         }
         let me = self.me.as_ref().unwrap();
         let key = hex(me.signing.verifying_key().as_bytes());
-        Ok(IdentityInfo { name: me.name.clone(), fingerprint: fingerprint(&key), fingerprint_long: long_fingerprint(&key), key })
+        Ok(IdentityInfo { handle: handle(&me.name, &key), name: me.name.clone(), fingerprint: fingerprint(&key), fingerprint_long: long_fingerprint(&key), key })
+    }
+
+    /// The profile picture, if there is one. Never shared.
+    pub fn photo(&self) -> Result<Option<Vec<u8>>> {
+        let Some(p) = self.me.as_ref().and_then(|me| me.photo.as_ref()) else { return Ok(None) };
+        B64.decode(p).map(Some).map_err(|_| Error::Corrupt("photo illisible".into()))
+    }
+
+    /// Sets the profile picture (None: removes it).
+    pub fn set_photo(&mut self, photo: Option<&[u8]>) -> Result<()> {
+        if photo.is_some_and(|p| p.len() > MAX_PHOTO) {
+            return Err(Error::Invalid("photo trop lourde".into()));
+        }
+        self.ensure_identity()?;
+        self.me.as_mut().unwrap().photo = photo.filter(|p| !p.is_empty()).map(|p| B64.encode(p));
+        self.store_identity()?;
+        self.write_root()
     }
 
     /// A new name; the key stays, so earlier signatures stay yours.
     pub fn set_identity_name(&mut self, name: impl Into<String>) -> Result<()> {
-        let name = name.into().trim().to_string();
-        if name.is_empty() {
-            return Err(Error::Invalid("le nom ne peut pas être vide".into()));
-        }
+        let name = checked_name(&name.into())?;
         self.ensure_identity()?;
         self.me.as_mut().unwrap().name = name.clone();
         self.store_identity()?;
@@ -147,7 +204,7 @@ impl Vault {
                     m.name = name;
                     m.onion = onion;
                 }
-                None => w.tree.members.push(Member { name, key, since: Utc::now(), onion }),
+                None => w.tree.members.push(Member { name, key, since: Utc::now(), onion, extra: Extra::new() }),
             }
         }
         Ok(())
@@ -200,13 +257,13 @@ impl Vault {
         self.ensure_persona(inv)?;
         let (name, k) = self.signing_for(inv)?;
         let key = hex(k.verifying_key().as_bytes());
-        Ok(IdentityInfo { name, fingerprint: fingerprint(&key), fingerprint_long: long_fingerprint(&key), key })
+        Ok(IdentityInfo { handle: handle(&name, &key), name, fingerprint: fingerprint(&key), fingerprint_long: long_fingerprint(&key), key })
     }
 
     /// A name shown in this investigation only (None: the vault's name).
     pub fn set_persona_name(&mut self, inv: Uuid, name: Option<String>) -> Result<()> {
+        let name = name.filter(|n| !n.trim().is_empty()).map(|n| checked_name(&n)).transpose()?;
         self.ensure_persona(inv)?;
-        let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
         let me = self.me.as_mut().unwrap();
         if let Some(p) = me.personas.iter_mut().find(|p| p.investigation == Some(inv)) {
             p.name = name;
@@ -314,7 +371,7 @@ impl Vault {
         if let Some(f) = &mut item.file {
             f.id = Id([0; 32]);
         }
-        let d = crypto::sha256(&serde_json::to_vec(&item)?);
+        let d = crypto::sha256(&unknown::signed_bytes(&item, &unknown::ITEM)?);
         self.digests.insert(id, d);
         Ok(d)
     }
@@ -328,7 +385,7 @@ impl Vault {
             c.ours = Id(self.item_digest(c.ours)?);
             c.theirs = Id(self.item_digest(c.theirs)?);
         }
-        Ok(crypto::sha256(&serde_json::to_vec(&t)?))
+        Ok(crypto::sha256(&unknown::signed_bytes(&t, &unknown::TREE)?))
     }
 
     fn version_digest(&mut self, v: &Version, tree: &Tree) -> Result<[u8; 32]> {
@@ -349,8 +406,9 @@ impl Vault {
             kind: v.kind,
             message: &v.message,
             actions: &v.actions,
+            newer: unknown::newer_fields(v)?,
         };
-        Ok(crypto::sha256(&serde_json::to_vec(&payload)?))
+        Ok(crypto::sha256(&unknown::signed_bytes(&payload, &unknown::PAYLOAD)?))
     }
 
     pub(super) fn sign_version(&mut self, v: &mut Version, tree: &Tree) -> Result<()> {
@@ -407,6 +465,7 @@ fn new_persona(investigation: Option<Uuid>, token_hash: Option<String>) -> Perso
         name: None,
         legacy: false,
         created: Utc::now(),
+        extra: Extra::new(),
     }
 }
 
@@ -456,8 +515,13 @@ pub(super) fn merge_members(o: &[Member], t: &[Member]) -> Vec<Member> {
     for m in t {
         if seen.insert(m.key.clone(), ()).is_none() {
             out.push(m.clone());
-        } else if let Some(o) = out.iter_mut().find(|o| o.key == m.key && o.onion.is_none()) {
-            o.onion = m.onion.clone();
+        } else if let Some(o) = out.iter_mut().find(|o| o.key == m.key) {
+            if o.onion.is_none() {
+                o.onion = m.onion.clone();
+            }
+            for (k, v) in &m.extra {
+                o.extra.entry(k.clone()).or_insert_with(|| v.clone());
+            }
         }
     }
     out

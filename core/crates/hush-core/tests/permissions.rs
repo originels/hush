@@ -257,7 +257,7 @@ fn person(seed: u8) -> P {
 }
 
 fn sign(p: &P, inv: Uuid, prev: &[&String], date: DateTime<Utc>, act: Act) -> (String, Decision) {
-    let mut d = Decision { investigation: inv, prev: prev.iter().map(|s| s.to_string()).collect(), signer: p.key.clone(), date, act, sig: String::new() };
+    let mut d = Decision { investigation: inv, prev: prev.iter().map(|s| s.to_string()).collect(), signer: p.key.clone(), date, act, sig: String::new(), raw_act: None, extra: Default::default() };
     let id = decision_id(&d);
     d.sig = base64::engine::general_purpose::STANDARD.encode(p.sk.sign(id.as_bytes()).to_bytes());
     (id, d)

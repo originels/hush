@@ -73,10 +73,12 @@ Le cœur de la synchronisation, sans réseau :
 
 ## 1. Ce que voit l'utilisateur
 
-1. **Il choisit un nom**, par exemple `renard`. Pas d'email, pas de compte, pas d'inscription.
-   Hush crée en même temps, sur l'appareil, une clé secrète qui est la vraie identité. Le nom est
-   affiché avec 4 caractères de cette clé (`renard · 7F3A`) : deux personnes peuvent choisir le même
-   nom, mais pas la même clé, donc on ne peut pas se faire passer pour quelqu'un.
+1. **Il choisit un pseudo**, par exemple `renard`. Pas d'email, pas de compte, pas d'inscription.
+   Hush crée en même temps, sur l'appareil, une clé secrète qui est la vraie identité. Le pseudo
+   est affiché avec 4 caractères tirés de cette clé (`renard#7F3A`) : deux personnes peuvent choisir
+   le même pseudo, mais pas la même clé. Hush calcule ces 4 caractères lui-même et retire les « # »
+   des noms reçus. Ils servent à se reconnaître vite ; 4 caractères se retrouvent en essayant beaucoup
+   de clés, donc pour être sûr de quelqu'un, on compare l'empreinte complète de vive voix.
 2. **Il active la synchronisation** dans les Réglages du coffre. Hush démarre Tor intégré
    (rien à installer).
 3. **Il invite** sur une enquête (clic droit → « Partager… ») un autre appareil ou une autre personne :
@@ -134,6 +136,31 @@ quelqu'un qui intercepte d'essayer des codes. Une fois l'échange fait :
      côte, l'utilisateur choisit. Rien n'est jamais perdu : les deux restent dans l'historique.
 5. Chaque version est **signée** par la clé de l'appareil qui l'a faite : le *blame* (« qui a écrit
    quoi ») devient une preuve, plus seulement une déclaration.
+
+## 4 bis. À la main : valider, envoyer, récupérer
+
+Chaque enquête se synchronise **toute seule** (par défaut) ou **à la main**. Le choix est propre à
+chaque coffre : les autres membres ne voient pas la différence.
+
+| Git | Hush | Ce que ça fait |
+|---|---|---|
+| `commit` | Valider | réunit les brouillons en **une** version, avec un message |
+| `push` | Envoyer | donne aux membres ce qui est validé ; un membre absent l'aura à sa prochaine connexion |
+| `pull` | Récupérer | prend ce que les membres ont envoyé, sous les brouillons |
+
+Trois repères dans l'historique (`lines`, dans la racine du coffre, jamais partagés) :
+`published` ⊂ `ready` ⊂ la tête (les brouillons), et `inbox`, ce qui attend d'être récupéré.
+
+- **Un brouillon ne part jamais**, ni par Tor, ni dans un fichier de partage, ni vers un nouveau
+  membre. Une version validée a pour parent la dernière validée : ce qui a été écrit puis effacé
+  entre les deux n'est ni dans son historique ni dans sa corbeille.
+- **Les membres, leurs rôles et leurs adresses** ne sont pas des brouillons : ils circulent seuls.
+- Un conflit entre un brouillon et ce qui arrive se tranche avant de valider.
+- Repasser en automatique récupère ce qui attendait et envoie le reste, brouillons compris.
+- Une version de Hush d'avant ce mode ne connaît pas ces repères : ouvrir le coffre avec elle
+  l'enverrait en entier.
+
+CLI : `hush manual --on`, `status`, `commit -m`, `push`, `pull`.
 
 ## 5. Membres
 

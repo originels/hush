@@ -273,6 +273,34 @@ enum Cmd {
     },
     /// Synchronise une enquête avec les membres joignables par Tor.
     Sync { file: PathBuf, investigation: String },
+    /// Choisit comment une enquête se synchronise : toute seule, ou à la main (commit, push, pull).
+    Manual {
+        file: PathBuf,
+        investigation: String,
+        #[arg(long, conflicts_with = "off")]
+        on: bool,
+        #[arg(long)]
+        off: bool,
+    },
+    /// Mode manuel : les brouillons, ce qui est à envoyer et ce qui est à récupérer.
+    Status { file: PathBuf, investigation: String },
+    /// Mode manuel : valide les brouillons avec un message.
+    Commit {
+        file: PathBuf,
+        investigation: String,
+        #[arg(short, long)]
+        message: String,
+    },
+    /// Mode manuel : envoie ce qui est validé aux membres joignables ; les autres l'auront plus tard.
+    Push { file: PathBuf, investigation: String },
+    /// Mode manuel : cherche les nouveautés des membres et les récupère.
+    Pull {
+        file: PathBuf,
+        investigation: String,
+        /// Récupère seulement ce qui est déjà arrivé, sans passer par Tor.
+        #[arg(long)]
+        offline: bool,
+    },
     /// Active ou désactive la synchronisation par Tor pour ce coffre.
     Tor {
         file: PathBuf,
@@ -341,6 +369,8 @@ fn run(cli: Cli) -> Result<()> {
                     Outcome::UpToDate => "déjà à jour".into(),
                     Outcome::FastForward => format!("mise à jour : {} ajouté(s), {} modifié(s)", r.added, r.changed),
                     Outcome::Merged => format!("fusionnée : {} ajouté(s), {} modifié(s)", r.added, r.changed),
+                    // a file is taken in at once; only sync makes things wait
+                    Outcome::Held => "à récupérer".into(),
                 };
                 println!("{} — {what}", r.title);
                 if r.conflicts > 0 {
@@ -442,6 +472,77 @@ fn run(cli: Cli) -> Result<()> {
                     r.peer.as_deref().unwrap_or("?"), hops.join(" → "), r.peer.as_deref().unwrap_or("?"));
             }
         }
+        Cmd::Manual { file, investigation, on, off } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            if on || off {
+                v.set_manual(inv, on)?;
+            }
+            println!("Synchronisation {}", if v.manual_status(inv)?.manual { "manuelle : commit, push, pull" } else { "automatique" });
+        }
+        Cmd::Status { file, investigation } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let s = v.manual_status(inv)?;
+            if !s.manual {
+                bail!("cette enquête se synchronise toute seule (hush manual --on pour changer)");
+            }
+            println!("Brouillons : {}", s.pending);
+            print_diff(&s.drafts);
+            if s.info_changed {
+                println!("  ~ titre, statut, résumé ou étiquettes");
+            }
+            if s.board_changed {
+                println!("  ~ cartes déplacées ou dessins");
+            }
+            println!("À envoyer : {}", s.to_send.len());
+            for c in &s.to_send {
+                println!("  ↑ {}  {}", c.id.short(), c.message);
+            }
+            println!("À récupérer : {}", s.incoming.len());
+            for i in &s.incoming {
+                for c in &i.versions {
+                    println!("  ↓ {}  {}  {}", c.id.short(), c.author, c.message);
+                }
+                print_diff(&i.diff);
+                if i.conflicts > 0 {
+                    println!("  {} conflit(s) à trancher ensuite", i.conflicts);
+                }
+            }
+        }
+        Cmd::Commit { file, investigation, message } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let inv = v.resolve_investigation(&investigation)?;
+            let id = v.validate(inv, &message)?;
+            println!("Validé {}", id.short());
+        }
+        Cmd::Push { file, investigation } => {
+            let v = Arc::new(Mutex::new(open(&file, keyfile, &author)?));
+            let inv = v.lock().unwrap().resolve_investigation(&investigation)?;
+            let n = v.lock().unwrap().publish(inv)?;
+            println!("{n} validation(s) à envoyer");
+            for p in start_tor(&v)?.sync(inv).map_err(anyhow::Error::msg)? {
+                println!("{} : {}", p.name, p.error.unwrap_or_else(|| "envoyé".into()));
+            }
+        }
+        Cmd::Pull { file, investigation, offline } => {
+            let v = Arc::new(Mutex::new(open(&file, keyfile, &author)?));
+            let inv = v.lock().unwrap().resolve_investigation(&investigation)?;
+            if !offline {
+                for p in start_tor(&v)?.sync(inv).map_err(anyhow::Error::msg)? {
+                    if let Some(e) = p.error {
+                        println!("{} : {e}", p.name);
+                    }
+                }
+            }
+            let got = v.lock().unwrap().accept_incoming(inv)?;
+            if got.is_empty() {
+                println!("Rien à récupérer.");
+            }
+            for r in &got {
+                println!("{}", outcome(r));
+            }
+        }
         Cmd::Conflicts { file, investigation, item, theirs, ours } => {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
@@ -480,7 +581,7 @@ fn run(cli: Cli) -> Result<()> {
                         v.set_persona_name(inv, name)?;
                     }
                     let id = v.identity_for(inv)?;
-                    println!("{} · {}", id.name, id.fingerprint);
+                    println!("{}", id.handle);
                     println!("Empreinte : {}", id.fingerprint_long);
                     println!("Ta clé dans cette enquête seulement : on ne peut pas la relier à tes autres enquêtes.");
                 }
@@ -489,7 +590,7 @@ fn run(cli: Cli) -> Result<()> {
                         v.set_identity_name(n)?;
                     }
                     let id = v.identity()?;
-                    println!("{} · {}", id.name, id.fingerprint);
+                    println!("{}", id.handle);
                     println!("Empreinte : {}", id.fingerprint_long);
                     println!("La clé du coffre. Chaque enquête a en plus sa propre clé et sa propre adresse Tor (voir « hush identity --investigation »), pour qu'on ne puisse pas relier tes enquêtes entre elles.");
                 }
@@ -509,7 +610,7 @@ fn run(cli: Cli) -> Result<()> {
                     _ => "parti".into(),
                 };
                 let you = if x.me { "  (toi)" } else { "" };
-                println!("{:<24} {}  {what}{you}", x.name, x.fingerprint);
+                println!("{:<30} {what}{you}", handle(&x.name, &x.key));
             }
             if m.two_admins {
                 println!("\nExclure un rédacteur demande deux admins.");
@@ -686,7 +787,7 @@ fn run(cli: Cli) -> Result<()> {
             let mut v = open(&file, keyfile, &author)?;
             let inv = v.resolve_investigation(&investigation)?;
             let find = |q: &str, v: &Vault| -> Result<JoinRequest> {
-                let hits: Vec<_> = v.requests(inv).into_iter().filter(|r| r.name.eq_ignore_ascii_case(q) || fingerprint(&r.key).eq_ignore_ascii_case(q)).collect();
+                let hits: Vec<_> = v.requests(inv).into_iter().filter(|r| r.name.eq_ignore_ascii_case(q) || handle(&r.name, &r.key).eq_ignore_ascii_case(q) || fingerprint(&r.key).eq_ignore_ascii_case(q)).collect();
                 match hits.as_slice() {
                     [r] => Ok(r.clone()),
                     [] => bail!("personne « {q} » en salle d'attente"),
@@ -707,7 +808,7 @@ fn run(cli: Cli) -> Result<()> {
                 println!("Personne en salle d'attente.");
             }
             for r in waiting {
-                println!("{} · {}  depuis le {}", r.name, fingerprint(&r.key), r.at.format("%d/%m/%Y %H:%M"));
+                println!("{}  depuis le {}", handle(&r.name, &r.key), r.at.format("%d/%m/%Y %H:%M"));
             }
         }
         Cmd::Info { file } => {
@@ -857,7 +958,7 @@ fn run(cli: Cli) -> Result<()> {
                         Trust::Invalid => "✗",
                     };
                     let who = match &ver.signer {
-                        Some(k) => format!("{} · {}", ver.author, fingerprint(k)),
+                        Some(k) => handle(&ver.author, k),
                         None => ver.author.clone(),
                     };
                     println!("{} {} {}  {}  {:<16} {}", kind, seal, ver.id.short(), ver.date.format("%d/%m/%Y %H:%M"), who, what);
@@ -960,12 +1061,31 @@ fn start_tor(v: &Arc<Mutex<Vault>>) -> Result<hush_net::Net> {
     Ok(net)
 }
 
+fn print_diff(d: &hush_core::Diff) {
+    for i in &d.added {
+        println!("  + {}", i.title);
+    }
+    for i in &d.removed {
+        println!("  - {}", i.title);
+    }
+    for c in &d.changed {
+        println!("  ~ {}", c.after.title);
+    }
+    for l in &d.links_added {
+        println!("  + lien {}", l.label);
+    }
+    for l in &d.links_removed {
+        println!("  - lien {}", l.label);
+    }
+}
+
 fn outcome(r: &Received) -> String {
     let mut s = match r.outcome {
         Outcome::New => format!("nouvelle enquête, {} élément(s)", r.added),
         Outcome::UpToDate => "déjà à jour".into(),
         Outcome::FastForward => format!("mise à jour : {} ajouté(s), {} modifié(s)", r.added, r.changed),
         Outcome::Merged => format!("fusionnée : {} ajouté(s), {} modifié(s)", r.added, r.changed),
+        Outcome::Held => format!("à récupérer : {} ajouté(s), {} modifié(s)", r.added, r.changed),
     };
     if r.conflicts > 0 {
         s += &format!(", {} conflit(s) à trancher", r.conflicts);

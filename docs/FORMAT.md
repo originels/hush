@@ -280,7 +280,25 @@ remplissage à 4 Kio : il n'y a rien à cacher.
 
 Chaque élément garde un **uuid stable** à travers les versions : c'est ce qui permet l'historique d'un
 seul élément, la comparaison et le *blame*. Types d'éléments v1 : `folder`, `image`, `file`, `text`,
-`link`, `entity`, `board`, `timeline`. Un lecteur ignore les types et champs inconnus.
+`link`, `entity`, `board`, `timeline`.
+
+### 4.1 Champs inconnus
+
+Un champ inconnu vient d'une version plus récente de Hush. On le **garde tel quel** et on le réécrit :
+
+- **Fusion** : champ par champ, comme les autres. Dans un `tree`, un champ qui est une table se fusionne
+  entrée par entrée. Changé des deux côtés : conflit pour un `item`, notre côté gardé ailleurs.
+- **Signature** : elle couvre aussi ces champs. L'empreinte se calcule sur le JSON dans l'ordre des champs
+  d'origine ; dès qu'un champ ajouté depuis est présent, sur `hush-sorted-1\n` suivi du JSON aux clés
+  triées, pour que toutes les versions trouvent la même. La liste des champs d'origine est **figée**
+  (`unknown.rs`) : ne jamais y ajouter un nouveau champ.
+- **Copie entre coffres** : seuls les identifiants d'objets sont remplacés dans le JSON d'origine. Un objet
+  cité par un champ inconnu est copié aussi.
+- **Ajouter un champ** : facultatif, absent quand il est vide. Une valeur inconnue (type d'élément, rôle,
+  décision) n'est pas gardée : la lecture échoue. Un tel ajout, ou un champ qui contient un identifiant
+  d'objet, demande une nouvelle version du format.
+
+Les versions de Hush d'avant cette règle perdent les champs qu'elles ne connaissent pas.
 
 ## 5. Ouvrir et enregistrer
 

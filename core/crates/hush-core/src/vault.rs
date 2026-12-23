@@ -20,14 +20,18 @@ use crate::model::*;
 use crate::shamir;
 use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
+#[cfg(test)]
+mod forward;
 mod gov;
+mod manual;
 mod share;
 mod sign;
 mod sync;
 pub use gov::{decision_id, replay, Claim, DecisionInfo, Gov, MemberInfo, MembersView, Pending, PendingInfo, SuccessorInfo, CLAIM_DELAY_DAYS};
 pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
+pub use manual::{Incoming, ManualStatus, Stage};
 pub use share::{normalize_code, Outcome, Received};
-pub use sign::{fingerprint, onion_address, IdentityInfo, Trust};
+pub use sign::{fingerprint, handle, onion_address, IdentityInfo, Trust};
 
 const CHUNK_SIZE: usize = 1 << 20;
 const PAD: usize = 4096;
@@ -124,6 +128,9 @@ pub struct VersionInfo {
     /// The author's public key (hex), when the version is signed.
     pub signer: Option<String>,
     pub trust: Trust,
+    /// Manual mode: not sent yet (none: the others have it, or the mode is automatic).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<Stage>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -208,6 +215,8 @@ pub struct Vault {
     trust: HashMap<Id, Trust>,
     /// Who is in each investigation, for the log it was computed from.
     govs: HashMap<Uuid, (Option<Id>, Gov)>,
+    /// The last name each key signed with, up to a head.
+    signed_names: HashMap<Uuid, (Id, HashMap<String, String>)>,
     /// For tests: the date decisions are made at.
     clock: Option<DateTime<Utc>>,
 }
@@ -249,6 +258,7 @@ impl Vault {
             parent: None,
             identity: None,
             sync: None,
+            extra: Default::default(),
         };
         let mut v = Self::assemble(store, header, dek, root, opts.author);
         v.root_dirty = true;
@@ -293,6 +303,7 @@ impl Vault {
             parent: None,
             identity: None,
             sync: None,
+            extra: Default::default(),
         };
         let mut chain = Vec::new();
         let rcodec = make_codec(dek.as_ref(), "refs");
@@ -390,6 +401,7 @@ impl Vault {
             digests: HashMap::new(),
             trust: HashMap::new(),
             govs: HashMap::new(),
+            signed_names: HashMap::new(),
             clock: None,
         }
     }
@@ -413,7 +425,10 @@ impl Vault {
         &self.root.settings
     }
 
-    pub fn set_settings(&mut self, s: Settings) {
+    pub fn set_settings(&mut self, mut s: Settings) {
+        if s.extra.is_empty() {
+            s.extra = self.root.settings.extra.clone();
+        }
         self.root.settings = s;
         self.root_dirty = true;
     }
@@ -512,7 +527,7 @@ impl Vault {
         } else {
             let ek = crypto::random_key();
             self.inv_codecs.insert(uuid, Codec::sealed(&ek, "enquete"));
-            self.keyring.insert(uuid, vec![KeyEntry { epoch: 0, key: B64.encode(ek.as_ref()) }]);
+            self.keyring.insert(uuid, vec![KeyEntry { epoch: 0, key: B64.encode(ek.as_ref()), extra: Default::default() }]);
             self.keyring_dirty = true;
         }
         let tree = Tree {
@@ -529,6 +544,7 @@ impl Vault {
             board: BTreeMap::new(),
             conflicts: vec![],
             members: vec![],
+            extra: Default::default(),
         };
         self.work.insert(uuid, Work { tree, head: None, actions: vec![act("create", None, &title)] });
         self.commit_inv(uuid, VersionKind::Auto, String::new(), None)?;
@@ -623,6 +639,7 @@ impl Vault {
             color: None,
             fields: clean_fields(n.fields),
             added_by: self.author.clone(),
+            extra: Default::default(),
         };
         self.insert_item(inv, item, "add")
     }
@@ -655,7 +672,7 @@ impl Vault {
                 break;
             }
         }
-        let file_id = self.put_json(Some(inv), kind::FILE, &FileObj { size, chunks })?;
+        let file_id = self.put_json(Some(inv), kind::FILE, &FileObj { size, chunks, extra: Default::default() })?;
         let kind = if mime.starts_with("image/") { ItemKind::Image } else { ItemKind::File };
         let mut n = NewItem::new(kind, name);
         n.folder = folder;
@@ -672,6 +689,7 @@ impl Vault {
                 mime: mime.to_string(),
                 size,
                 sha256: hex(&hasher.finalize()),
+                extra: Default::default(),
             }),
             folder,
             tags: vec![],
@@ -683,6 +701,7 @@ impl Vault {
             color: None,
             fields: vec![],
             added_by: self.author.clone(),
+            extra: Default::default(),
         };
         self.insert_item(inv, item, "add")
     }
@@ -741,6 +760,7 @@ impl Vault {
         f(&mut new);
         new.uuid = uuid;
         new.file = old.file.clone();
+        keep_unknown(&old, &mut new);
         if new == old {
             return Ok(());
         }
@@ -796,7 +816,7 @@ impl Vault {
             return Ok(());
         }
         w.actions.push(act("link", Some(from), &label));
-        w.tree.links.push(Link { from, to, label });
+        w.tree.links.push(Link { from, to, label, extra: Default::default() });
         Ok(())
     }
 
@@ -806,7 +826,11 @@ impl Vault {
         if !w.tree.items.contains_key(&uuid) {
             return Err(Error::NotFound(format!("élément {uuid}")));
         }
-        let p = Point { x: x.round(), y: y.round() };
+        let p = Point {
+            x: x.round(),
+            y: y.round(),
+            extra: w.tree.layout.get(&uuid).map(|p| p.extra.clone()).unwrap_or_default(),
+        };
         if w.tree.layout.get(&uuid) != Some(&p) {
             w.tree.layout.insert(uuid, p);
             if !w.actions.iter().any(|a| a.op == "move" && a.item == Some(uuid)) {
@@ -896,23 +920,30 @@ impl Vault {
     pub fn history(&mut self, inv: Uuid) -> Result<Vec<VersionInfo>> {
         let mut out = Vec::new();
         let mut cur = Some(self.load(inv)?.head.ok_or_else(|| Error::NotFound("historique".into()))?);
+        let stages = self.stages(inv)?;
         while let Some(id) = cur {
-            let v: Version = self.get_json(id, kind::VERSION)?;
+            let mut v = self.version_info(id)?;
             cur = v.parents.first().copied();
-            let trust = self.verify(id)?;
-            out.push(VersionInfo {
-                id,
-                date: v.date,
-                author: v.author,
-                kind: v.kind,
-                message: v.message,
-                actions: v.actions,
-                parents: v.parents,
-                signer: v.signer,
-                trust,
-            });
+            v.stage = stages.of(id);
+            out.push(v);
         }
         Ok(out)
+    }
+
+    fn version_info(&mut self, id: Id) -> Result<VersionInfo> {
+        let v: Version = self.get_json(id, kind::VERSION)?;
+        Ok(VersionInfo {
+            id,
+            date: v.date,
+            author: v.author,
+            kind: v.kind,
+            message: v.message,
+            actions: v.actions,
+            parents: v.parents,
+            signer: v.signer,
+            trust: self.verify(id)?,
+            stage: None,
+        })
     }
 
     /// A version by id prefix (6+ hex digits) or milestone name.
@@ -965,6 +996,18 @@ impl Vault {
         Ok(out)
     }
 
+    /// For tests: an item object, wherever it is kept.
+    #[doc(hidden)]
+    pub fn item_object(&mut self, id: Id) -> Result<Item> {
+        self.get_json(id, kind::ITEM)
+    }
+
+    /// For tests: every parent of a version, not only the first.
+    #[doc(hidden)]
+    pub fn parents_of(&mut self, id: Id) -> Result<Vec<Id>> {
+        Ok(self.get_json::<Version>(id, kind::VERSION)?.parents)
+    }
+
     /// What changed between a version and another one (or the current state).
     pub fn diff(&mut self, inv: Uuid, from: Id, to: Option<Id>) -> Result<Diff> {
         let a = self.tree_at(inv, from)?;
@@ -972,6 +1015,10 @@ impl Vault {
             Some(v) => self.tree_at(inv, v)?,
             None => self.investigation(inv)?,
         };
+        self.diff_trees(&a, &b)
+    }
+
+    fn diff_trees(&mut self, a: &Tree, b: &Tree) -> Result<Diff> {
         let mut d = Diff::default();
         for (u, id) in &b.items {
             match a.items.get(u) {
@@ -1019,6 +1066,7 @@ impl Vault {
     pub fn set_clock(&mut self, at: Option<DateTime<Utc>>) {
         self.clock = at;
         self.govs.clear();
+        self.signed_names.clear();
     }
 
     fn now(&self) -> DateTime<Utc> {
@@ -1043,7 +1091,6 @@ impl Vault {
             let w = self.work.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
             (w.tree.clone(), w.head, w.actions.clone())
         };
-        let tree_id = self.put_json(Some(inv), kind::TREE, &tree)?;
         let mut parents: Vec<Id> = head.into_iter().chain(extra_parent).collect();
         let mut actions = actions;
         // Moving cards and drawing are layout, not content: successive ones by the same person make one version.
@@ -1051,8 +1098,11 @@ impl Vault {
         if kind_ == VersionKind::Auto && only_moves(&actions) {
             if let Some(h) = head {
                 let prev: Version = self.get_json(h, kind::VERSION)?;
-                let tagged = self.root.investigations.get(&inv).is_some_and(|r| r.tags.values().any(|t| *t == h));
-                if prev.kind == VersionKind::Auto && prev.author == self.author && only_moves(&prev.actions) && !tagged {
+                // a milestone, or a version manual mode marks: never written over
+                let tagged = self.root.investigations.get(&inv).is_some_and(|r| {
+                    r.tags.values().any(|t| *t == h) || r.lines.as_ref().is_some_and(|l| l.published == h || l.ready == h)
+                });
+                if prev.kind == VersionKind::Auto && prev.author == self.author && only_moves(&prev.actions) && !tagged && prev.extra.is_empty() {
                     parents = prev.parents;
                     for a in prev.actions.into_iter().rev() {
                         if !actions.iter().any(|x| x.item == a.item) {
@@ -1062,6 +1112,28 @@ impl Vault {
                 }
             }
         }
+        let vid = self.write_version(inv, &tree, parents, kind_, message, actions)?;
+        let w = self.work.get_mut(&inv).unwrap();
+        w.head = Some(vid);
+        w.actions.clear();
+        let (tags, log, lines, extra) = self
+            .root
+            .investigations
+            .get(&inv)
+            .map(|r| (r.tags.clone(), r.log, r.lines.clone(), r.extra.clone()))
+            .unwrap_or_default();
+        self.root
+            .investigations
+            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags, log, lines, extra });
+        self.root_dirty = true;
+        Ok(vid)
+    }
+
+    /// Signs and stores a version, without moving anything to it.
+    fn write_version(&mut self, inv: Uuid, tree: &Tree, parents: Vec<Id>, kind_: VersionKind, message: String, actions: Vec<Action>) -> Result<Id> {
+        let tree_id = self.put_json(Some(inv), kind::TREE, tree)?;
+        // signed as every copy will read it
+        let tree: Tree = self.get_json(tree_id, kind::TREE)?;
         let mut version = Version {
             investigation: inv,
             tree: tree_id,
@@ -1074,18 +1146,10 @@ impl Vault {
             digest: None,
             signer: None,
             signature: None,
+            extra: Default::default(),
         };
         self.sign_version(&mut version, &tree)?;
-        let vid = self.put_json(Some(inv), kind::VERSION, &version)?;
-        let w = self.work.get_mut(&inv).unwrap();
-        w.head = Some(vid);
-        w.actions.clear();
-        let (tags, log) = self.root.investigations.get(&inv).map(|r| (r.tags.clone(), r.log)).unwrap_or_default();
-        self.root
-            .investigations
-            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags, log });
-        self.root_dirty = true;
-        Ok(vid)
+        self.put_json(Some(inv), kind::VERSION, &version)
     }
 
     fn write_root(&mut self) -> Result<()> {
@@ -1252,7 +1316,21 @@ fn decode_key(s: &str) -> Result<Key> {
 }
 
 fn act(op: &str, item: Option<Uuid>, detail: &str) -> Action {
-    Action { op: op.into(), item, detail: detail.into() }
+    Action { op: op.into(), item, detail: detail.into(), extra: Default::default() }
+}
+
+/// The app sends back the details and the place it knows: what it does not know of them stays.
+fn keep_unknown(old: &Item, new: &mut Item) {
+    for f in new.fields.iter_mut().filter(|f| f.extra.is_empty()) {
+        if let Some(o) = old.fields.iter().find(|o| o.name.eq_ignore_ascii_case(&f.name)) {
+            f.extra = o.extra.clone();
+        }
+    }
+    if let (Some(o), Some(n)) = (&old.place, &mut new.place) {
+        if n.extra.is_empty() && (n.lat, n.lon) == (o.lat, o.lon) {
+            n.extra = o.extra.clone();
+        }
+    }
 }
 
 fn read_full(r: &mut impl Read, buf: &mut [u8]) -> Result<usize> {

@@ -16,6 +16,7 @@ use crate::crypto::{self, Codec, Credentials, KdfParams};
 use crate::error::{Error, Result};
 use crate::id::Id;
 use crate::model::*;
+use crate::unknown::{merge_extra, merge_tables, pick3};
 use base64::Engine;
 
 /// No 0/O, 1/I: easy to read aloud and to type.
@@ -45,6 +46,23 @@ pub enum Outcome {
     FastForward,
     /// Both sides had changed: a merge version joins them.
     Merged,
+    /// Manual mode: received, and waiting to be taken in.
+    Held,
+}
+
+/// Two versions put together: the result, before it is written.
+pub(super) struct Join {
+    pub received: Received,
+    pub tree: Tree,
+    /// Who made the other version.
+    pub author: String,
+}
+
+impl Join {
+    pub fn action(&self) -> Action {
+        let r = &self.received;
+        act("merge", None, &format!("{} : {} ajouté(s), {} modifié(s), {} conflit(s)", self.author, r.added, r.changed, r.conflicts))
+    }
 }
 
 /// What receiving a share did to one investigation.
@@ -87,23 +105,26 @@ impl Place {
     }
 }
 
-/// The usual three-way rule: keep what changed, ours when both changed.
-fn pick3<T: PartialEq + Clone>(b: &T, o: &T, t: &T) -> T {
-    if o == t || t == b {
-        o.clone()
-    } else if o == b {
-        t.clone()
-    } else {
-        o.clone()
-    }
-}
-
 impl Vault {
     /// Writes one investigation with its whole history into a new file at `dest`, locked by a
     /// one-time code which is returned. The vault itself is not touched.
+    /// In manual mode the file holds what is validated, never the drafts.
     pub fn share(&mut self, inv: Uuid, dest: &Path, kdf: KdfParams) -> Result<String> {
+        let at = self.lines(inv).map(|l| l.ready);
+        self.share_at(inv, at, dest, kdf)
+    }
+
+    /// The same, up to the version `at` (none: the current one).
+    pub(super) fn share_at(&mut self, inv: Uuid, at: Option<Id>, dest: &Path, kdf: KdfParams) -> Result<String> {
         self.save()?;
-        let r = self.root.investigations.get(&inv).cloned().ok_or_else(|| Error::NotFound("enquête".into()))?;
+        let mut r = self.root.investigations.get(&inv).cloned().ok_or_else(|| Error::NotFound("enquête".into()))?;
+        if let Some(id) = at {
+            // the title and status of that version: the current ones may be drafts
+            let t = self.tree_at(inv, id)?;
+            r.head = id;
+            r.title = t.title;
+            r.status = t.status;
+        }
         let code = new_code();
         let result = (|| -> Result<()> {
             // a share carries no identity of its own: only the investigation and its signed versions
@@ -121,7 +142,7 @@ impl Vault {
             // One from an unencrypted vault gets a key here: the share itself is always encrypted.
             let entries = match self.keyring.get(&inv) {
                 Some(e) => e.clone(),
-                None => vec![KeyEntry { epoch: 0, key: B64.encode(crypto::random_key().as_ref()) }],
+                None => vec![KeyEntry { epoch: 0, key: B64.encode(crypto::random_key().as_ref()), extra: Default::default() }],
             };
             let latest = entries.iter().max_by_key(|k| k.epoch).ok_or_else(|| Error::Corrupt("trousseau vide".into()))?;
             pkg.inv_codecs.insert(inv, Codec::sealed(&*decode_key(&latest.key)?, "enquete"));
@@ -137,7 +158,7 @@ impl Vault {
                 }
                 None => None,
             };
-            pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title.clone(), status: r.status, tags, log });
+            pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title.clone(), status: r.status, tags, log, lines: None, extra: Default::default() });
             pkg.root_dirty = true;
             pkg.write_root()
         })();
@@ -151,11 +172,12 @@ impl Vault {
     /// Opens a share (or any vault) with its code or password and brings its investigations in:
     /// new ones are added, known ones are merged with what is here.
     pub fn receive(&mut self, src: &Path, code: &str) -> Result<Vec<Received>> {
-        self.receive_only(src, code, None)
+        self.receive_only(src, code, None, false)
     }
 
-    /// The same, keeping only one investigation from the package.
-    pub(super) fn receive_only(&mut self, src: &Path, code: &str, only: Option<Uuid>) -> Result<Vec<Received>> {
+    /// The same, keeping only one investigation from the package. `hold`: in manual mode, what
+    /// comes waits to be taken in (sync does this; a file someone chose to open is taken in at once).
+    pub(super) fn receive_only(&mut self, src: &Path, code: &str, only: Option<Uuid>, hold: bool) -> Result<Vec<Received>> {
         if let (Ok(a), Ok(b)) = (src.canonicalize(), self.path().canonicalize()) {
             if a == b {
                 return Err(Error::Invalid("c'est le coffre déjà ouvert".into()));
@@ -182,7 +204,7 @@ impl Vault {
                     // take the investigation's own key, so this copy and the others share objects
                     let entries = match pkg.keyring.get(&inv) {
                         Some(e) => e.clone(),
-                        None => vec![KeyEntry { epoch: 0, key: B64.encode(crypto::random_key().as_ref()) }],
+                        None => vec![KeyEntry { epoch: 0, key: B64.encode(crypto::random_key().as_ref()), extra: Default::default() }],
                     };
                     let latest =
                         entries.iter().max_by_key(|k| k.epoch).ok_or_else(|| Error::Corrupt("trousseau vide".into()))?;
@@ -203,12 +225,16 @@ impl Vault {
                 self.merge_log(inv, their_log)?;
                 let ours = self.root.investigations[&inv].head;
                 self.check_incoming(inv, theirs, Some(ours))?;
-                self.merge_into(inv, theirs)?
+                match self.lines(inv) {
+                    Some(_) if hold => self.hold(inv, theirs)?,
+                    Some(_) => self.take_in(inv, theirs)?,
+                    None => self.merge_into(inv, theirs)?,
+                }
             } else {
                 let tree = self.tree_at(inv, theirs)?;
                 self.root.investigations.insert(
                     inv,
-                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None },
+                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None, lines: None, extra: Default::default() },
                 );
                 self.merge_log(inv, their_log)?;
                 if let Err(e) = self.check_incoming(inv, theirs, None) {
@@ -323,45 +349,38 @@ impl Vault {
             return Ok(id);
         }
         let (k, data) = src.get(id)?;
-        let rewritten = match k {
-            kind::CHUNK => None,
-            kind::FILE => {
-                let mut f: FileObj = serde_json::from_slice(&data)?;
-                for c in &mut f.chunks {
-                    *c = self.copy_object(src, inv, *c, map, same)?;
-                }
-                Some(serde_json::to_vec(&f)?)
-            }
-            kind::ITEM => {
-                let mut it: Item = serde_json::from_slice(&data)?;
-                if let Some(f) = &mut it.file {
-                    f.id = self.copy_object(src, inv, f.id, map, same)?;
-                }
-                Some(serde_json::to_vec(&it)?)
-            }
+        // what it cannot do without
+        let needed: Vec<Id> = match k {
+            kind::CHUNK => vec![],
+            kind::FILE => serde_json::from_slice::<FileObj>(&data)?.chunks,
+            kind::ITEM => serde_json::from_slice::<Item>(&data)?.file.map(|f| f.id).into_iter().collect(),
             kind::TREE => {
-                let mut t: Tree = serde_json::from_slice(&data)?;
-                for v in t.items.values_mut().chain(t.trash.values_mut()) {
-                    *v = self.copy_object(src, inv, *v, map, same)?;
-                }
-                for c in &mut t.conflicts {
-                    c.ours = self.copy_object(src, inv, c.ours, map, same)?;
-                    c.theirs = self.copy_object(src, inv, c.theirs, map, same)?;
-                }
-                Some(serde_json::to_vec(&t)?)
+                let t: Tree = serde_json::from_slice(&data)?;
+                let items = t.items.values().chain(t.trash.values()).copied();
+                items.chain(t.conflicts.iter().flat_map(|c| [c.ours, c.theirs])).collect()
             }
             kind::VERSION => {
-                let mut v: Version = serde_json::from_slice(&data)?;
-                v.tree = self.copy_object(src, inv, v.tree, map, same)?;
-                for p in &mut v.parents {
-                    *p = self.copy_object(src, inv, *p, map, same)?;
-                }
-                Some(serde_json::to_vec(&v)?)
+                let v: Version = serde_json::from_slice(&data)?;
+                std::iter::once(v.tree).chain(v.parents).collect()
             }
             other => return Err(Error::Corrupt(format!("objet inattendu dans une enquête ({other})"))),
         };
-        // with the same key, the original bytes keep the original id
-        let bytes = if same { data } else { rewritten.unwrap_or(data) };
+        for i in needed {
+            self.copy_object(src, inv, i, map, same)?;
+        }
+        let mut bytes = data;
+        if k != kind::CHUNK {
+            // and what fields unknown here point to: without it the copy would be incomplete
+            for (at, i) in quoted_ids(&bytes) {
+                if !map.contains_key(&i) && !src.has(i, inv) {
+                    continue;
+                }
+                let new = self.copy_object(src, inv, i, map, same)?;
+                // only the ids change: written again from the structs, an object from a newer version
+                // would get another order, so another id, and the copies would no longer share a history
+                bytes[at..at + 64].copy_from_slice(new.hex().as_bytes());
+            }
+        }
         let new = self.put(Some(inv), k, &bytes)?;
         map.insert(id, new);
         Ok(new)
@@ -383,8 +402,38 @@ impl Vault {
 
     fn merge_into(&mut self, inv: Uuid, theirs: Id) -> Result<Received> {
         let ours = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?.head;
+        let j = self.join(inv, ours, theirs)?;
+        match j.received.outcome {
+            Outcome::FastForward => self.move_head(inv, theirs)?,
+            Outcome::Merged => {
+                let action = j.action();
+                let w = self.load(inv)?;
+                w.tree = j.tree;
+                w.actions.push(action);
+                self.commit_inv(inv, VersionKind::Merge, format!("fusion avec {}", j.author), Some(theirs))?;
+            }
+            _ => {}
+        }
+        Ok(j.received)
+    }
+
+    /// Makes a version the current one.
+    pub(super) fn move_head(&mut self, inv: Uuid, to: Id) -> Result<()> {
+        let t = self.tree_at(inv, to)?;
+        let r = self.root.investigations.get_mut(&inv).ok_or_else(|| Error::NotFound("enquête".into()))?;
+        r.head = to;
+        r.title = t.title;
+        r.status = t.status;
+        self.work.remove(&inv);
+        self.root_dirty = true;
+        Ok(())
+    }
+
+    /// What `ours` becomes with `theirs` in it. Writes no version and moves nothing.
+    pub(super) fn join(&mut self, inv: Uuid, ours: Id, theirs: Id) -> Result<Join> {
         let mine = self.ancestors(ours)?;
         let o = self.tree_at(inv, ours)?;
+        let author = self.get_json::<Version>(theirs, kind::VERSION)?.author;
         let report = |outcome, t: &Tree, o: &Tree, conflicts| Received {
             investigation: inv,
             title: t.title.clone(),
@@ -394,7 +443,7 @@ impl Vault {
             conflicts,
         };
         if mine.contains(&theirs) {
-            return Ok(report(Outcome::UpToDate, &o, &o, 0));
+            return Ok(Join { received: report(Outcome::UpToDate, &o, &o, 0), tree: o, author });
         }
         let other = self.ancestors(theirs)?;
         let t = self.tree_at(inv, theirs)?;
@@ -402,13 +451,7 @@ impl Vault {
         let reader = self.my_role(inv)? == Some(Role::Reader) && !self.governance(inv)?.open;
         if other.contains(&ours) || reader {
             // only they changed: move forward
-            let r = self.root.investigations.get_mut(&inv).unwrap();
-            r.head = theirs;
-            r.title = t.title.clone();
-            r.status = t.status;
-            self.work.remove(&inv);
-            self.root_dirty = true;
-            return Ok(report(Outcome::FastForward, &t, &o, 0));
+            return Ok(Join { received: report(Outcome::FastForward, &t, &o, 0), tree: t, author });
         }
         // the closest version both have
         let mut base = None;
@@ -427,29 +470,20 @@ impl Vault {
         }
         let b = match base {
             Some(id) => self.tree_at(inv, id)?,
-            None => Tree { items: Default::default(), trash: Default::default(), links: vec![], layout: Default::default(), board: Default::default(), conflicts: vec![], members: vec![], ..o.clone() },
+            None => Tree { items: Default::default(), trash: Default::default(), links: vec![], layout: Default::default(), board: Default::default(), conflicts: vec![], members: vec![], extra: Default::default(), ..o.clone() },
         };
-        let author = self.get_json::<Version>(theirs, kind::VERSION)?.author;
-        let (merged, new_conflicts) = self.merge_trees(inv, &b, &o, &t, &author)?;
-        let received = report(Outcome::Merged, &merged, &o, new_conflicts);
-        let w = self.load(inv)?;
-        w.tree = merged;
-        w.actions.push(act(
-            "merge",
-            None,
-            &format!("{author} : {} ajouté(s), {} modifié(s), {} conflit(s)", received.added, received.changed, new_conflicts),
-        ));
-        self.commit_inv(inv, VersionKind::Merge, format!("fusion avec {author}"), Some(theirs))?;
-        Ok(received)
+        let (merged, conflicts) = self.merge_trees(inv, &b, &o, &t, &author)?;
+        Ok(Join { received: report(Outcome::Merged, &merged, &o, conflicts), tree: merged, author })
     }
 
-    fn merge_trees(&mut self, inv: Uuid, b: &Tree, o: &Tree, t: &Tree, author: &str) -> Result<(Tree, usize)> {
+    pub(super) fn merge_trees(&mut self, inv: Uuid, b: &Tree, o: &Tree, t: &Tree, author: &str) -> Result<(Tree, usize)> {
         let mut m = o.clone();
         m.title = pick3(&b.title, &o.title, &t.title);
         m.status = pick3(&b.status, &o.status, &t.status);
         m.summary = pick3(&b.summary, &o.summary, &t.summary);
         m.tags = pick3(&b.tags, &o.tags, &t.tags);
         m.members = super::sign::merge_members(&o.members, &t.members);
+        m.extra = merge_tables(&b.extra, &o.extra, &t.extra);
 
         let mut conflicts: Vec<Conflict> = Vec::new();
         let all: BTreeSet<Uuid> =
@@ -476,7 +510,7 @@ impl Vault {
                             let mo = self.put_json(Some(inv), kind::ITEM, &ours)?;
                             if !fields.is_empty() {
                                 let mt = self.put_json(Some(inv), kind::ITEM, &theirs)?;
-                                conflicts.push(Conflict { item: u, ours: mo, theirs: mt, theirs_author: author.into(), fields });
+                                conflicts.push(Conflict { item: u, ours: mo, theirs: mt, theirs_author: author.into(), fields, extra: Default::default() });
                             }
                             mo
                         };
@@ -509,6 +543,14 @@ impl Vault {
         let mut pairs = HashSet::new();
         let known = |u: &Uuid| m.items.contains_key(u) || m.trash.contains_key(u);
         links.retain(|l| known(&l.from) && known(&l.to) && pairs.insert((l.from, l.to)));
+        // an arrow on both sides: what this version does not know of it, from the side that changed it
+        let none = Extra::new();
+        let same = |x: &Tree, l: &Link| x.links.iter().find(|k| k.from == l.from && k.to == l.to).map(|k| k.extra.clone());
+        for l in &mut links {
+            if let (Some(eo), Some(et)) = (same(o, l), same(t, l)) {
+                l.extra = merge_extra(&same(b, l).unwrap_or(none.clone()), &eo, &et);
+            }
+        }
         m.links = links;
 
         let cards: BTreeSet<Uuid> = b.layout.keys().chain(o.layout.keys()).chain(t.layout.keys()).copied().collect();
@@ -518,7 +560,7 @@ impl Vault {
                 continue;
             }
             if let Some(p) = pick3(&b.layout.get(&u), &o.layout.get(&u), &t.layout.get(&u)) {
-                m.layout.insert(u, *p);
+                m.layout.insert(u, p.clone());
             }
         }
 
@@ -546,6 +588,23 @@ impl Vault {
     }
 }
 
+/// The JSON strings that are exactly an object id, and where their 64 digits start.
+fn quoted_ids(json: &[u8]) -> Vec<(usize, Id)> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 66 <= json.len() {
+        if json[i] == b'"' && json[i + 65] == b'"' {
+            if let Some(id) = std::str::from_utf8(&json[i + 1..i + 65]).ok().and_then(|s| s.parse().ok()) {
+                out.push((i + 1, id));
+                i += 66;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
 /// The free details of an item, three ways, name by name. A name only one side changed (added,
 /// changed or removed) takes that side; a name both changed differently is a conflict, named after
 /// the detail. Order: ours, then the names only theirs has, in their order.
@@ -557,6 +616,9 @@ fn merge_fields(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Resu
         })
     };
     let (lb, lo, lt) = (list(b)?, list(o)?, list(t)?);
+    let extra = |l: &[Field], n: &str| {
+        l.iter().find(|f| f.name.eq_ignore_ascii_case(n)).map(|f| f.extra.clone()).unwrap_or_default()
+    };
     let get = |l: &[Field], n: &str| l.iter().find(|f| f.name.eq_ignore_ascii_case(n)).map(|f| f.value.clone());
     let mut names: Vec<String> = Vec::new();
     for f in lo.iter().chain(lt.iter()).chain(lb.iter()) {
@@ -575,11 +637,12 @@ fn merge_fields(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Resu
             clash.push(n.clone());
             (vo, vt)
         };
+        let extra = merge_extra(&extra(&lb, &n), &extra(&lo, &n), &extra(&lt, &n));
         if let Some(v) = a {
-            ours.push(Field::new(n.clone(), v));
+            ours.push(Field { name: n.clone(), value: v, extra: extra.clone() });
         }
         if let Some(v) = z {
-            theirs.push(Field::new(n, v));
+            theirs.push(Field { name: n, value: v, extra });
         }
     }
     Ok((ours, theirs, clash))

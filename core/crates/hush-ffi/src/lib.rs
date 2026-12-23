@@ -549,6 +549,16 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             json!({ "data": base64::engine::general_purpose::STANDARD.encode(&buf) })
         }
         "checkpoint" => json!(v.checkpoint(u(r, "inv")?, s(r, "message")?)?),
+        // manual mode: { inv, on }, then validate { inv, message }, publish and accept { inv }
+        "set_manual" => {
+            let on = r.get("on").and_then(Value::as_bool).ok_or_else(|| invalid("on manquant"))?;
+            v.set_manual(u(r, "inv")?, on)?;
+            json!(true)
+        }
+        "manual_status" => serde_json::to_value(v.manual_status(u(r, "inv")?)?)?,
+        "validate" => json!(v.validate(u(r, "inv")?, s(r, "message")?)?),
+        "publish" => json!(v.publish(u(r, "inv")?)?),
+        "accept" => serde_json::to_value(v.accept_incoming(u(r, "inv")?)?)?,
         "history" => serde_json::to_value(v.history(u(r, "inv")?)?)?,
         "item_history" => {
             let list = v.item_history(u(r, "inv")?, u(r, "item")?)?;
@@ -626,6 +636,15 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
         "alerts" => serde_json::to_value(v.alerts())?,
         "clear_alerts" => {
             v.clear_alerts()?;
+            json!(true)
+        }
+        "photo" => json!({ "data": v.photo()?.map(|p| base64::engine::general_purpose::STANDARD.encode(p)) }),
+        "set_photo" => {
+            let bytes = os(r, "data")
+                .map(|d| base64::engine::general_purpose::STANDARD.decode(d))
+                .transpose()
+                .map_err(|_| Error::Invalid("photo illisible".into()))?;
+            v.set_photo(bytes.as_deref())?;
             json!(true)
         }
         "set_identity_name" => {

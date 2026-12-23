@@ -697,6 +697,8 @@ impl Vault {
             date: latest.map_or(self.now(), |l| l.max(self.now())),
             act,
             sig: String::new(),
+            raw_act: None,
+            extra: Default::default(),
         };
         let id = decision_id(&d);
         d.sig = self.sign_for(inv, id.as_bytes())?;
@@ -715,6 +717,56 @@ impl Vault {
 
     // ── what the app and the command line show ─────────────────────────────
 
+    /// The last name each member signed a version with: a decision only knows the name they came in
+    /// with, and the list of members can be written by others.
+    fn signed_names(&mut self, inv: Uuid) -> Result<HashMap<String, String>> {
+        let Some(head) = self.load(inv)?.head else { return Ok(HashMap::new()) };
+        if let Some((h, names)) = self.signed_names.get(&inv) {
+            if *h == head {
+                return Ok(names.clone());
+            }
+        }
+        let mut versions = Vec::new();
+        for id in self.ancestors(head)? {
+            let v: Version = self.get_json(id, crate::model::kind::VERSION)?;
+            if let Some(signer) = v.signer {
+                versions.push((v.date, id, signer, v.author));
+            }
+        }
+        versions.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)));
+        let mut names = HashMap::new();
+        for (_, id, signer, author) in versions {
+            if !names.contains_key(&signer) && self.verify(id)? == super::Trust::Verified {
+                names.insert(signer, author);
+            }
+        }
+        self.signed_names.insert(inv, (head, names.clone()));
+        Ok(names)
+    }
+
+    /// The rules, with everyone's present name.
+    fn named(&mut self, inv: Uuid) -> Result<Gov> {
+        let mut g = self.governance(inv)?;
+        let signed = self.signed_names(inv)?;
+        // a key left behind first, so that the one used now has the last word
+        for last in [false, true] {
+            for (key, name) in &signed {
+                let now = g.current(key);
+                if (now == *key) == last {
+                    g.names.insert(now, name.clone());
+                    g.names.insert(key.clone(), name.clone());
+                }
+            }
+        }
+        // one's own, even before writing with it
+        if let Ok((name, _)) = self.signing_for(inv) {
+            if let Some(key) = self.key_for(inv) {
+                g.names.insert(key, name);
+            }
+        }
+        Ok(g)
+    }
+
     fn name_of(&mut self, inv: Uuid, g: &Gov, key: &str) -> String {
         if let Some(n) = g.names.get(key).filter(|n| !n.is_empty()) {
             return n.clone();
@@ -732,7 +784,7 @@ impl Vault {
     /// Who is in an investigation, who was, and its rules, as the Members page shows them.
     pub fn members_view(&mut self, inv: Uuid) -> Result<MembersView> {
         self.load(inv)?;
-        let g = self.governance(inv)?;
+        let g = self.named(inv)?;
         let me = self.key_for(inv);
         let mut members = Vec::new();
         let seats = g.roles.iter().map(|(k, r)| (k.clone(), Some(*r), "in"));
@@ -765,7 +817,7 @@ impl Vault {
     /// Every decision, newest first, with whether it counts.
     pub fn decision_log(&mut self, inv: Uuid) -> Result<Vec<DecisionInfo>> {
         self.load(inv)?;
-        let g = self.governance(inv)?;
+        let g = self.named(inv)?;
         let mut out = Vec::new();
         for d in self.decisions(inv)? {
             let id = decision_id(&d);
@@ -783,14 +835,14 @@ impl Vault {
         Ok(out)
     }
 
-    /// A member by name, fingerprint (`7F3A`) or the start of their key.
+    /// A member by name, `name#7F3A`, fingerprint (`7F3A`) or the start of their key.
     pub fn resolve_member(&mut self, inv: Uuid, query: &str) -> Result<String> {
         let q = query.trim();
         let view = self.members_view(inv)?;
         let hits: Vec<&MemberInfo> = view
             .members
             .iter()
-            .filter(|m| m.name.eq_ignore_ascii_case(q) || m.fingerprint.eq_ignore_ascii_case(q) || (q.len() >= 6 && m.key.starts_with(&q.to_lowercase())))
+            .filter(|m| m.name.eq_ignore_ascii_case(q) || super::handle(&m.name, &m.key).eq_ignore_ascii_case(q) || m.fingerprint.eq_ignore_ascii_case(q) || (q.len() >= 6 && m.key.starts_with(&q.to_lowercase())))
             .collect();
         match hits.as_slice() {
             [m] => Ok(m.key.clone()),
@@ -981,6 +1033,7 @@ mod legacy {
             board: Default::default(),
             conflicts: vec![],
             members,
+            extra: Default::default(),
         };
         let tree_id = v.put_json(Some(inv), kind::TREE, &tree).unwrap();
         let mut version = Version {
@@ -995,10 +1048,11 @@ mod legacy {
             digest: None,
             signer: None,
             signature: None,
+            extra: Default::default(),
         };
         v.sign_version(&mut version, &tree).unwrap();
         let vid = v.put_json(Some(inv), kind::VERSION, &version).unwrap();
-        v.root.investigations.insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None });
+        v.root.investigations.insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None, lines: None, extra: Default::default() });
         v.work.insert(inv, Work { tree, head: Some(vid), actions: vec![] });
         v.root_dirty = true;
         v.write_root().unwrap();
@@ -1018,7 +1072,7 @@ mod legacy {
         let mut a = vault(&dir.path().join("a.hush"), "renard");
         let mut b = vault(&dir.path().join("b.hush"), "hibou");
         let (ka, kb) = (a.my_key().unwrap(), b.my_key().unwrap());
-        let m = |name: &str, key: &str| Member { name: name.into(), key: key.into(), since: Utc::now(), onion: None };
+        let m = |name: &str, key: &str| Member { name: name.into(), key: key.into(), since: Utc::now(), onion: None, extra: Default::default() };
         let inv = old_style(&mut a, vec![m("renard", &ka), m("hibou", &kb)]);
         assert_eq!(a.governance(inv).unwrap().owner.as_deref(), Some(ka.as_str()), "the first author owns it");
 
@@ -1068,6 +1122,8 @@ mod legacy {
             date: Utc::now(),
             act: Act::Rekey { new: stolen.clone(), proof: "AAAA".into() },
             sig: String::new(),
+            raw_act: None,
+            extra: Default::default(),
         };
         use ed25519_dalek::Signer;
         use base64::Engine;

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::id::Id;
@@ -22,11 +23,18 @@ pub mod kind {
     pub const LOG: u8 = 10;
 }
 
+/// The fields of a stored object that this version of Hush does not know: a newer one wrote them.
+/// They are kept, merged and signed like the others (`unknown.rs`).
+pub type Extra = Map<String, Value>;
+
 /// A stored file: its pieces of at most 1 MiB.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileObj {
     pub size: u64,
     pub chunks: Vec<Id>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +56,9 @@ pub struct FileRef {
     pub size: u64,
     /// The plain SHA-256 of the content: the evidence fingerprint, checkable by anyone.
     pub sha256: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,6 +67,9 @@ pub struct Place {
     pub lon: f64,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// One element of an investigation. Its `uuid` stays the same across versions.
@@ -97,6 +111,9 @@ pub struct Item {
     pub fields: Vec<Field>,
     pub created: DateTime<Utc>,
     pub added_by: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// A free detail of an item: a name chosen by the user and its value.
@@ -104,11 +121,14 @@ pub struct Item {
 pub struct Field {
     pub name: String,
     pub value: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 impl Field {
     pub fn new(name: impl Into<String>, value: impl Into<String>) -> Self {
-        Self { name: name.into(), value: value.into() }
+        Self { name: name.into(), value: value.into(), extra: Extra::new() }
     }
 }
 
@@ -128,8 +148,11 @@ pub fn clean_fields(fields: Vec<Field>) -> Vec<Field> {
             continue;
         }
         match out.iter_mut().find(|o| o.name.eq_ignore_ascii_case(&name)) {
-            Some(o) => o.value = value,
-            None => out.push(Field { name, value }),
+            Some(o) => {
+                o.value = value;
+                o.extra.extend(f.extra);
+            }
+            None => out.push(Field { name, value, extra: f.extra }),
         }
     }
     out
@@ -142,6 +165,9 @@ pub struct Link {
     pub to: Uuid,
     #[serde(default)]
     pub label: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,6 +219,9 @@ pub struct Tree {
     /// Everyone who has written in this investigation, with their public key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<Member>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// Someone who has written in an investigation: a chosen name and the key that signs their versions.
@@ -205,6 +234,9 @@ pub struct Member {
     /// Where their vault answers over Tor, when they sync that way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub onion: Option<String>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// Syncing over Tor, for this vault only: never in a share, never synced.
@@ -226,6 +258,9 @@ pub struct SyncState {
     pub requests: Vec<JoinRequest>,
     #[serde(default)]
     pub alerts: Vec<Alert>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// A one-time invitation of the first versions. Only the token's hash is kept.
@@ -309,6 +344,7 @@ pub enum Act {
 
 /// A signed decision about who is in an investigation. Every copy checks it and replays them all.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RawDecision", into = "RawDecision")]
 pub struct Decision {
     pub investigation: Uuid,
     /// The decisions the signer knew of (their ids), as Git parents: the order does not rest on clocks.
@@ -319,6 +355,41 @@ pub struct Decision {
     pub act: Act,
     /// Ed25519 signature of the id, base64.
     pub sig: String,
+    /// The act as it was written, when it says more than this version understands: the signature
+    /// covers all of it, so it is kept whole.
+    pub raw_act: Option<Value>,
+    /// Fields of a newer version of Hush, kept as they are.
+    pub extra: Extra,
+}
+
+/// A decision as it is stored.
+#[derive(Clone, Serialize, Deserialize)]
+struct RawDecision {
+    investigation: Uuid,
+    prev: Vec<String>,
+    signer: String,
+    date: DateTime<Utc>,
+    act: Value,
+    sig: String,
+    #[serde(flatten)]
+    extra: Extra,
+}
+
+impl TryFrom<RawDecision> for Decision {
+    type Error = serde_json::Error;
+
+    fn try_from(r: RawDecision) -> Result<Self, serde_json::Error> {
+        let act: Act = serde_json::from_value(r.act.clone())?;
+        let raw_act = if serde_json::to_value(&act)? == r.act { None } else { Some(r.act) };
+        Ok(Self { investigation: r.investigation, prev: r.prev, signer: r.signer, date: r.date, act, sig: r.sig, raw_act, extra: r.extra })
+    }
+}
+
+impl From<Decision> for RawDecision {
+    fn from(d: Decision) -> Self {
+        let act = d.raw_act.unwrap_or_else(|| serde_json::to_value(&d.act).expect("an act is always JSON"));
+        Self { investigation: d.investigation, prev: d.prev, signer: d.signer, date: d.date, act, sig: d.sig, extra: d.extra }
+    }
 }
 
 /// A password on a link: Argon2id of it, with its salt (base64).
@@ -326,6 +397,9 @@ pub struct Decision {
 pub struct LinkPassword {
     pub salt: String,
     pub hash: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// An invitation link into an investigation. Its settings live only in the vault that made it.
@@ -355,6 +429,9 @@ pub struct InviteLink {
     #[serde(default)]
     pub revoked: bool,
     pub created: DateTime<Utc>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// Someone who came through a link with a waiting room.
@@ -369,6 +446,9 @@ pub struct JoinRequest {
     pub at: DateTime<Utc>,
     #[serde(default)]
     pub accepted: bool,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// Something the guard of a link should know.
@@ -377,6 +457,9 @@ pub struct Alert {
     pub at: DateTime<Utc>,
     pub investigation: Uuid,
     pub message: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// Who writes in this vault: a name and a signing key, made on this device. Never leaves the vault.
@@ -386,9 +469,16 @@ pub struct Identity {
     /// Ed25519 secret key, base64.
     pub secret: String,
     pub created: DateTime<Utc>,
+    /// A small picture (base64), shown in this vault only: the same one everywhere would tell
+    /// members of two investigations that they deal with the same person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
     /// One face per investigation: its own key and Tor address.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub personas: Vec<Persona>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// This vault's face in one investigation: its own signing key and its own Tor address, so that
@@ -413,6 +503,9 @@ pub struct Persona {
     #[serde(default)]
     pub legacy: bool,
     pub created: DateTime<Utc>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// One item that two people changed in the same place. The tree keeps `ours`
@@ -426,12 +519,18 @@ pub struct Conflict {
     pub theirs_author: String,
     /// The fields both sides changed: title, text, url…
     pub fields: Vec<String>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -450,6 +549,9 @@ pub struct Action {
     pub item: Option<Uuid>,
     #[serde(default)]
     pub detail: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// The equivalent of a commit, for one investigation.
@@ -473,6 +575,9 @@ pub struct Version {
     pub signer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -486,6 +591,28 @@ pub struct InvRef {
     /// The signed decisions (a `Vec<Decision>`, kind LOG, sealed with the investigation's key).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub log: Option<Id>,
+    /// Manual mode: what is sent, what is ready to send, what waits to be taken in (none: automatic).
+    /// For this vault only: never in a share.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Lines>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+/// The marks of manual mode. `head` is the draft; it holds `ready`, which holds `published`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Lines {
+    /// The only version other members are given.
+    pub published: Id,
+    /// The last one validated on this side.
+    pub ready: Id,
+    /// What members sent, not taken in yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inbox: Vec<Id>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -495,6 +622,9 @@ pub struct Settings {
     /// Ask for a strong password: refuse weak ones.
     #[serde(default = "yes")]
     pub strict_passwords: bool,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 fn yes() -> bool {
@@ -503,7 +633,7 @@ fn yes() -> bool {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { auto_lock_minutes: 10, keep_auto_versions_days: 90, strict_passwords: true }
+        Self { auto_lock_minutes: 10, keep_auto_versions_days: 90, strict_passwords: true, extra: Extra::new() }
     }
 }
 
@@ -524,6 +654,9 @@ pub struct Root {
     /// Tor sync settings and pending invitations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync: Option<Id>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 /// One key of an investigation (a new epoch when a member is removed).
@@ -531,6 +664,9 @@ pub struct Root {
 pub struct KeyEntry {
     pub epoch: u32,
     pub key: String,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 pub type Keyring = BTreeMap<Uuid, Vec<KeyEntry>>;

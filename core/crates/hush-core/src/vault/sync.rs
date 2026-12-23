@@ -12,6 +12,9 @@
 //!
 //! A copy travels as a share package (an ordinary `.hush` holding one investigation), so the
 //! merge is the one already used for shares by file.
+//!
+//! In manual mode (manual.rs) a side sends only what its owner sent, and what it receives waits
+//! to be taken in. The other side sees no difference.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
@@ -178,6 +181,7 @@ impl Vault {
                 locked: false,
                 revoked: false,
                 created: Utc::now(),
+                extra: Default::default(),
             });
         }
         Ok(())
@@ -254,7 +258,7 @@ impl Vault {
         let password = match o.password.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
             Some(p) => {
                 let salt = crypto::random_bytes::<32>();
-                Some(LinkPassword { salt: B64.encode(salt), hash: B64.encode(*link_hash(p, &salt)?) })
+                Some(LinkPassword { salt: B64.encode(salt), hash: B64.encode(*link_hash(p, &salt)?), extra: Default::default() })
             }
             None => None,
         };
@@ -277,6 +281,7 @@ impl Vault {
             locked: false,
             revoked: false,
             created: now,
+            extra: Default::default(),
         });
         self.store_sync()?;
         Ok(id)
@@ -334,7 +339,7 @@ impl Vault {
         self.link_mut(link)?.uses += 1;
         self.sync.requests.retain(|x| !(x.link == link && x.key == key));
         self.store_sync()?;
-        self.admit(r.investigation, Member { name: r.name, key: r.key, since: Utc::now(), onion: r.onion })
+        self.admit(r.investigation, Member { name: r.name, key: r.key, since: Utc::now(), onion: r.onion, extra: Default::default() })
     }
 
     /// Sends someone away from the waiting room.
@@ -385,6 +390,7 @@ impl Vault {
                         at: now,
                         investigation: inv,
                         message: format!("Le lien « {name} » est bloqué : {MAX_FAILED} mots de passe faux de suite."),
+                        extra: Default::default(),
                     });
                 }
                 self.store_sync()?;
@@ -416,6 +422,7 @@ impl Vault {
                     onion: m.onion,
                     at: Utc::now(),
                     accepted: false,
+                    extra: Default::default(),
                 });
                 self.store_sync()?;
             }
@@ -661,7 +668,7 @@ pub fn serve_peer_at<S: Read + Write>(vault: &Mutex<Vault>, mut s: S, door: Door
         return refuse(&mut s, Error::Refused("l'autre coffre n'a pas prouvé qui il est".into()));
     }
     let name = name.trim().chars().take(60).collect::<String>();
-    let member = Member { name, key, since: Utc::now(), onion };
+    let member = Member { name, key, since: Utc::now(), onion, extra: Default::default() };
     let entered = {
         let mut v = lock(vault)?;
         match &link {
@@ -741,7 +748,7 @@ impl Drop for Temp {
 fn send_copy<S: Write>(vault: &Mutex<Vault>, inv: Uuid, s: &mut S) -> Result<()> {
     let tmp = Temp::new();
     // the code is 100 random bits and Tor already encrypts: no need for a slow key derivation
-    let code = lock(vault)?.share(inv, &tmp.0, KdfParams::insecure_fast())?;
+    let code = lock(vault)?.share_sent(inv, &tmp.0, KdfParams::insecure_fast())?;
     let size = fs::metadata(&tmp.0)?.len();
     send(s, &Msg::Offer { size, code })?;
     io::copy(&mut File::open(&tmp.0)?, s)?;
@@ -761,7 +768,7 @@ fn recv_copy<S: Read>(vault: &Mutex<Vault>, inv: Uuid, s: &mut S) -> Result<Opti
     if copied != size {
         return Err(Error::Refused("la connexion a été coupée pendant l'envoi".into()));
     }
-    let got = lock(vault)?.receive_only(&tmp.0, &code, Some(inv))?;
+    let got = lock(vault)?.receive_only(&tmp.0, &code, Some(inv), true)?;
     Ok(got.into_iter().next())
 }
 
