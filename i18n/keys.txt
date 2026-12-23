@@ -34,14 +34,20 @@
 %lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder.
 (vide)
 3 relais cachés
+Abonnements
 Abonnés
 Accepter l'exclusion
+Achats et voyages
+Actionnaires
 Active la synchronisation par Tor dans les réglages du coffre
 Active la synchronisation par Tor dans les réglages du coffre.
 Activer
 Admin
 Adresse
 Adresse IP
+Adresse MAC
+Adresse du portefeuille
+Adresse onion
 Adresse ou nom du lieu
 Afficher la clé
 Afficher la mini-carte
@@ -55,17 +61,18 @@ Ajouter au rapport
 Ajouter des fichiers
 Ajouter l'entité
 Ajouter ma sauvegarde…
-Ajouter un détail
-Ajouté
 Ajouté au rapport
 Alertes
 Algorithme
+Altitude
 Ambre
 Annuler
 Annuler cette modification
 Année
 Aperçu
+Appareil
 Arbre en cercle
+Argent et crypto
 Arrêtée
 Attribution
 Aucun autre membre joignable par Tor pour l'instant.
@@ -84,17 +91,21 @@ Autre champ…
 Avant : %@ · %@, %@
 Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit l'enquête à son prochain essai.
 Badge
+Bannière
 Banque
 Barre
 Barre latérale
 Biographie
 Bleu
 Bonjour %@
+Boîte postale
 C'est ton compte, écrit en lettres. Sur un autre appareil, entre cette clé : Hush recalcule le même compte. Tes enquêtes, elles, sont dans tes fichiers .hush : gardes-en une copie.
 Cacher
 Cacher la mini-carte
 Cacher sur la carte
 Cadre
+Carburant
+Carte SIM
 Carte d'identité, passeport ou permis
 Carte verrouillée
 Cartes déplacées ou dessins modifiés
@@ -106,23 +117,25 @@ Ce que la flèche veut dire
 Ce que tu as changé
 Ce qui a été retiré de l'enquête reste récupérable.
 Centrer sur le graphe
+Certificat SSL
 Cet élément n'existe plus.
 Cette clé et l'adresse Tor de l'enquête ne servent qu'ici : les membres de tes autres enquêtes ne peuvent pas savoir que c'est toi.
 Cette image ne peut pas être lue.
 Cette version a été modifiée après avoir été signée, ou la signature n'est pas celle de son auteur.
+Change ce que tu veux, puis enregistre.
 Changements
 Changer
 Changer de pseudo garde la même clé : les 4 caractères ne changent pas et tes anciennes versions restent à toi.
 Changer la photo
 Changer le mot de passe
 Changer le pseudo
-Changer le type
 Chaque décision est signée et part avec l'enquête : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.
 Chaque membre a une clé à lui dans cette enquête, différente de celles de ses autres enquêtes. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.
 Chaque personne attend que tu la laisses entrer.
 Chaque relais ne connaît que le précédent et le suivant. Ton côté s'arrête au point de rendez-vous ; l'autre membre y arrive par trois relais à lui, que personne ne voit. Tor change de chemin régulièrement.
 Chercher les nouveautés
 Chercher un fichier
+Chiffre d'affaires
 Chiffrer le coffre
 Chiffré
 Choisir
@@ -137,6 +150,7 @@ Cible
 Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
 Clique sur la carte à relier à « %@ »
+Clé PGP
 Clé de récupération
 Code
 Code de secours partagé
@@ -147,13 +161,14 @@ Colle deux morceaux du code de secours.
 Colle l'invitation qu'un membre t'a envoyée. Elle commence par « hush: ».
 Coller le style
 Compressé et versionné, mais lisible par quiconque a le fichier.
-Compte ou organisation
-Compte ou page
-Compte, groupe ou canal
+Compte privé
+Compte vérifié
 Comptes trouvés
+Confiance
 Conflit tranché
 Conflits
 Conflits à trancher ensuite : %lld
+Conjoint
 Connexion au réseau Tor…
 Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.
 Connexion par Tor… (jusqu'à une minute)
@@ -170,8 +185,11 @@ Copié
 Copiée
 Corbeille
 Couleur
+Couleur des cheveux
+Couleur des yeux
 Coupe Tor et la synchronisation : plus rien n'est partagé avec les autres membres
 Création
+Création et loisirs
 Création…
 Crée un lien d'invitation pour cette enquête
 Créer
@@ -180,13 +198,16 @@ Créer le coffre
 Créer le lien
 Créer mon compte
 Créer un nouveau compte
+DNS inverse
 Dans l'enquête
 Date
 Date d'expiration
 Date de création
+Date de décès
 Date de naissance
 Depuis cette version :
 Dernière apparition
+Dernière connexion
 Dernière nouvelle du propriétaire : %@
 Des changements à récupérer
 Des membres n'ont pas répondu. Dernière synchro %@.
@@ -194,6 +215,8 @@ Description (facultative)
 Dessin
 Dessiner
 Deux admins pour exclure
+Devise
+Diplôme
 Dirigeant
 Donne le fichier et le code par deux chemins différents : le fichier par clé USB ou messagerie, le code de vive voix.
 Données exposées
@@ -208,11 +231,13 @@ Déplacement
 Déplacer la vue
 Désactiver
 Désigner comme successeur
-Détails
 Détails (facultatif)
+Développement
 Déverrouiller
 E-mail
+E-mail secondaire
 Effacer
+Effectif
 Elle passera à %@ le %@ si tu ne dis rien d'ici là.
 Ellipse
 Employeur
@@ -221,6 +246,7 @@ En ligne
 En ligne, en attente des autres membres.
 En pause : pas de Wi‑Fi
 Encore une fois
+Enfants
 Enquête d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.
 Enquêtes.hush
 Enregistrements MX
@@ -246,7 +272,6 @@ Exporter…
 FAI
 Fermer
 Fermer (Espace ou Échap)
-Fermer (les changements sont enregistrés)
 Fermer (Échap)
 Fichier
 Fichier précédent (←)
@@ -256,6 +281,7 @@ Flèche
 Flèche inversée
 Flèche renommée
 Fonction
+Forme juridique
 Fournisseur
 Fuites de données
 Fuseau horaire
@@ -266,6 +292,7 @@ Garde ta clé de récupération
 Garde-la hors de ce Mac et ne la donne à personne : avec elle, on devient toi. Sans elle, un Mac perdu est un compte perdu.
 Garder la barre dépliée
 Garder la mienne
+Genre
 Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
 Glisse pour agrandir la carte, double-clic pour sa taille d'origine
 Grand
@@ -274,6 +301,7 @@ Gravité
 Grille
 Gris
 HUSHKEY-…
+Heure
 Historique
 Historique des décisions
 Hiérarchie horizontale
@@ -298,7 +326,9 @@ J'ai mon mot de passe
 Je l'ai gardée
 Je suis toujours là
 Jetable
+Jeux vidéo
 Joignable par Tor : %@
+Kilométrage
 L'adresse d'un portefeuille
 L'autre coffre n'a rien envoyé.
 L'enquête disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
@@ -337,7 +367,9 @@ Liens
 Liens d'invitation
 Liens de « %@ »
 Lieu
+Lieu de naissance
 Lit et reçoit les changements, n'écrit rien.
+Logiciel
 Majuscules, espaces et tirets n'ont pas d'importance.
 Manuel
 Marque
@@ -346,6 +378,7 @@ Masquer la valeur
 Masquer son historique
 Membres
 Mes enquêtes
+Messageries
 Mettre en avant
 Mettre en favori
 Mettre la barre à droite
@@ -357,6 +390,7 @@ Mise à jour
 Mise à jour : %@
 Modification
 Modifier
+Modifier la carte
 Modifier le texte
 Modifié le
 Modifié · %lld
@@ -364,13 +398,18 @@ Modèle
 Moins
 Mon compte
 Mon compte.hushcompte
+Montant
 Montrer dans le Finder
 Montrer les cachées · %lld
 Mot de passe
 Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak.
 Mot de passe du lien
 Mot de passe oublié ? Code de secours
+Motif
+Musique
+Métadonnées
 Nationalité
+Navigateur
 Ne font plus partie de l'enquête
 Ne plus être successeur
 Nom
@@ -381,11 +420,13 @@ Nom d'hôte
 Nom de famille
 Nom de l'organisation
 Nom de la fuite
+Nom de naissance
+Nom du Wi-Fi
 Nom du champ
 Nom du coffre
 Nom du compte
+Nom du fichier
 Nom du lien (pour toi)
-Nom ou identifiant d'un compte
 Nom sur cette carte
 Nom, domaine, adresse…
 Nombre de lignes
@@ -401,8 +442,14 @@ Nouveau mot de passe
 Nouvelle enquête
 Nouvelle enquête, %lld éléments
 Nouvelle entité
+Numéro MMSI
 Numéro d'entreprise
+Numéro de TVA
 Numéro de châssis
+Numéro de compte
+Numéro de dossier
+Numéro de série
+Numéro de vol
 Numéro du document
 Opérateur
 Organisation
@@ -418,8 +465,8 @@ Ouvrir le lien
 Ouvrir le lien dans le navigateur
 Ouvrir un coffre…
 Ouvrir…
-Où tu l'as trouvé
 Par défaut
+Parents
 Partage prêt
 Partage reçu
 Partager
@@ -438,12 +485,14 @@ Personne d'autre à synchroniser pour l'instant.
 Personne ne peut le lire sans le mot de passe.
 Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres.
 Personne. Si tu disparais, l'enquête reste sans propriétaire : désigne un successeur depuis le menu d'un membre.
+Photo de profil
 Pièce jointe
 Plaque
 Plateformes
 Plus
 Plus de types
 Plus tard
+Poids
 Point clé
 Ports ouverts
 Poser
@@ -452,16 +501,21 @@ Poser un jalon…
 Poser un pense-bête
 Première apparition
 Prendre celle de %@
+Preuve
+Prix
 Produit touché
 Propriétaire
 Propriété
 Protection renforcée (1 Gio de mémoire, ouverture plus lente)
+Protocole
 Prénom
 Prêt à partir. Personne n'est joignable : ça partira dès qu'un membre se connecte.
 Pseudo
 Pseudo dans cette enquête (sinon celui du coffre)
+Publications
 Qu'est-ce que tu ajoutes ?
 Quand l'autre personne te renvoie un partage, « Recevoir un partage » fusionne ses changements avec les tiens.
+Quartier
 Quelqu'un, par son nom
 Qui travaille sur cette enquête
 Quitter
@@ -488,6 +542,7 @@ Relier deux cartes
 Relier la carte
 Relier la pièce jointe
 Relier à
+Remarque
 Renommage
 Renommer
 Renommer l'enquête
@@ -531,7 +586,9 @@ Récupéré, avec des conflits à trancher : %lld
 Rédacteur
 Réduire
 Réessayer
+Région
 Réglages du coffre
+Réputation
 Réseau
 Réseau informatique
 Réseaux sociaux
@@ -547,7 +604,9 @@ Sauvegarde du compte
 Sauvegarde faite.
 Sauvegarde ton compte
 Sauvegarder mon compte…
+Secteur d'activité
 Sera reliée à la carte d'origine · Entrée pour ajouter
+Serveur web
 Serveurs DNS
 Seul le propriétaire change cette règle
 Seule la première case est obligatoire. Tu pourras tout changer ensuite.
@@ -555,10 +614,14 @@ Seulement les 6 à 8 premiers chiffres
 Seuls les admins peuvent inviter dans cette enquête.
 Si le propriétaire ne donne pas de nouvelles dans les 7 jours, elle sera à toi. S'il répond, rien ne change.
 Signature vérifiée : cette version n'a pas changé depuis que son auteur l'a écrite.
+Signe distinctif
 Site web
+Situation familiale
 Solde
 Son auteur n'avait pas le droit de la prendre
 Source
+Sous-domaines
+Statut
 Style
 Style copié
 Successeur
@@ -566,6 +629,7 @@ Supprimer
 Supprimer l'enquête…
 Supprimer « %@ » ?
 Surligneur
+Surnom
 Synchronisation
 Synchronisation par Tor
 Synchronisation…
@@ -582,8 +646,11 @@ Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
 Ta demande attend qu'un admin de l'enquête te laisse entrer.
 Ta photo reste sur ce Mac : les autres membres ne la voient pas.
 Ta version
+Taille
 Taille d'origine
+Taille du fichier
 Tape ou colle un e-mail, un téléphone, un nom…
+Technologies
 Tes anciennes enquêtes ont des clés que ta clé de récupération ne recalcule pas. Cette sauvegarde les garde, avec ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
 Tes brouillons
 Tes brouillons et ce que tu n'as pas encore envoyé partiront chez les autres membres.
@@ -619,21 +686,24 @@ Transactions
 Transmettre
 Transmettre l'enquête à %@ ?
 Transmettre l'enquête…
+Travail et outils
 Trois morceaux, deux suffisent pour rouvrir le coffre si tu oublies ton mot de passe. Donne chaque morceau à une personne de confiance différente.
 Trop de mots de passe faux : le lien s'est bloqué. Débloque-le si c'était bien la bonne personne.
 Trouver sur le graphe
+Trouvé le
 Tu ne l'as pas encore gardée.
 Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation.
 Tu valides, tu envoies et tu récupères depuis « Changements ». Tes brouillons restent chez toi.
 Type
 Type de carte
+Type de fichier
 Type de ligne
 Téléphone
+Téléphone fixe
 Un Google Docs, un PDF ou une page
 Un IBAN ou un numéro de compte
 Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.
 Un autre compte
-Un compte sur n'importe quel site
 Un mot de passe trouvé dans une fuite
 Un nom de domaine
 Un nom pour retrouver cet état, par exemple « rapport-client ».
@@ -655,13 +725,16 @@ Une vulnérabilité, par son numéro CVE
 Valeur
 Valide
 Valider
+Vendeur
 Verrouiller
 Vers %@ · %@
+Version
 Version %@
 Version de %@
 Vert
 Vider le graphe
 Vider le graphe ?
+Vidéo et streaming
 Ville
 Violet
 Voir son historique

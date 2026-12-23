@@ -1,0 +1,669 @@
+import SwiftUI
+
+/// The window to add an entity, and to change any card: one required box at the top, the type as a grid
+/// of buttons, optional details that only appear once picked, a description, then Cancel / Add or Save.
+struct CardSheet: View {
+    @EnvironmentObject var store: VaultStore
+    @Environment(\.dismiss) private var dismiss
+    /// Where its card goes on the graph; a free place otherwise.
+    private let at: CGPoint?
+    /// The card being changed, as it was when the window opened; none to add one.
+    private let editing: Item?
+
+    @State private var value: String
+    @State private var text: String
+    @State private var address: String
+    @State private var entityType: String
+    @State private var drafts: [DetailDraft]
+    @State private var showHistory = false
+    /// The menu « Plus de types », and the family it shows.
+    @State private var moreOpen = false
+    /// The most the middle part can take in the window.
+    @State private var room = max(320, ((NSApp.mainWindow ?? NSApp.keyWindow)?.frame.height ?? 760) - 190)
+    @FocusState private var focused: Bool
+    @FocusState private var detailFocus: DetailFocus?
+
+    /// Shown as buttons; the rest sits under « Plus de types ».
+    static let mainTypes = ["e-mail", "téléphone", "pseudo", "personne", "ip", "domaine", "autre"]
+
+    init(at: CGPoint? = nil) {
+        self.init(at: at, editing: nil)
+    }
+
+    init(editing item: Item) {
+        self.init(at: nil, editing: item)
+    }
+
+    private init(at: CGPoint?, editing item: Item?) {
+        self.at = at
+        editing = item
+        _value = State(initialValue: item?.title ?? "")
+        _text = State(initialValue: item?.text ?? "")
+        _address = State(initialValue: item?.kind == .link ? item?.url ?? "" : "")
+        _entityType = State(initialValue: item?.entityType ?? EntityTypes.other.key)
+        var list = (item?.fields ?? []).map { DetailDraft(name: FieldCatalog.label($0.name), value: $0.value) }
+        if let item {
+            func add(_ key: String, _ value: String?) {
+                if let value, !value.isEmpty { list.append(DetailDraft(name: FieldCatalog.label(key), value: value)) }
+            }
+            if item.kind != .link { add(FieldCatalog.link, item.url) }
+            add(FieldCatalog.source, item.source)
+            add(FieldCatalog.tags, item.tags?.joined(separator: ", "))
+        }
+        _drafts = State(initialValue: list.isEmpty ? [DetailDraft(name: "", value: "")] : list)
+    }
+
+    private var isEntity: Bool { editing.map { $0.kind == .entity } ?? true }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            line
+            // with many details the middle scrolls: the title and the buttons stay in the window
+            ScrollViewReader { proxy in
+                UpTo(height: room) { ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        mainField
+                        if let f = editing?.file, let item = editing { fileRow(item, f) }
+                        if editing?.kind == .link { addressField }
+                        if isEntity { typeGrid }
+                        detailsSection.zIndex(1)
+                        if editing?.kind != .folder { descriptionSection }
+                        if showHistory, let item = editing { history(item) }
+                    }
+                    .padding(.horizontal, 26)
+                    .padding(.vertical, 22)
+                }
+                .scrollIndicators(.never)
+                .scrollBounceBehavior(.basedOnSize) }
+                .onChange(of: showHistory) { _, on in
+                    if on { DispatchQueue.main.async { withAnimation { proxy.scrollTo("history", anchor: .top) } } }
+                }
+                .onChange(of: detailFocus) { _, f in
+                    switch f {
+                    case .name(let id), .value(let id): withAnimation { proxy.scrollTo(id) }
+                    case nil: break
+                    }
+                }
+            }
+            line
+            footer
+        }
+        .frame(width: 580)
+        .background(Color.black)
+        .overlayPreferenceValue(MoreAnchor.self) { anchor in
+            GeometryReader { geo in
+                if moreOpen, let anchor {
+                    TypeMenu(button: geo[anchor], size: geo.size, current: entityType, pick: choose) { moreOpen = false }
+                }
+            }
+        }
+        // changing a card: the system would select the title, and one key would erase it
+        .background { if editing != nil { QuietFocus().frame(width: 0, height: 0) } }
+        .onAppear { focused = editing == nil }
+    }
+
+    // MARK: Parts
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(editing == nil ? "Nouvelle entité" : "Modifier la carte").font(.system(size: 16, weight: .bold)).foregroundColor(HushTheme.text)
+                Text(editing == nil ? "Seule la première case est obligatoire. Tu pourras tout changer ensuite." : "Change ce que tu veux, puis enregistre.")
+                    .font(.system(size: 12.5)).foregroundColor(HushTheme.secondary)
+            }
+            Spacer(minLength: 12)
+            Button { if moreOpen { moreOpen = false } else { dismiss() } } label: {
+                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(HushTheme.text).frame(width: 26, height: 26).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .help(tr("Fermer"))
+        }
+        .padding(.horizontal, 26)
+        .padding(.top, 22)
+        .padding(.bottom, 18)
+    }
+
+    private var line: some View {
+        Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.75)
+    }
+
+    private var mainField: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(editing == nil ? "Qu'est-ce que tu ajoutes ?" : "Titre").font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            TextField(isEntity ? (EntityTypes.kind(entityType) ?? EntityTypes.other).example : "", text: $value)
+                .textFieldStyle(.plain)
+                .font(.system(size: 14))
+                .foregroundColor(HushTheme.text)
+                .focused($focused)
+                .padding(.horizontal, 13)
+                .frame(height: 40)
+                .background(box)
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(HushTheme.accent.opacity(focused ? 0.9 : 0), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 12.5, style: .continuous)
+                    .strokeBorder(HushTheme.accent.opacity(focused ? 0.28 : 0), lineWidth: 2.5).padding(-2.5))
+        }
+    }
+
+    /// The stored file: what it is, and what to do with it.
+    private func fileRow(_ item: Item, _ f: FileRef) -> some View {
+        HStack(spacing: 11) {
+            Glyph(item.symbol, size: 15).foregroundColor(item.tint)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(item.tint.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: f.name).font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: "\(f.size.humanSize) · SHA-256 \(f.sha256.prefix(12))…").font(.system(size: 11)).foregroundColor(HushTheme.secondary)
+                    .textSelection(.enabled).help(f.sha256)
+            }
+            Spacer(minLength: 8)
+            Button("Ouvrir") { store.preview(item) }.buttonStyle(HushButtonStyle())
+            Button("Exporter…") { store.export(item) }.buttonStyle(HushButtonStyle())
+        }
+        .padding(10)
+        .background(box)
+    }
+
+    private var addressField: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Adresse").font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            HStack(spacing: 8) {
+                TextField("https://…", text: $address)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .foregroundColor(HushTheme.text)
+                    .padding(.horizontal, 13)
+                    .frame(height: 36)
+                    .background(box)
+                if let u = URL(string: clean(address)), u.scheme != nil {
+                    Button { NSWorkspace.shared.open(u) } label: {
+                        Image(systemName: "arrow.up.forward.square").font(.system(size: 13)).foregroundColor(HushTheme.text)
+                            .frame(width: 36, height: 36).background(box).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Ouvrir dans le navigateur")
+                }
+            }
+        }
+    }
+
+    /// Who added the card, and what it was at each change.
+    private func history(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Historique").font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            Text("\(item.created.formatted(date: .long, time: .shortened)) par \(item.addedBy)")
+                .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
+            ForEach(Array(store.itemHistory(item.uuid).enumerated()), id: \.offset) { _, entry in
+                let (v, state) = entry
+                HStack(alignment: .top, spacing: 8) {
+                    Text(v.short.prefix(7)).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(state.map { "« \($0.title) »" } ?? tr("supprimé")).font(.system(size: 12)).foregroundColor(HushTheme.body)
+                        Text("\(v.date.formatted(date: .abbreviated, time: .shortened)) · \(v.signedBy)")
+                            .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                    }
+                }
+            }
+        }
+        .id("history")
+    }
+
+    private var typeGrid: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Type").font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(Self.mainTypes, id: \.self) { t in
+                    Button { choose(t) } label: {
+                        typeLabel(t == "autre" ? "doc" : EntityTypes.symbol(t).replacingOccurrences(of: ".fill", with: ""), EntityTypes.label(t), selected: entityType == t)
+                    }
+                    .buttonStyle(.plain)
+                }
+                moreButton
+            }
+        }
+    }
+
+    /// « Plus de types », or the type picked there.
+    private var moreButton: some View {
+        let picked = !Self.mainTypes.contains(entityType)
+        return Button {
+            focused = false
+            detailFocus = nil
+            moreOpen.toggle()
+        } label: {
+            HStack(spacing: 7) {
+                if picked {
+                    Glyph(EntityTypes.symbol(entityType), size: 12.5)
+                        .foregroundColor(HushTheme.accent)
+                }
+                Text(picked ? EntityTypes.label(entityType) : tr("Plus de types"))
+                    .font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 2)
+                Image(systemName: moreOpen ? "chevron.up" : "chevron.down").font(.system(size: 9.5, weight: .semibold))
+                    .foregroundColor(picked ? HushTheme.accent : HushTheme.text)
+            }
+            .foregroundColor(HushTheme.text)
+            .padding(.horizontal, 11)
+            .frame(height: 36)
+            .background(chip(selected: picked || moreOpen))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .anchorPreference(key: MoreAnchor.self, value: .bounds) { $0 }
+    }
+
+    /// A new type brings its own details: the lines left empty under the old one go.
+    private func choose(_ type: String) {
+        moreOpen = false
+        guard type != entityType else { return }
+        entityType = type
+        let fits = Set(FieldCatalog.suggestions(type: type))
+        drafts.removeAll { clean($0.value).isEmpty && !clean($0.name).isEmpty && !fits.contains(FieldCatalog.stored($0.name)) }
+    }
+
+    private func typeLabel(_ symbol: String, _ label: String, selected: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 13))
+                .foregroundColor(selected ? HushTheme.accent : HushTheme.text)
+                .frame(width: 16)
+            Text(label).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                .foregroundColor(HushTheme.text)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 11)
+        .frame(height: 36)
+        .background(chip(selected: selected))
+        .contentShape(Rectangle())
+    }
+
+    private func chip(selected: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(selected ? HushTheme.accent.opacity(0.16) : Color.clear)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(selected ? HushTheme.accent.opacity(0.85) : Color.white.opacity(0.16), lineWidth: 1))
+    }
+
+    private var box: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Color.white.opacity(0.03))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+    }
+
+    /// The chips still to offer: the type's own details and the common ones, minus those already open.
+    private var chips: [String] {
+        let open = Set(drafts.map { FieldCatalog.stored($0.name) })
+        let all = isEntity ? FieldCatalog.suggestions(type: entityType) : [FieldCatalog.source, FieldCatalog.tags, "Auteur", "Date", "Lieu"]
+        return all.filter { !open.contains($0) }
+    }
+
+    private var detailsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Détails (facultatif)").font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+                Text("Choisis ce que tu sais. Ce qui reste vide est ignoré.")
+                    .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
+            }
+            ForEach(drafts) { d in
+                let id = d.id
+                DetailRow(draft: draftBinding(d.id), focus: $detailFocus,
+                          used: Set(drafts.filter { $0.id != id }.map { FieldCatalog.stored($0.name) })
+                              .union(editing?.kind == .link ? [FieldCatalog.link] : [])) {
+                    detailFocus = nil
+                    withAnimation(.easeOut(duration: 0.15)) { drafts.removeAll { $0.id == id } }
+                }
+            }
+            WrapLayout(spacing: 8) {
+                ForEach(chips, id: \.self) { key in
+                    chip(FieldCatalog.label(key), symbol: FieldCatalog.symbol(key), accent: false) { open(key) }
+                }
+                chip(tr("Autre champ…"), accent: true) { open("") }
+            }
+        }
+    }
+
+    private func chip(_ label: String, symbol: String = "", accent: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if symbol.hasPrefix(Glyph.logo) {
+                    Glyph(symbol, size: 11.5)
+                } else {
+                    Image(systemName: "plus").font(.system(size: 10.5, weight: .semibold))
+                }
+                Text(verbatim: label).font(.system(size: 12.5, weight: .medium))
+            }
+            .foregroundColor(accent ? HushTheme.accent : HushTheme.text)
+            .padding(.horizontal, 13)
+            .frame(height: 30)
+            .background(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Opens a line: with its name for a chip (the value is next), empty for « Autre champ… ».
+    private func open(_ key: String) {
+        var d = DetailDraft(name: key.isEmpty ? "" : FieldCatalog.label(key), value: "")
+        // the blank line is used first
+        if let i = drafts.firstIndex(where: { clean($0.name).isEmpty && clean($0.value).isEmpty }) {
+            drafts[i].name = d.name
+            d = drafts[i]
+        } else {
+            withAnimation(.easeOut(duration: 0.15)) { drafts.append(d) }
+        }
+        DispatchQueue.main.async { detailFocus = key.isEmpty ? .name(d.id) : .value(d.id) }
+    }
+
+    private var descriptionSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Description (facultative)")
+                .font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text("Une courte note, par exemple comment tu le sais")
+                        .font(.system(size: 13)).foregroundColor(HushTheme.muted)
+                        .padding(.horizontal, 13).padding(.vertical, 10)
+                        .allowsHitTesting(false)
+                }
+                TextEditor(text: $text)
+                    .font(.system(size: 13))
+                    .foregroundColor(HushTheme.text)
+                    .scrollContentBackground(.hidden)
+                    .scrollIndicators(.never)
+                    .padding(.horizontal, 8).padding(.vertical, 9)
+            }
+            .frame(height: 72)
+            .background(box)
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 10) {
+            if let item = editing {
+                small("trash", tr("Mettre à la corbeille"), HushTheme.red) {
+                    dismiss()
+                    store.delete(item.uuid)
+                }
+                small("clock.arrow.circlepath", showHistory ? tr("Masquer son historique") : tr("Voir son historique"), showHistory ? HushTheme.accent : HushTheme.secondary) {
+                    showHistory.toggle()
+                }
+            }
+            Spacer()
+            Button { dismiss() } label: {
+                Text("Annuler").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+                    .padding(.horizontal, 16).frame(height: 34)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button(action: editing == nil ? add : save) {
+                Text(editing == nil ? "Ajouter l'entité" : "Enregistrer").font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
+                    .padding(.horizontal, 16).frame(height: 34)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(HushTheme.accent))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.defaultAction)
+            .disabled(!valid)
+            .opacity(valid ? 1 : 0.45)
+        }
+        .padding(.horizontal, 26)
+        .padding(.vertical, 16)
+    }
+
+    private func small(_ symbol: String, _ help: String, _ color: Color, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 13)).foregroundColor(color)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+
+    /// A line found by its id, not its place: removing a line never leaves a box reading a gone index.
+    private func draftBinding(_ id: UUID) -> Binding<DetailDraft> {
+        Binding(
+            get: { drafts.first { $0.id == id } ?? DetailDraft(name: "", value: "") },
+            set: { v in if let i = drafts.firstIndex(where: { $0.id == id }) { drafts[i] = v } }
+        )
+    }
+
+    private func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var valid: Bool {
+        !clean(value).isEmpty
+    }
+
+    // MARK: Add
+
+    private func add() {
+        guard valid else { return }
+        let d = DetailValues(drafts)
+        let body = clean(text).isEmpty ? nil : text
+        store.addItem(kind: .entity, title: clean(value), text: body, url: d.url, entityType: entityType,
+                      source: d.source, tags: d.tags, fields: d.asArgs, at: at)
+        dismiss()
+    }
+
+    /// Writes only what was changed here: what another member changed meanwhile stays.
+    private func save() {
+        guard valid, let old = editing else { return }
+        let d = DetailValues(drafts)
+        var f: [String: Any?] = [:]
+        if clean(value) != old.title { f["title"] = clean(value) }
+        if isEntity, entityType != old.entityType ?? EntityTypes.other.key { f["entity_type"] = entityType }
+        if text != (old.text ?? "") { f.updateValue(clean(text).isEmpty ? nil : text, forKey: "text") }
+        if (d.source ?? "") != (old.source ?? "") { f["source"] = d.source ?? "" }
+        let url = old.kind == .link ? clean(address) : d.url ?? ""
+        if url != (old.url ?? "") { f.updateValue(url.isEmpty ? nil : url, forKey: "url") }
+        if d.tags != (old.tags ?? []) { f["tags"] = d.tags }
+        if d.fields != (old.fields ?? []) { f["fields"] = d.asArgs }
+        dismiss()
+        if !f.isEmpty { store.update(old.uuid, f) }
+    }
+}
+
+/// Its content at its own height, up to a limit.
+struct UpTo: Layout {
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let s = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? s.width, height: min(s.height, height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+private struct MoreAnchor: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// The types, under the button « Plus de types »: a short list, and a search that narrows it at each letter.
+private struct TypeMenu: View {
+    let button: CGRect
+    let size: CGSize
+    let current: String
+    let pick: (String) -> Void
+    let close: () -> Void
+
+    @State private var query = ""
+    @State private var highlighted = 0
+    @FocusState private var searching: Bool
+
+    private let width: CGFloat = 300
+    private let listHeight: CGFloat = 238
+    private let margin: CGFloat = 12
+
+    private struct Section: Identifiable {
+        let id: String
+        let title: String?
+        let rows: [Row]
+    }
+
+    private struct Row: Identifiable {
+        let rank: Int
+        let kind: EntityKind
+        // by its name, not its rank: a search changes who is first
+        var id: String { kind.key }
+    }
+
+    /// By family while nothing is typed; then the closest names first, whatever their family.
+    private var sections: [Section] {
+        var n = 0
+        func rows(_ kinds: [EntityKind]) -> [Row] { kinds.map { defer { n += 1 }; return Row(rank: n, kind: $0) } }
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else {
+            return [Section(id: "own", title: nil, rows: rows([EntityTypes.other]))]
+                + EntityTypes.groups.map { Section(id: $0.id, title: $0.label, rows: rows($0.kinds)) }
+        }
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        func has(_ text: String, _ more: String.CompareOptions = []) -> Bool { text.range(of: q, options: opts.union(more)) != nil }
+        var starts: [EntityKind] = [], inside: [EntityKind] = [], family: [EntityKind] = []
+        for g in EntityTypes.groups {
+            for k in g.kinds {
+                let name = EntityTypes.label(k.key)
+                if has(name, .anchored) { starts.append(k) } else if has(name) { inside.append(k) } else if has(g.label) || has(k.hint) { family.append(k) }
+            }
+        }
+        return [Section(id: "found", title: nil, rows: rows(starts + inside + family))]
+    }
+
+    var body: some View {
+        let shown = sections, all = shown.flatMap(\.rows)
+        ZStack(alignment: .topLeading) {
+            Color.black.opacity(0.001).contentShape(Rectangle()).onTapGesture(perform: close)
+            VStack(spacing: 0) {
+                search(all)
+                Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.75)
+                if all.isEmpty {
+                    Text("Rien trouvé").font(.system(size: 12.5)).foregroundColor(HushTheme.secondary)
+                        .frame(maxWidth: .infinity).frame(height: 60)
+                } else {
+                    list(shown, count: all.count)
+                }
+            }
+            .frame(width: width)
+            .background(panel)
+            .offset(x: max(margin, button.maxX - width),
+                    y: max(margin, min(button.maxY + 6, size.height - listHeight - 41 - margin)))
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .onAppear { DispatchQueue.main.async { searching = true } }
+    }
+
+    private func search(_ all: [Row]) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundColor(HushTheme.secondary)
+            TextField("Rechercher", text: $query)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundColor(HushTheme.text)
+                .focused($searching)
+                .onChange(of: query) { highlighted = 0 }
+                .onKeyPress(.downArrow) { move(1, all.count) }
+                .onKeyPress(.upArrow) { move(-1, all.count) }
+                .onKeyPress(.return) {
+                    if all.indices.contains(highlighted) { pick(all[highlighted].kind.key) }
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    close()
+                    return .handled
+                }
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundColor(HushTheme.muted).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("Effacer"))
+            }
+        }
+        .padding(.horizontal, 13)
+        .frame(height: 40)
+    }
+
+    private func list(_ shown: [Section], count: Int) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(shown) { s in
+                        if let t = s.title {
+                            Text(verbatim: t).font(.system(size: 11, weight: .medium)).foregroundColor(HushTheme.muted)
+                                .padding(.horizontal, 9).frame(height: 28, alignment: .bottomLeading).padding(.bottom, 4)
+                        }
+                        ForEach(s.rows) { line($0) }
+                    }
+                }
+                .padding(6)
+            }
+            .scrollIndicators(.never)
+            .frame(height: query.isEmpty ? listHeight : min(CGFloat(count) * 34 + 12, listHeight))
+            .onChange(of: highlighted) {
+                if let r = shown.flatMap(\.rows).first(where: { $0.rank == highlighted }) { proxy.scrollTo(r.id) }
+            }
+        }
+    }
+
+    private func line(_ r: Row) -> some View {
+        let on = r.rank == highlighted, own = r.kind.key == EntityTypes.other.key
+        return Button { pick(r.kind.key) } label: {
+            HStack(spacing: 10) {
+                Glyph(own ? "doc" : r.kind.symbol.replacingOccurrences(of: ".fill", with: ""), size: 12.5)
+                    .foregroundColor(on ? HushTheme.accent : HushTheme.secondary).frame(width: 20)
+                Text(verbatim: own ? tr("Personnalisé / autre") : EntityTypes.label(r.kind.key))
+                    .font(.system(size: 13)).foregroundColor(HushTheme.text).lineLimit(1)
+                Spacer(minLength: 4)
+                if r.kind.key == current {
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.accent)
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 34)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(HushTheme.accent.opacity(on ? 0.14 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(r.kind.hint)
+        .id(r.id)
+        .onHover { if $0 { highlighted = r.rank } }
+    }
+
+    private func move(_ d: Int, _ count: Int) -> KeyPress.Result {
+        guard count > 0 else { return .ignored }
+        highlighted = (highlighted + d + count) % count
+        return .handled
+    }
+
+    private var panel: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: "#0B0C0F"))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+            .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
+    }
+}
+
+/// Takes the keyboard when a window opens, so that no box is selected before a click.
+private struct QuietFocus: NSViewRepresentable {
+    final class Holder: NSView {
+        override var acceptsFirstResponder: Bool { true }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.initialFirstResponder = self
+            DispatchQueue.main.async { [weak self] in self?.window?.makeFirstResponder(self) }
+        }
+    }
+
+    func makeNSView(context: Context) -> Holder { Holder() }
+    func updateNSView(_ view: Holder, context: Context) {}
+}

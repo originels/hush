@@ -381,7 +381,7 @@ struct GraphView: View {
         }
         .onChange(of: store.selection) { _, s in if s != nil { selectedMark = nil } }
         .onChange(of: store.selectedLink) { _, l in if l != nil { selectedMark = nil } }
-        .sheet(item: $adding) { place in AddEntitySheet(at: place.at) }
+        .sheet(item: $adding) { place in CardSheet(at: place.at) }
         .onExitCommand {
             if menu != nil { menu = nil } else if connecting != nil { connecting = nil; linking = nil } else if picking != nil { picking = nil } else if valueEdit != nil { valueEdit = nil } else if moreOpen { moreOpen = false } else if tool != .select { tool = .select } else if selectedMark != nil { selectedMark = nil } else if quickAdd != nil { quickAdd = nil } else if renaming != nil { renaming = nil } else if !picked.isEmpty || !pickedMarks.isEmpty { unpick() } else if focusOn != nil { focusOn = nil } else if details != nil { details = nil } else {
                 store.selection = nil
@@ -1731,7 +1731,7 @@ struct GraphCard: View {
                     if item.isCustom {
                         NodesIcon().stroke(tint, style: StrokeStyle(lineWidth: 1.1, lineCap: .round)).frame(width: 12, height: 12)
                     } else {
-                        Image(systemName: item.symbol).font(.system(size: 11, weight: .medium)).foregroundColor(tint)
+                        Glyph(item.symbol, size: 11, weight: .medium).foregroundColor(tint)
                     }
                 }
                     .frame(width: 25, height: 25)
@@ -1815,8 +1815,8 @@ struct GraphCard: View {
             if r.face.key == true {
                 Image(systemName: "star.fill").font(.system(size: 7.5)).foregroundColor(Color(hex: "#F5B544")).frame(width: 7.5)
             } else {
-                Image(systemName: r.name.map { FieldCatalog.symbol($0, value: r.value) } ?? "link")
-                    .font(.system(size: 8, weight: .medium)).foregroundColor(item.tint).frame(width: 11)
+                Glyph(r.name.map { FieldCatalog.symbol($0, value: r.value) } ?? "link", size: 8, weight: .medium)
+                   .foregroundColor(item.tint).frame(width: 11)
             }
             Text(verbatim: r.label).font(.system(size: 9.5)).foregroundColor(HushTheme.secondary).layoutPriority(1)
             Spacer(minLength: 5)
@@ -1885,8 +1885,7 @@ struct GraphCard: View {
                         .fill(LinearGradient(colors: [tint.opacity(0.26), tint.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     Circle()
                         .strokeBorder(tint.opacity(0.35), lineWidth: 0.75)
-                    Image(systemName: item.symbol)
-                        .font(.system(size: 14, weight: .semibold))
+                    Glyph(item.symbol, size: 14, weight: .semibold)
                         .foregroundColor(tint)
                 }
                 .frame(width: 36, height: 36)
@@ -2342,7 +2341,7 @@ private struct QuickAddPanel: View {
                 Menu {
                     EntityTypeItems { entityType = $0 }
                 } label: {
-                    Label(EntityTypes.label(entityType), systemImage: EntityTypes.symbol(entityType))
+                    GlyphLabel(EntityTypes.label(entityType), symbol: EntityTypes.symbol(entityType))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()

@@ -244,7 +244,7 @@ private struct GraphPickerRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: item.symbol).font(.system(size: 12)).foregroundColor(item.tint)
+                Glyph(item.symbol, size: 12).foregroundColor(item.tint)
                     .frame(width: 28, height: 28)
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(item.tint.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 1.5) {
@@ -343,7 +343,7 @@ struct GraphDetails: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: item.symbol).font(.system(size: 12.5)).foregroundColor(item.tint)
+                Glyph(item.symbol, size: 12.5).foregroundColor(item.tint)
                     .frame(width: 30, height: 30)
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(item.tint.opacity(0.15)))
                 VStack(alignment: .leading, spacing: 2) {
@@ -409,7 +409,7 @@ struct GraphDetails: View {
     private func line(_ name: String, _ value: String, _ symbol: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 9.5)).foregroundColor(item.tint).frame(width: 13)
+                Glyph(symbol, size: 9.5).foregroundColor(item.tint).frame(width: 13)
                 Text(verbatim: name).font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
             }
             Text(verbatim: value).font(.system(size: 12.5)).foregroundColor(HushTheme.text).textSelection(.enabled)

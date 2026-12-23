@@ -35,18 +35,6 @@ enum EntityTypes {
             EntityKind(key: "pièce d'identité", symbol: "person.text.rectangle.fill", label: tr("pièce d'identité"),
                        hint: tr("Carte d'identité, passeport ou permis"), example: tr("Numéro du document")),
         ]),
-        EntityGroup(id: "social", symbol: "bubble.left.and.bubble.right", label: tr("Réseaux sociaux"), kinds: [
-            EntityKind(key: "compte", symbol: "person.crop.circle", label: tr("compte"),
-                       hint: tr("Un compte sur n'importe quel site"), example: tr("Nom du compte")),
-            social("Discord", "gamecontroller.fill", tr("Nom ou identifiant d'un compte")),
-            social("Telegram", "paperplane.fill", tr("Compte, groupe ou canal")),
-            social("Instagram", "camera.fill", tr("Compte ou page")),
-            social("X (Twitter)", "bird.fill", tr("Compte ou page")),
-            social("TikTok", "music.note", tr("Compte ou page")),
-            social("Snapchat", "bolt.horizontal.fill", tr("Compte ou page")),
-            social("Facebook", "person.2.fill", tr("Compte ou page")),
-            social("GitHub", "chevron.left.forwardslash.chevron.right", tr("Compte ou organisation")),
-        ]),
         EntityGroup(id: "contact", symbol: "phone", label: tr("Contact"), kinds: [
             EntityKind(key: "téléphone", symbol: "phone.fill", label: tr("téléphone"),
                        hint: tr("Un numéro, avec son indicatif"), example: "+33 6 00 00 00 00"),
@@ -89,15 +77,18 @@ enum EntityTypes {
             EntityKind(key: "fuite de données", symbol: "exclamationmark.shield.fill", label: tr("fuite de données"),
                        hint: tr("Une base ou un fichier qui a fuité"), example: tr("Nom de la fuite")),
         ]),
+    ] + Brands.families.map { f in
+        // an account on any other site comes first among the networks
+        let any = f.id == "social" ? [EntityKind(key: "compte", symbol: "person.crop.circle", label: tr("compte"), hint: "", example: tr("Nom du compte"))] : []
+        return EntityGroup(id: f.id, symbol: f.symbol, label: f.label, kinds: any + f.brands.map {
+            EntityKind(key: $0.name, symbol: Glyph.logo + $0.logo, label: $0.name, hint: "", example: "@…")
+        })
+    } + [
         EntityGroup(id: "other", symbol: "doc.text", label: tr("Autre"), kinds: [
             EntityKind(key: "document en ligne", symbol: "doc.text.fill", label: tr("document en ligne"),
                        hint: tr("Un Google Docs, un PDF ou une page"), example: "https://…"),
         ]),
     ]
-
-    private static func social(_ name: String, _ symbol: String, _ hint: String) -> EntityKind {
-        EntityKind(key: name, symbol: symbol, label: name, hint: hint, example: "@…")
-    }
 
     private static let byKey: [String: EntityKind] = {
         var d = Dictionary(uniqueKeysWithValues: (groups.flatMap(\.kinds) + [other]).map { ($0.key.lowercased(), $0) })
@@ -113,6 +104,8 @@ enum EntityTypes {
     /// The type in the app's language; a type typed by hand stays as written.
     static func label(_ t: String) -> String {
         let s = kind(t)?.label ?? t
+        // a brand is written its own way: « npm », « dev.to »
+        if symbol(t).hasPrefix(Glyph.logo) { return s }
         return s.count <= 3 ? s.uppercased() : s.prefix(1).uppercased() + s.dropFirst()
     }
 }
@@ -125,7 +118,7 @@ struct EntityTypeItems: View {
         ForEach(EntityTypes.groups) { g in
             Menu {
                 ForEach(g.kinds) { k in
-                    Button { pick(k.key) } label: { Label(EntityTypes.label(k.key), systemImage: k.symbol) }
+                    Button { pick(k.key) } label: { GlyphLabel(EntityTypes.label(k.key), symbol: k.symbol) }
                 }
             } label: { Label(g.label, systemImage: g.symbol) }
         }

@@ -45,20 +45,6 @@ enum FieldCatalog {
         FieldKind(key: "École", symbol: "graduationcap", label: tr("École")),
         FieldKind(key: "Fuites de données", symbol: "exclamationmark.shield", label: tr("Fuites de données")),
         FieldKind(key: "Cible", symbol: "scope", label: tr("Cible")),
-        FieldKind(key: "Telegram", symbol: "paperplane", label: "Telegram"),
-        FieldKind(key: "Signal", symbol: "bubble.left.and.bubble.right", label: "Signal"),
-        FieldKind(key: "WhatsApp", symbol: "phone.bubble", label: "WhatsApp"),
-        FieldKind(key: "Discord", symbol: "gamecontroller", label: "Discord"),
-        FieldKind(key: "X (Twitter)", symbol: "bird", label: "X (Twitter)"),
-        FieldKind(key: "Instagram", symbol: "camera", label: "Instagram"),
-        FieldKind(key: "Facebook", symbol: "person.2", label: "Facebook"),
-        FieldKind(key: "TikTok", symbol: "music.note", label: "TikTok"),
-        FieldKind(key: "Snapchat", symbol: "bolt.horizontal", label: "Snapchat"),
-        FieldKind(key: "LinkedIn", symbol: "briefcase", label: "LinkedIn"),
-        FieldKind(key: "GitHub", symbol: "chevron.left.forwardslash.chevron.right", label: "GitHub"),
-        FieldKind(key: "Reddit", symbol: "bubble.left", label: "Reddit"),
-        FieldKind(key: "YouTube", symbol: "play.rectangle", label: "YouTube"),
-        FieldKind(key: "Mastodon", symbol: "megaphone", label: "Mastodon"),
         FieldKind(key: "Registrar", symbol: "building.columns", label: tr("Registrar")),
         FieldKind(key: "Hébergeur", symbol: "server.rack", label: tr("Hébergeur")),
         FieldKind(key: "Serveurs DNS", symbol: "point.3.connected.trianglepath.dotted", label: tr("Serveurs DNS")),
@@ -120,7 +106,96 @@ enum FieldCatalog {
         FieldKind(key: "Données exposées", symbol: "eye", label: tr("Données exposées")),
         FieldKind(key: "Auteur", symbol: "pencil", label: tr("Auteur")),
         FieldKind(key: "Modifié le", symbol: "calendar.badge.clock", label: tr("Modifié le")),
-    ]
+        FieldKind(key: "Surnom", symbol: "person.bubble", label: tr("Surnom")),
+        FieldKind(key: "Nom de naissance", symbol: "person.text.rectangle", label: tr("Nom de naissance")),
+        FieldKind(key: "Lieu de naissance", symbol: "mappin.and.ellipse", label: tr("Lieu de naissance")),
+        FieldKind(key: "Date de décès", symbol: "calendar.badge.minus", label: tr("Date de décès")),
+        FieldKind(key: "Genre", symbol: "person.crop.circle", label: tr("Genre")),
+        FieldKind(key: "Situation familiale", symbol: "figure.2", label: tr("Situation familiale")),
+        FieldKind(key: "Conjoint", symbol: "heart", label: tr("Conjoint")),
+        FieldKind(key: "Enfants", symbol: "figure.and.child.holdinghands", label: tr("Enfants")),
+        FieldKind(key: "Parents", symbol: "figure.2.and.child.holdinghands", label: tr("Parents")),
+        FieldKind(key: "Taille", symbol: "ruler", label: tr("Taille")),
+        FieldKind(key: "Poids", symbol: "scalemass", label: tr("Poids")),
+        FieldKind(key: "Couleur des yeux", symbol: "eye.circle", label: tr("Couleur des yeux")),
+        FieldKind(key: "Couleur des cheveux", symbol: "comb", label: tr("Couleur des cheveux")),
+        FieldKind(key: "Signe distinctif", symbol: "sparkle.magnifyingglass", label: tr("Signe distinctif")),
+        FieldKind(key: "Diplôme", symbol: "scroll", label: tr("Diplôme")),
+        FieldKind(key: "E-mail secondaire", symbol: "envelope", label: tr("E-mail secondaire")),
+        FieldKind(key: "Téléphone fixe", symbol: "phone", label: tr("Téléphone fixe")),
+        FieldKind(key: "Boîte postale", symbol: "tray", label: tr("Boîte postale")),
+        FieldKind(key: "Contact", symbol: "person.crop.circle.badge.plus", label: tr("Contact")),
+        FieldKind(key: "Clé PGP", symbol: "key.horizontal", label: tr("Clé PGP")),
+        FieldKind(key: "Photo de profil", symbol: "person.crop.square", label: tr("Photo de profil")),
+        FieldKind(key: "Abonnements", symbol: "person.badge.plus", label: tr("Abonnements")),
+        FieldKind(key: "Publications", symbol: "square.grid.2x2", label: tr("Publications")),
+        FieldKind(key: "Compte vérifié", symbol: "checkmark.seal", label: tr("Compte vérifié")),
+        FieldKind(key: "Compte privé", symbol: "lock.circle", label: tr("Compte privé")),
+        FieldKind(key: "Dernière connexion", symbol: "clock.arrow.2.circlepath", label: tr("Dernière connexion")),
+        FieldKind(key: "IPv6", symbol: "network", label: "IPv6"),
+        FieldKind(key: "Adresse MAC", symbol: "barcode.viewfinder", label: tr("Adresse MAC")),
+        FieldKind(key: "Nom du Wi-Fi", symbol: "wifi", label: tr("Nom du Wi-Fi")),
+        FieldKind(key: "DNS inverse", symbol: "arrow.uturn.left.circle", label: tr("DNS inverse")),
+        FieldKind(key: "Sous-domaines", symbol: "list.bullet.indent", label: tr("Sous-domaines")),
+        FieldKind(key: "Certificat SSL", symbol: "lock.shield", label: tr("Certificat SSL")),
+        FieldKind(key: "Adresse onion", symbol: "logo:torbrowser", label: tr("Adresse onion")),
+        FieldKind(key: "Serveur web", symbol: "externaldrive.connected.to.line.below", label: tr("Serveur web")),
+        FieldKind(key: "Technologies", symbol: "hammer", label: tr("Technologies")),
+        FieldKind(key: "Version", symbol: "tag", label: tr("Version")),
+        FieldKind(key: "Protocole", symbol: "arrow.left.and.right", label: tr("Protocole")),
+        FieldKind(key: "User-Agent", symbol: "macwindow", label: "User-Agent"),
+        FieldKind(key: "Bannière", symbol: "text.justify.left", label: tr("Bannière")),
+        FieldKind(key: "Réputation", symbol: "gauge.with.dots.needle.50percent", label: tr("Réputation")),
+        FieldKind(key: "Appareil", symbol: "iphone", label: tr("Appareil")),
+        FieldKind(key: "Navigateur", symbol: "safari", label: tr("Navigateur")),
+        FieldKind(key: "Numéro de série", symbol: "barcode", label: tr("Numéro de série")),
+        FieldKind(key: "IMEI", symbol: "iphone.gen3", label: "IMEI"),
+        FieldKind(key: "Carte SIM", symbol: "simcard", label: tr("Carte SIM")),
+        FieldKind(key: "IMSI", symbol: "simcard", label: "IMSI"),
+        FieldKind(key: "Nom du fichier", symbol: "doc", label: tr("Nom du fichier")),
+        FieldKind(key: "Taille du fichier", symbol: "internaldrive", label: tr("Taille du fichier")),
+        FieldKind(key: "Type de fichier", symbol: "doc.badge.gearshape", label: tr("Type de fichier")),
+        FieldKind(key: "Métadonnées", symbol: "info.circle", label: tr("Métadonnées")),
+        FieldKind(key: "Logiciel", symbol: "app", label: tr("Logiciel")),
+        FieldKind(key: "MD5", symbol: "number", label: "MD5"),
+        FieldKind(key: "SHA-1", symbol: "number", label: "SHA-1"),
+        FieldKind(key: "SHA-256", symbol: "number", label: "SHA-256"),
+        FieldKind(key: "SIREN", symbol: "building.columns.circle", label: "SIREN"),
+        FieldKind(key: "SIRET", symbol: "building.columns.circle", label: "SIRET"),
+        FieldKind(key: "Numéro de TVA", symbol: "percent", label: tr("Numéro de TVA")),
+        FieldKind(key: "Forme juridique", symbol: "doc.plaintext", label: tr("Forme juridique")),
+        FieldKind(key: "Secteur d'activité", symbol: "square.grid.3x3", label: tr("Secteur d'activité")),
+        FieldKind(key: "Effectif", symbol: "person.3", label: tr("Effectif")),
+        FieldKind(key: "Chiffre d'affaires", symbol: "chart.line.uptrend.xyaxis", label: tr("Chiffre d'affaires")),
+        FieldKind(key: "Actionnaires", symbol: "chart.pie", label: tr("Actionnaires")),
+        FieldKind(key: "IBAN", symbol: "creditcard", label: "IBAN"),
+        FieldKind(key: "Numéro de compte", symbol: "number.square", label: tr("Numéro de compte")),
+        FieldKind(key: "Adresse du portefeuille", symbol: "wallet.pass", label: tr("Adresse du portefeuille")),
+        FieldKind(key: "Montant", symbol: "banknote", label: tr("Montant")),
+        FieldKind(key: "Devise", symbol: "dollarsign.circle", label: tr("Devise")),
+        FieldKind(key: "Prix", symbol: "eurosign.circle", label: tr("Prix")),
+        FieldKind(key: "Vendeur", symbol: "bag", label: tr("Vendeur")),
+        FieldKind(key: "Numéro de vol", symbol: "airplane", label: tr("Numéro de vol")),
+        FieldKind(key: "Numéro MMSI", symbol: "ferry", label: tr("Numéro MMSI")),
+        FieldKind(key: "Carburant", symbol: "fuelpump", label: tr("Carburant")),
+        FieldKind(key: "Kilométrage", symbol: "speedometer", label: tr("Kilométrage")),
+        FieldKind(key: "Région", symbol: "map", label: tr("Région")),
+        FieldKind(key: "Quartier", symbol: "building", label: tr("Quartier")),
+        FieldKind(key: "Altitude", symbol: "mountain.2", label: tr("Altitude")),
+        FieldKind(key: "Lieu", symbol: "mappin.and.ellipse", label: tr("Lieu")),
+        FieldKind(key: "Heure", symbol: "clock", label: tr("Heure")),
+        FieldKind(key: "Trouvé le", symbol: "calendar.badge.checkmark", label: tr("Trouvé le")),
+        FieldKind(key: "Statut", symbol: "circle.lefthalf.filled", label: tr("Statut")),
+        FieldKind(key: "Confiance", symbol: "hand.thumbsup", label: tr("Confiance")),
+        FieldKind(key: "Preuve", symbol: "checkmark.rectangle.stack", label: tr("Preuve")),
+        FieldKind(key: "Motif", symbol: "questionmark.circle", label: tr("Motif")),
+        FieldKind(key: "Rôle", symbol: "theatermasks", label: tr("Rôle")),
+        FieldKind(key: "Numéro de dossier", symbol: "folder", label: tr("Numéro de dossier")),
+        FieldKind(key: "Remarque", symbol: "text.bubble", label: tr("Remarque")),
+    ] + brands
+
+    /// Networks and services: their names are the same everywhere, their logos are in Resources/logos.
+    private static let brands = Brands.all.map { FieldKind(key: $0.name, symbol: Glyph.logo + $0.logo, label: $0.name) }
 
     private static let byKey: [String: FieldKind] = Dictionary(uniqueKeysWithValues: all.map { ($0.key.lowercased(), $0) })
 
@@ -137,10 +212,16 @@ enum FieldCatalog {
     static func symbol(_ name: String, value: String = "") -> String {
         if let k = kind(name) { return k.symbol }
         let plain = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let words = Set(plain.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        let list = plain.split { !$0.isLetter && !$0.isNumber }.map(String.init), words = Set(list)
+        // « Discord ID », « compte Steam »: the logo of the service named
+        if let b = brands.first(where: { $0.key.count > 3 && !everyday.contains($0.key) && (" " + list.joined(separator: " ") + " ").contains(" " + $0.key.lowercased() + " ") }) { return b.symbol }
         if let hit = hints.first(where: { h in h.words.contains { words.contains($0) } }) { return hit.symbol }
         return symbol(ofValue: value) ?? "text.alignleft"
     }
+
+    /// Services whose name is also a common word: only the exact name brings their logo.
+    private static let everyday: Set = ["Signal", "Session", "Element", "Matrix", "Wire", "LINE", "Medium", "Kick", "Wise", "Threads", "Zoom", "Stripe", "Notion", "Ghost", "Dash", "Glitch",
+                                        "Minds", "Genius", "Tidal", "Plex", "Revolt", "Caffeine", "Indeed", "Malt", "Academia", "Freelancer"]
 
     /// Words of a name typed by hand, in French and in English, without accents.
     private static let hints: [(words: [String], symbol: String)] = [
@@ -203,21 +284,22 @@ enum FieldCatalog {
 
     /// The chips offered for a type of entity: its own details; source, link and tags stay under « Autre champ… ».
     static func suggestions(type: String) -> [String] {
-        switch EntityTypes.kind(type).map({ $0.key }) {
+        // a card for a network or a service is an account there
+        switch EntityTypes.symbol(type).hasPrefix(Glyph.logo) ? "compte" : EntityTypes.kind(type)?.key {
         case "e-mail": ["Fournisseur", "Délivrable", "Jetable", "Inscrit sur", "Fuites de données", source]
         case "téléphone": ["Opérateur", "Type de ligne", "Pays", "Valide", "Inscrit sur", "Fuites de données"]
-        case "pseudo": ["Comptes trouvés", "Plateformes", "Lien du profil", "E-mail", "Fuites de données", "Téléphone"]
-        case "personne": ["Prénom", "Nom de famille", "Date de naissance", "Âge", "Adresse", "Téléphone"]
+        case "pseudo": ["Comptes trouvés", "Lien du profil", "E-mail", "Fuites de données", "Instagram", "Discord", "Telegram", "X (Twitter)", "TikTok", "GitHub", "Steam"]
+        case "personne": ["Prénom", "Nom de famille", "Date de naissance", "Lieu de naissance", "Adresse", "Téléphone", "Employeur", "Instagram", "Facebook", "LinkedIn"]
         case "pièce d'identité": ["Nom complet", "Date de naissance", "Nationalité", "Pays", "Délivré le", "Date d'expiration"]
         case "ip": ["FAI", "Organisation", "ASN", "Pays", "Ville", "Proxy"]
-        case "domaine": ["Registrar", "Date de création", "Date d'expiration", "Serveurs DNS", "Adresse IP", "Enregistrements MX"]
+        case "domaine": ["Registrar", "Date de création", "Date d'expiration", "Serveurs DNS", "Adresse IP", "Enregistrements MX", "Sous-domaines", "Certificat SSL", "Technologies"]
         case "crypto": ["Réseau", "Solde", "Transactions", "Attribution", "Première apparition", "Dernière apparition"]
         case "nom d'hôte": ["Adresse IP", "Hébergeur", "Ports ouverts", "Système", "Première apparition", "Dernière apparition"]
         case "service exposé": ["Adresse IP", "Ports ouverts", "Système", "Hébergeur", "Pays", "Dernière apparition"]
-        case "compte", "Discord", "Telegram", "Instagram", "X (Twitter)", "TikTok", "Snapchat", "Facebook", "GitHub":
-            ["Identifiant", "Nom affiché", "Lien du profil", "Abonnés", "Biographie", "Date de création"]
+        case "compte":
+            ["Identifiant", "Nom affiché", "Lien du profil", "Abonnés", "Abonnements", "Publications", "Biographie", "Date de création", "Dernière connexion"]
         case "lieu": ["Adresse", "Ville", "Code postal", "Pays", "Coordonnées"]
-        case "organisation": ["Numéro d'entreprise", "Dirigeant", "Adresse", "Pays", "Site web", "Date de création"]
+        case "organisation": ["Numéro d'entreprise", "Dirigeant", "Adresse", "Pays", "Site web", "Date de création", "Forme juridique", "Secteur d'activité", "Effectif", "LinkedIn"]
         case "compte bancaire": ["Titulaire", "Banque", "BIC", "Pays"]
         case "carte bancaire": ["Banque", "Type de carte", "Réseau", "Pays"]
         case "véhicule": ["Plaque", "Marque", "Modèle", "Année", "Couleur", "Propriétaire"]
@@ -283,7 +365,7 @@ struct DetailRow: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 if !draft.name.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Image(systemName: FieldCatalog.symbol(draft.name, value: draft.value)).font(.system(size: 11.5))
+                    Glyph(FieldCatalog.symbol(draft.name, value: draft.value), size: 11.5)
                         .foregroundColor(HushTheme.secondary).frame(width: 14)
                 }
                 TextField(tr("Nom du champ"), text: $draft.name)
@@ -334,11 +416,11 @@ struct DetailRow: View {
         return VStack(alignment: .leading, spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
+                    LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, k in
                             Button { pick(k) } label: {
                                 HStack(spacing: 10) {
-                                    Image(systemName: k.symbol).font(.system(size: 11.5))
+                                    Glyph(k.symbol, size: 11.5)
                                         .foregroundColor(i == highlighted ? HushTheme.accent : HushTheme.secondary)
                                         .frame(width: 24, height: 24)
                                         .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -353,7 +435,7 @@ struct DetailRow: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .id(i)
+                            .id(k.id)
                             .onHover { if $0 { highlighted = i } }
                         }
                     }
@@ -361,7 +443,7 @@ struct DetailRow: View {
                 }
                 .scrollIndicators(.never)
                 .frame(height: min(CGFloat(items.count) * 36 + 12, 200))
-                .onChange(of: highlighted) { proxy.scrollTo(highlighted) }
+                .onChange(of: highlighted) { if items.indices.contains(highlighted) { proxy.scrollTo(items[highlighted].id) } }
             }
             Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.75)
             HStack(spacing: 6) {

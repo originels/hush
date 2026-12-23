@@ -36,6 +36,7 @@ swiftc \
 
 cp "$MAC/Resources/Info.plist" "$APP/Contents/Info.plist"
 [[ -f "$MAC/Resources/AppIcon.icns" ]] && cp "$MAC/Resources/AppIcon.icns" "$APP/Contents/Resources/"
+cp -R "$MAC/Resources/logos" "$APP/Contents/Resources/"
 # the translations (i18n/*.json) as .lproj folders
 python3 "$ROOT/scripts/i18n.py" build "$APP/Contents/Resources"
 codesign --force --sign - "$APP" >/dev/null
