@@ -193,12 +193,9 @@ extension UUID: @retroactive Identifiable {
 enum SyncLabel {
     static func title(_ p: VaultStore.SyncPhase) -> String {
         switch p {
-        case .off: tr("Déconnecté")
-        case .noWifi, .failed: tr("Hors ligne")
-        case .connecting, .syncing: tr("Synchronisation")
-        case .upToDate: tr("Synchronisé")
-        case .waiting: tr("En attente")
-        case .alone: tr("Connecté")
+        case .off, .noWifi, .failed: tr("Hors ligne")
+        case .connecting, .syncing, .waiting: tr("Synchronisation")
+        case .upToDate, .alone: tr("Synchronisé")
         }
     }
 
@@ -230,14 +227,12 @@ enum SyncLabel {
         RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date())
     }
 
-    /// Grey when nothing goes through, a blue of its own for each other state.
+    /// Grey when nothing goes through, one blue while waiting, a brighter one once connected.
     static func tint(_ p: VaultStore.SyncPhase) -> Color {
         switch p {
         case .off, .noWifi, .failed: HushTheme.muted
-        case .connecting, .syncing: HushTheme.accent
-        case .upToDate: Color(hex: "#7CC7FF")
-        case .waiting: Color(hex: "#6484B8")
-        case .alone: Color(hex: "#3E86E0")
+        case .connecting, .syncing, .waiting: Color(hex: "#6484B8")
+        case .upToDate, .alone: Color(hex: "#7CC7FF")
         }
     }
 }

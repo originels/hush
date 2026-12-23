@@ -141,7 +141,6 @@ Compte, groupe ou canal
 Comptes trouvés
 Conflit tranché
 Conflits
-Connecté
 Connexion au réseau Tor…
 Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.
 Connexion par Tor… (jusqu'à une minute)
@@ -185,7 +184,6 @@ Dossier
 Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
 Débloquer
 Décision %@, signée par %@
-Déconnecté
 Déjà à jour : rien de nouveau
 Délivrable
 Délivré le
@@ -202,7 +200,6 @@ Elle passera à %@ le %@ si tu ne dis rien d'ici là.
 Ellipse
 Employeur
 Empreinte (hash)
-En attente
 En ligne
 En ligne, en attente des autres membres.
 En pause : pas de Wi‑Fi
