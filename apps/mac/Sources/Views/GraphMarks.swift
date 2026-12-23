@@ -89,7 +89,9 @@ struct ValueFace: Codable, Hashable {
 
 /// Something drawn on the graph beside the cards. Kept in the investigation's `board`, one entry each.
 struct GraphMark: Codable, Identifiable, Hashable {
-    enum Kind: String, Codable { case ink, marker, label, sticky, area, box, oval, picture
+    enum Kind: String, Codable { case ink, marker, label, sticky, area, box, oval
+        /// From older versions, not drawn any more: an image laid on the graph. It is now the card of `item`, at the same place.
+        case picture
         /// Not drawn: the size given by hand to the card of `item`.
         case size
         /// Not drawn: how the values on the card of `item` are shown.
@@ -110,7 +112,7 @@ struct GraphMark: Codable, Identifiable, Hashable {
     var points: [[Double]]?
     var text: String?
     var color: String?
-    /// The image of the investigation a picture shows.
+    /// The item a setting is about.
     var item: UUID?
     var faces: [String: ValueFace]?
     var flags: CardFlags?
@@ -133,11 +135,11 @@ struct GraphMark: Codable, Identifiable, Hashable {
     static let markerStyle = StrokeStyle(lineWidth: 18, lineCap: .round, lineJoin: .round)
 
     /// Something to see on the graph, not a card's settings.
-    var isDrawn: Bool { ![.size, .faces, .flags, .report].contains(type) }
+    var isDrawn: Bool { ![.picture, .size, .faces, .flags, .report].contains(type) }
     var isStroke: Bool { type == .ink || type == .marker }
     /// Frames and shapes are drawn under the cards.
     var isBehind: Bool { type == .area || type == .box || type == .oval }
-    var hasText: Bool { !isStroke && type != .picture }
+    var hasText: Bool { !isStroke }
     var resizes: Bool { !isStroke && type != .label }
 
     static func scaled(_ s: StrokeStyle, _ zoom: CGFloat) -> StrokeStyle {
@@ -152,6 +154,11 @@ struct GraphMark: Codable, Identifiable, Hashable {
                                attributes: [.font: NSFont.systemFont(ofSize: Self.fontSize, weight: .medium)])
         w = max(24, b.width.rounded(.up) + 6)
         h = max(22, b.height.rounded(.up) + 4)
+    }
+
+    /// The size given to the card of an item.
+    static func size(of item: UUID, _ s: CGSize) -> GraphMark {
+        GraphMark(id: "size-\(item.uuidString.lowercased())", type: .size, x: 0, y: 0, w: s.width, h: s.height, item: item)
     }
 
     /// A stroke from the points the pointer went through.
@@ -244,13 +251,8 @@ struct MarkView: View {
             shape(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous))
         case .oval:
             shape(Ellipse())
-        case .size, .faces, .flags, .report:
+        case .picture, .size, .faces, .flags, .report:
             EmptyView()
-        case .picture:
-            MarkPicture(item: mark.item)
-                .clipShape(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous)
-                    .strokeBorder(selected ? HushTheme.accent : Color.white.opacity(0.14), lineWidth: selected ? 1.5 : 1))
         case .label:
             words(size: GraphMark.fontSize, weight: .medium, color: mark.tint)
                 .fixedSize()
@@ -303,28 +305,6 @@ struct MarkView: View {
             Text(verbatim: mark.text?.isEmpty == false ? mark.text! : prompt)
                 .font(.system(size: size * zoom, weight: weight))
                 .foregroundColor(color)
-        }
-    }
-}
-
-/// An image of the investigation, shown as itself on the graph. Read into memory, never written to the disk.
-private struct MarkPicture: View {
-    @EnvironmentObject var store: VaultStore
-    let item: UUID?
-    @State private var image: NSImage?
-
-    var body: some View {
-        ZStack {
-            Color(hex: "#0D0E12")
-            if let image {
-                Image(nsImage: image).resizable()
-            } else {
-                Image(systemName: "photo").font(.system(size: 20)).foregroundColor(HushTheme.muted)
-            }
-        }
-        .task(id: item) {
-            guard let it = item.flatMap({ store.item($0) }), let d = await store.fileData(it, max: 40 << 20) else { return }
-            image = NSImage(data: d)
         }
     }
 }

@@ -27,6 +27,10 @@ struct HomePage: View {
                 }
                 .buttonStyle(HushButtonStyle())
                 .help("Ajoute une enquête qu'on t'a partagée, ou fusionne ses changements avec la tienne")
+                Button { store.showAccount = true } label: {
+                    Label("Mon compte", systemImage: "person.crop.circle")
+                }
+                .buttonStyle(HushButtonStyle())
                 Button { store.showSettings = true } label: {
                     Label("Réglages du coffre", systemImage: "gearshape")
                 }

@@ -121,6 +121,8 @@ struct Tree: Decodable {
     let faces: [UUID: [String: ValueFace]]
     /// The cards hidden, locked, or shown although they are in a folder.
     let flags: [UUID: CardFlags]
+    /// Images laid on the graph by older versions: the entries that stand for their cards, until these are moved.
+    let pictures: [UUID: [String]]
     /// The note that gathers what is added to the report.
     let report: UUID?
 
@@ -136,18 +138,26 @@ struct Tree: Decodable {
         links = try c.decodeIfPresent([GraphLink].self, forKey: .links) ?? []
         members = try c.decodeIfPresent([Member].self, forKey: .members) ?? []
         let drawn = (try c.decodeIfPresent([String: LenientMark].self, forKey: .board) ?? [:]).values.compactMap(\.mark)
-        cardSizes = Dictionary(drawn.compactMap { m in m.type == .size ? m.item.map { ($0, CGSize(width: m.w, height: m.h)) } : nil },
+        let laid = Dictionary(grouping: drawn.filter { $0.type == .picture && $0.item != nil }.sorted { $0.z < $1.z }) { $0.item! }
+        pictures = laid.mapValues { $0.map(\.id) }
+        var sizes = Dictionary(drawn.compactMap { m in m.type == .size ? m.item.map { ($0, CGSize(width: m.w, height: m.h)) } : nil },
                                uniquingKeysWith: { a, _ in a })
+        for (u, m) in laid { sizes[u] = GraphCard.size(picture: CGSize(width: m.last!.w, height: m.last!.h)) }
+        cardSizes = sizes
         faces = Dictionary(drawn.compactMap { m in m.type == .faces ? m.item.map { ($0, m.faces ?? [:]) } : nil },
                            uniquingKeysWith: { a, _ in a })
-        flags = Dictionary(drawn.compactMap { m in m.type == .flags ? m.item.map { ($0, m.flags ?? CardFlags()) } : nil },
+        var kept = Dictionary(drawn.compactMap { m in m.type == .flags ? m.item.map { ($0, m.flags ?? CardFlags()) } : nil },
                            uniquingKeysWith: { a, _ in a })
+        for u in laid.keys { kept[u, default: CardFlags()].shown = true }
+        flags = kept
         report = drawn.first { $0.type == .report }?.item
         board = drawn.filter(\.isDrawn)
             .sorted { $0.z == $1.z ? $0.id < $1.id : $0.z < $1.z }
         // JSON object keys are uuid strings
         let raw = try c.decodeIfPresent([String: Point].self, forKey: .layout) ?? [:]
-        layout = Dictionary(uniqueKeysWithValues: raw.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        var places = Dictionary(uniqueKeysWithValues: raw.compactMap { k, v in UUID(uuidString: k).map { ($0, v) } })
+        for (u, m) in laid { places[u] = Point(x: m.last!.rect.midX, y: m.last!.rect.midY) }
+        layout = places
     }
 }
 
@@ -156,6 +166,31 @@ enum Trust: String, Decodable, Hashable {
 }
 
 /// Who writes in this vault: a name and the key that signs their versions.
+/// This Mac's account, whatever vault is open.
+struct AccountInfo: Decodable {
+    let identity: IdentityInfo
+    let keyNoted: Bool
+    /// Some keys come from older versions: the recovery key alone does not bring them back.
+    let needsBackup: Bool
+    let saved: Bool
+
+    private enum CodingKeys: String, CodingKey { case keyNoted, needsBackup, saved }
+
+    init(from decoder: Decoder) throws {
+        identity = try IdentityInfo(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        keyNoted = try c.decode(Bool.self, forKey: .keyNoted)
+        needsBackup = try c.decode(Bool.self, forKey: .needsBackup)
+        saved = try c.decode(Bool.self, forKey: .saved)
+    }
+}
+
+struct AccountState: Decodable {
+    let account: AccountInfo?
+    /// No account yet, but one is still inside a vault of an older version: opening it brings it here.
+    let converting: Bool
+}
+
 struct IdentityInfo: Decodable {
     let name: String
     let key: String

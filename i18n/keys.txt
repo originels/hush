@@ -43,6 +43,7 @@ Admin
 Adresse
 Adresse IP
 Adresse ou nom du lieu
+Afficher la clé
 Afficher la mini-carte
 Afficher les détails
 Afficher les détails cachés
@@ -53,6 +54,7 @@ Ajouter au graphe
 Ajouter au rapport
 Ajouter des fichiers
 Ajouter l'entité
+Ajouter ma sauvegarde…
 Ajouter un détail
 Ajouté
 Ajouté au rapport
@@ -88,6 +90,7 @@ Barre latérale
 Biographie
 Bleu
 Bonjour %@
+C'est ton compte, écrit en lettres. Sur un autre appareil, entre cette clé : Hush recalcule le même compte. Tes enquêtes, elles, sont dans tes fichiers .hush : gardes-en une copie.
 Cacher
 Cacher la mini-carte
 Cacher sur la carte
@@ -96,7 +99,6 @@ Carte d'identité, passeport ou permis
 Carte verrouillée
 Cartes déplacées ou dessins modifiés
 Ce code n'ouvre pas ce partage. Vérifie-le avec la personne qui te l'a donné.
-Ce coffre n'est pas chiffré : quelqu'un qui copie le fichier pourrait aussi copier ta clé et signer à ta place.
 Ce fichier est trop gros pour un aperçu.
 Ce lien a un mot de passe
 Ce lien n'est plus valable
@@ -135,6 +137,7 @@ Cible
 Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
 Clique sur la carte à relier à « %@ »
+Clé de récupération
 Code
 Code de secours partagé
 Code du partage
@@ -164,6 +167,7 @@ Copier le lien
 Copier le nom
 Copier le style
 Copié
+Copiée
 Corbeille
 Couleur
 Coupe Tor et la synchronisation : plus rien n'est partagé avec les autres membres
@@ -174,6 +178,8 @@ Créer
 Créer le code de secours
 Créer le coffre
 Créer le lien
+Créer mon compte
+Créer un nouveau compte
 Dans l'enquête
 Date
 Date d'expiration
@@ -221,6 +227,7 @@ Enregistrements MX
 Enregistrer
 Entité
 Entité personnalisée
+Entre ta clé de récupération : Hush recalcule ton compte sur ce Mac, sans fichier ni serveur.
 Entreprise, association ou groupe
 Entreprises et véhicules
 Entrée pour ajouter · Échap pour annuler
@@ -255,6 +262,8 @@ Fuseau horaire
 Fusion
 Fusionnée avec ta version
 Fusionnée avec ta version : %@
+Garde ta clé de récupération
+Garde-la hors de ce Mac et ne la donne à personne : avec elle, on devient toi. Sans elle, un Mac perdu est un compte perdu.
 Garder la barre dépliée
 Garder la mienne
 Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
@@ -264,6 +273,7 @@ Graphe
 Gravité
 Grille
 Gris
+HUSHKEY-…
 Historique
 Historique des décisions
 Hiérarchie horizontale
@@ -283,7 +293,9 @@ Invitation
 Invite, change les rôles, exclut les lecteurs et rédacteurs.
 Inviter…
 Isoler ses liens
+J'ai déjà un compte
 J'ai mon mot de passe
+Je l'ai gardée
 Je suis toujours là
 Jetable
 Joignable par Tor : %@
@@ -293,6 +305,7 @@ L'enquête disparaît de ce coffre. Les autres membres gardent leur copie, et tu
 L'enquête redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
 La corbeille est vide
 La nouvelle langue s'affiche au prochain lancement. Le coffre ouvert est enregistré et verrouillé.
+La sauvegarde n'est utile que si tu en as fait une : elle ramène ta photo et les clés de tes anciennes enquêtes.
 La synchronisation par Tor sera activée : le lien ne marche que pendant que Hush est ouvert.
 La synchronisation par Tor sera activée pour ce coffre.
 Laisser entrer
@@ -305,12 +318,13 @@ Le code n'ouvre que ce fichier. Tes autres enquêtes et ton mot de passe ne part
 Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire.
 Le fichier : %@
 Le hash d'un fichier ou d'un mot de passe
+Le même pour tous tes coffres. Il reste sur ce Mac : il n'est dans aucun fichier .hush.
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
 Le partage contient seulement cette enquête et son historique, fermés par un code.
 Le tableau est vide
 Le temps d'un aller-retour à travers trois relais Tor
 Lecteur
-Les 4 caractères après # viennent de ta clé secrète, créée sur ce Mac et gardée dans ce coffre : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque enquête, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes enquêtes entre elles.
+Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque enquête, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes enquêtes entre elles.
 Les autres ont tout ce que tu as validé, ou l'auront dès qu'ils se connectent.
 Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
@@ -348,6 +362,8 @@ Modifié le
 Modifié · %lld
 Modèle
 Moins
+Mon compte
+Mon compte.hushcompte
 Montrer dans le Finder
 Montrer les cachées · %lld
 Mot de passe
@@ -412,6 +428,7 @@ Partager…
 Parti
 Pas d'aperçu pour ce type de fichier.
 Pas de Wi‑Fi. La synchronisation reprend dès qu'il revient.
+Pas encore sauvegardé.
 Passer %@
 Pays
 Pense-bête
@@ -469,6 +486,7 @@ Rejoindre une enquête
 Rejoindre une enquête avec une invitation reçue d'un membre
 Relier deux cartes
 Relier la carte
+Relier la pièce jointe
 Relier à
 Renommage
 Renommer
@@ -489,7 +507,7 @@ Revenir
 Revenir à 100 %
 Revenir à cette version
 Revenir à cette version ?
-Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans le coffre, le reste est effacé à la fermeture.
+Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans ton compte, le reste est effacé à la fermeture.
 Rien de nouveau chez les autres membres.
 Rien encore
 Rien n'a été retiré de cette enquête.
@@ -503,9 +521,12 @@ Réclamer
 Réclamer l'enquête ?
 Réclamer l'enquête…
 Récupère les changements des membres joignables par Tor, et leur donne les tiens
+Récupère un autre compte sur ce Mac. Celui-ci y reste gardé : sa clé de récupération le ramène.
 Récupération
 Récupérer
 Récupérer les changements
+Récupérer mon compte
+Récupérer un autre compte
 Récupéré, avec des conflits à trancher : %lld
 Rédacteur
 Réduire
@@ -522,6 +543,10 @@ Révoquer « %@ » ?
 Rôle
 Rôle donné
 Salle d'attente
+Sauvegarde du compte
+Sauvegarde faite.
+Sauvegarde ton compte
+Sauvegarder mon compte…
 Sera reliée à la carte d'origine · Entrée pour ajouter
 Serveurs DNS
 Seul le propriétaire change cette règle
@@ -552,12 +577,14 @@ Sécurité
 Sélectionner
 Sélectionner les résultats
 Séparés par des virgules
+Ta clé de récupération suffit pour tes clés. Cette sauvegarde ajoute ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
 Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
 Ta demande attend qu'un admin de l'enquête te laisse entrer.
-Ta photo reste dans ce coffre : les autres membres ne la voient pas.
+Ta photo reste sur ce Mac : les autres membres ne la voient pas.
 Ta version
 Taille d'origine
 Tape ou colle un e-mail, un téléphone, un nom…
+Tes anciennes enquêtes ont des clés que ta clé de récupération ne recalcule pas. Cette sauvegarde les garde, avec ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
 Tes brouillons
 Tes brouillons et ce que tu n'as pas encore envoyé partiront chez les autres membres.
 Tes changements partent et arrivent tout seuls.
@@ -572,6 +599,7 @@ Titulaire
 Toi
 Toi dans cette enquête
 Ton coffre est prêt.
+Ton compte reste sur ce Mac, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur.
 Ton identité
 Ton pseudo
 Tor injoignable
@@ -594,6 +622,7 @@ Transmettre l'enquête…
 Trois morceaux, deux suffisent pour rouvrir le coffre si tu oublies ton mot de passe. Donne chaque morceau à une personne de confiance différente.
 Trop de mots de passe faux : le lien s'est bloqué. Débloque-le si c'était bien la bonne personne.
 Trouver sur le graphe
+Tu ne l'as pas encore gardée.
 Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation.
 Tu valides, tu envoies et tu récupères depuis « Changements ». Tes brouillons restent chez toi.
 Type
@@ -603,6 +632,7 @@ Téléphone
 Un Google Docs, un PDF ou une page
 Un IBAN ou un numéro de compte
 Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.
+Un autre compte
 Un compte sur n'importe quel site
 Un mot de passe trouvé dans une fuite
 Un nom de domaine
@@ -660,16 +690,20 @@ ce coffre ne fait pas partie de l'enquête
 ce coffre ne fait plus partie de cette enquête
 ce coffre ne synchronise pas par Tor
 ce fichier n'est pas un coffre Hush
+ce fichier n'est pas une sauvegarde de compte Hush
 ce n'est pas une invitation Hush
+cette clé n'ouvre pas cette sauvegarde
 cette enquête se synchronise toute seule
 cette version appartient à une autre enquête
 chiffré
 choisis par l'autre membre
+clé de récupération illisible : vérifie que tu l'as recopiée en entier
 clé inconnue
 coffre fermé
 coffre indisponible
 compte
 compte bancaire
+compte illisible
 connaît
 correct
 crypto
@@ -679,6 +713,7 @@ des millions d'années et plus
 document en ligne
 domaine
 donne au moins 6 caractères de l'identifiant de version
+dossier de l'utilisateur introuvable
 désigne %@ comme successeur (%lld jours)
 e-mail
 erreur inconnue
@@ -698,6 +733,7 @@ hors ligne pour l'instant
 hébergé par
 il faut au moins 2 morceaux du code de secours
 il faut au moins 2 morceaux, et pas plus que le total
+il y a déjà un compte sur cet appareil
 il y a déjà une flèche dans l'autre sens
 immédiat
 introuvable : %@
@@ -708,6 +744,7 @@ l'autre appareil a répondu quelque chose d'inattendu
 l'autre appareil a une autre version de Hush
 l'autre coffre n'a pas prouvé qui il est
 l'autre membre
+la clé du compte n'a pas pu être gardée sur cet appareil
 la clé physique
 la connexion a été coupée pendant l'envoi
 la synchronisation par Tor est désactivée
@@ -742,6 +779,7 @@ oui
 par « %@ » · %@
 pas d'identité
 pas de Wi‑Fi
+pas de compte sur cet appareil
 passe à une clé propre à cette enquête
 personne
 photo illisible

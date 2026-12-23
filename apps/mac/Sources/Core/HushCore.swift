@@ -46,6 +46,15 @@ enum HushCore {
         try? decode(take(hush_strength(password)))
     }
 
+    /// One operation on this Mac's account, which is in no vault.
+    @discardableResult
+    static func account(_ op: String, _ args: [String: String?] = [:]) throws -> Data {
+        var req = args.compactMapValues { $0 }
+        req["op"] = op
+        let body = String(data: try JSONSerialization.data(withJSONObject: req), encoding: .utf8)!
+        return try take(hush_account(body))
+    }
+
     static let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase

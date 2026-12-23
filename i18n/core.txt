@@ -65,3 +65,11 @@ photo trop lourde
 photo illisible
 le pseudo ne peut pas contenir « # » : Hush l'ajoute avec tes 4 caractères
 le pseudo est trop long : 32 caractères au plus
+clé de récupération illisible : vérifie que tu l'as recopiée en entier
+la clé du compte n'a pas pu être gardée sur cet appareil
+compte illisible
+dossier de l'utilisateur introuvable
+pas de compte sur cet appareil
+il y a déjà un compte sur cet appareil
+ce fichier n'est pas une sauvegarde de compte Hush
+cette clé n'ouvre pas cette sauvegarde

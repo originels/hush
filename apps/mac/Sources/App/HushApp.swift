@@ -29,6 +29,8 @@ struct HushApp: App {
                     .disabled(!store.isOpen)
             }
             CommandGroup(replacing: .appSettings) {
+                Button("Mon compte") { store.showAccount = true }
+                    .disabled(store.account == nil)
                 Button("Réglages du coffre") { store.showSettings = true }
                     .keyboardShortcut(",")
                     .disabled(!store.isOpen)

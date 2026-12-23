@@ -6,11 +6,18 @@ struct RootView: View {
     var body: some View {
         ZStack {
             HushTheme.window.ignoresSafeArea()
-            if store.isOpen {
+            if store.needsAccount {
+                AccountStart()
+            } else if store.isOpen {
                 MainWindow()
             } else {
                 WelcomeView()
             }
+        }
+        .sheet(isPresented: $store.showAccount) { AccountPage().environmentObject(store) }
+        // a file opened from the Finder waits for the account
+        .onReceive(NotificationCenter.default.publisher(for: .hushOpenURL)) { n in
+            if store.needsAccount { store.waiting = n.object as? URL }
         }
         .alert("Hush", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("OK") { store.error = nil }

@@ -34,7 +34,7 @@ struct TorCard: View {
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if on {
-                Text("Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans le coffre, le reste est effacé à la fermeture.")
+                Text("Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans ton compte, le reste est effacé à la fermeture.")
                     .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }

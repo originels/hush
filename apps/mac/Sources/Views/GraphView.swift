@@ -402,14 +402,11 @@ struct GraphView: View {
                         guard let g = geometry(l, pos: pos, nodes: nodes, links: links) else { continue }
                         drawEdge(ctx, g, style: edgeStyle(l, nodes: nodes), phase: phase)
                     }
-                    if let lk = linking, let a = rect(lk.from, pos: pos, nodes: nodes) {
-                        let start = CGPoint(x: a.maxX, y: a.midY)
-                        var p = Path()
-                        p.move(to: start)
-                        p.addCurve(to: lk.to, control1: CGPoint(x: start.x + 60, y: start.y), control2: CGPoint(x: lk.to.x - 60, y: lk.to.y))
-                        ctx.stroke(p, with: .linearGradient(Gradient(colors: [HushTheme.accent.opacity(0.3), HushTheme.accent]), startPoint: start, endPoint: lk.to),
-                                   style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
-                        ctx.fill(Path(ellipseIn: CGRect(x: lk.to.x - 4, y: lk.to.y - 4, width: 8, height: 8)), with: .color(HushTheme.accent))
+                    if let lk = linking, let g = pulled(lk.from, to: lk.to, pos: pos, nodes: nodes, links: links) {
+                        let target = cardAt(lk.to, pos: pos, nodes: nodes, except: lk.from)
+                        let from = nodes.first { $0.uuid == lk.from }?.tint ?? HushTheme.accent
+                        let to = target.flatMap { t in nodes.first { $0.uuid == t }?.tint } ?? from
+                        drawEdge(ctx, g, style: EdgeStyle(from: from, to: to, opacity: 1, active: true), phase: 0)
                     }
                 }
     }
@@ -582,8 +579,7 @@ struct GraphView: View {
 
     /// What is drawn on the graph, with the one being written.
     private var marks: [GraphMark] {
-        // a picture whose image went to the trash is not shown
-        let saved = (store.current?.tree.board ?? []).filter { m in m.item.map { store.item($0) != nil } ?? true }
+        let saved = store.current?.tree.board ?? []
         guard let e = editingMark, !saved.contains(where: { $0.id == e.id }) else { return saved }
         return saved + [e]
     }
@@ -593,8 +589,7 @@ struct GraphView: View {
         if let d = markDrag, d.marks.contains(m.id) { r = r.offsetBy(dx: d.by.width, dy: d.by.height) }
         if let z = resizing, z.id == m.id {
             let w = max(80 * zoom, r.width + z.by.width)
-            // a picture keeps its proportions
-            r.size = CGSize(width: w, height: m.type == .picture ? w * m.h / max(1, m.w) : max(50 * zoom, r.height + z.by.height))
+            r.size = CGSize(width: w, height: max(50 * zoom, r.height + z.by.height))
         }
         return r
     }
@@ -608,22 +603,16 @@ struct GraphView: View {
                 .frame(width: r.width, height: r.height)
                 .position(x: r.midX, y: r.midY)
                 .gesture(markMove(m, pos: pos, nodes: nodes))
-                .simultaneousGesture(TapGesture(count: 2).onEnded {
-                    if let it = m.item.flatMap({ store.item($0) }) { store.preview(it) } else { edit(m) }
-                })
+                .simultaneousGesture(TapGesture(count: 2).onEnded { edit(m) })
                 .simultaneousGesture(TapGesture().onEnded { select(m) })
                 .contextMenu {
                     if m.hasText { Button(tr("Modifier le texte")) { edit(m) } }
-                    if let u = m.item {
-                        Button(tr("Ouvrir…")) { store.openItem(u) }
-                    } else {
-                        Menu(tr("Couleur")) {
-                            ForEach(CardColor.allCases) { c in
-                                Button(c.label) { recolor(m, c.rawValue) }
-                            }
-                            Divider()
-                            Button(tr("Par défaut")) { recolor(m, nil) }
+                    Menu(tr("Couleur")) {
+                        ForEach(CardColor.allCases) { c in
+                            Button(c.label) { recolor(m, c.rawValue) }
                         }
+                        Divider()
+                        Button(tr("Par défaut")) { recolor(m, nil) }
                     }
                     Divider()
                     Button(tr("Supprimer"), role: .destructive) {
@@ -820,26 +809,21 @@ struct GraphView: View {
         DispatchQueue.main.async { edit(m) }
     }
 
-    /// Images chosen on the Mac: they go into the investigation, and show as pictures on the graph.
+    /// Images chosen on the Mac: they go into the investigation, each on a card with its own proportions.
     private func pickImages(at place: CGPoint? = nil) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = [.image]
         guard panel.runModal() == .OK else { return }
         tool = .select
-        let urls = panel.urls
-        let c = place ?? world(CGPoint(x: viewSize.width / 2, y: viewSize.height / 2))
-        let added = store.addFiles(urls)
-        guard added.count == urls.count else { return }
-        let new = zip(urls, added).enumerated().map { i, p -> GraphMark in
-            let s = NSImage(contentsOf: p.0)?.size ?? CGSize(width: 320, height: 240)
-            let k = min(1, 320 / max(s.width, s.height, 1))
-            let w = max(40, s.width * k), h = max(40, s.height * k), d = Double(i) * 28
-            return GraphMark(type: .picture, x: c.x - w / 2 + d, y: c.y - h / 2 + d, w: w, h: h, item: p.1)
-        }
-        store.selection = nil
-        store.writeMarks(put: new)
-        selectedMark = new.last?.id
+        unpick()
+        selectedMark = nil
+        store.addFiles(panel.urls, near: place ?? world(CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)), sizes: panel.urls.map { url in
+            NSImage(contentsOf: url).map { i in
+                let k = min(1, 280 / max(i.size.width, i.size.height, 1))
+                return GraphCard.size(picture: CGSize(width: i.size.width * k, height: i.size.height * k))
+            }
+        })
     }
 
     /// The free place nearest to the middle of the view.
@@ -874,12 +858,10 @@ struct GraphView: View {
     /// Top-level items, plus anything linked.
     private var visibleItems: [Item] {
         let linked = Set((store.current?.tree.links ?? []).flatMap { [$0.from, $0.to] })
-        // an image shown as a picture has no card besides, unless arrows hold on to it
-        let pictured = Set((store.current?.tree.board ?? []).compactMap(\.item))
         let flags = store.current?.tree.flags ?? [:]
         return store.items.filter { i in
             let f = flags[i.uuid]
-            return f?.hidden != true && ((i.folder == nil && !pictured.contains(i.uuid)) || linked.contains(i.uuid) || f?.shown == true)
+            return f?.hidden != true && (i.folder == nil || linked.contains(i.uuid) || f?.shown == true)
         }
     }
 
@@ -946,6 +928,8 @@ struct GraphView: View {
         let end: CGPoint
         /// The plug, laid along the outline of the card where the line arrives.
         let plug: [CGPoint]
+        /// The end follows the pointer: no card covers half of the plug.
+        var loose = false
 
         func at(_ t: CGFloat) -> CGPoint {
             let u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
@@ -966,9 +950,21 @@ struct GraphView: View {
     /// Each end slides around its card to face the other one; side by side when two links go both ways.
     private func geometry(_ l: GraphLink, pos: [UUID: CGPoint], nodes: [Item], links: [GraphLink]) -> EdgeGeometry? {
         guard let a = rect(l.from, pos: pos, nodes: nodes), let b = rect(l.to, pos: pos, nodes: nodes) else { return nil }
+        return geometry(a, b, both: links.contains { $0.from == l.to && $0.to == l.from })
+    }
+
+    /// The link being pulled: already the final one over a card, otherwise its plug follows the pointer.
+    private func pulled(_ from: UUID, to p: CGPoint, pos: [UUID: CGPoint], nodes: [Item], links: [GraphLink]) -> EdgeGeometry? {
+        if let t = cardAt(p, pos: pos, nodes: nodes, except: from) {
+            return geometry(GraphLink(from: from, to: t, label: ""), pos: pos, nodes: nodes, links: links)
+        }
+        guard let a = rect(from, pos: pos, nodes: nodes), !a.contains(p) else { return nil }
+        return geometry(a, CGRect(x: p.x - 1, y: p.y - 1, width: 2, height: 2), both: false, loose: true)
+    }
+
+    private func geometry(_ a: CGRect, _ b: CGRect, both: Bool, loose: Bool = false) -> EdgeGeometry {
         let dx = b.midX - a.midX, dy = b.midY - a.midY, len = max(1, hypot(dx, dy))
         let aim = CGVector(dx: dx / len, dy: dy / len)
-        let both = links.contains { $0.from == l.to && $0.to == l.from }
         // each link keeps to its own right, so the two never share a lane
         let lane: CGFloat = both ? 9 * zoom : 0
         func way(_ t: CGFloat) -> CGPoint {
@@ -1006,12 +1002,13 @@ struct GraphView: View {
         let half = 5 * min(max(zoom, 0.6), 1.3)
         let plug = (-4...4).map { i -> CGPoint in
             let d = half * CGFloat(i) / 4
-            return outline(CGPoint(x: e.point.x - e.out.dy * d, y: e.point.y + e.out.dx * d), b).point
+            let q = CGPoint(x: e.point.x - e.out.dy * d, y: e.point.y + e.out.dx * d)
+            return loose ? q : outline(q, b).point
         }
         return EdgeGeometry(start: s.point,
                             control1: CGPoint(x: s.point.x + s.out.dx * r1, y: s.point.y + s.out.dy * r1),
                             control2: CGPoint(x: e.point.x + e.out.dx * r2, y: e.point.y + e.out.dy * r2),
-                            end: e.point, plug: plug, name: both ? 0.68 : 0.5)
+                            end: e.point, plug: plug, loose: loose, name: both ? 0.68 : 0.5)
     }
 
     struct EdgeStyle {
@@ -1049,7 +1046,7 @@ struct GraphView: View {
         // the card covers the half of the plug that is inside it
         var plug = Path()
         plug.addLines(g.plug)
-        ctx.stroke(plug, with: .color(to.opacity(style.opacity)), style: StrokeStyle(lineWidth: 7 * k, lineCap: .round, lineJoin: .round))
+        ctx.stroke(plug, with: .color(to.opacity(style.opacity)), style: StrokeStyle(lineWidth: (g.loose ? 3.5 : 7) * k, lineCap: .round, lineJoin: .round))
 
         if phase != 0 && style.active {
             // light runs along the selected link
@@ -1284,12 +1281,6 @@ struct GraphView: View {
 
     /// Shows an item on the graph, whatever kept it away, and selects it.
     private func reveal(_ u: UUID) {
-        if let m = marks.first(where: { $0.item == u }) {
-            withAnimation(HushMotion.slide) { look(at: CGPoint(x: m.rect.midX, y: m.rect.midY)) }
-            store.selection = nil
-            selectedMark = m.id
-            return
-        }
         var nodes = visibleItems
         if !nodes.contains(where: { $0.uuid == u }) {
             let p = store.current?.tree.layout?[u] == nil ? [u: freePlace(pos: positions(for: nodes), nodes: nodes)] : [:]
@@ -1302,21 +1293,8 @@ struct GraphView: View {
         if let p = positions(for: nodes)[u] { withAnimation(HushMotion.slide) { look(at: p) } }
         if focusOn != nil && !isLit(u) { focusOn = nil }
         unpick()
+        selectedMark = nil
         store.selection = u
-    }
-
-    /// A file of the investigation on the graph: an image as itself, the rest as a card.
-    private func attach(_ item: Item) {
-        guard item.kind == .image, !marks.contains(where: { $0.item == item.uuid }) else { return reveal(item.uuid) }
-        Task {
-            var s = CGSize(width: 320, height: 240)
-            if let d = await store.fileData(item, max: 40 << 20), let i = NSImage(data: d), i.size.width > 0 { s = i.size }
-            let nodes = visibleItems
-            let c = freePlace(pos: positions(for: nodes), nodes: nodes)
-            let k = min(1, 320 / max(s.width, s.height, 1)), w = max(40, s.width * k), h = max(40, s.height * k)
-            store.writeMarks(put: [GraphMark(type: .picture, x: c.x - w / 2, y: c.y - h / 2, w: w, h: h, item: item.uuid)])
-            reveal(item.uuid)
-        }
     }
 
     private func copyText(_ t: String, _ said: String) {
@@ -1365,7 +1343,7 @@ struct GraphView: View {
                 picking = nil
                 focused = true
                 switch p {
-                case .files: attach(item)
+                case .files: reveal(item.uuid)
                 case .board, .everything: store.openItem(item.uuid)
                 }
             } close: {
@@ -1382,18 +1360,15 @@ struct GraphView: View {
         }
     }
 
-    /// What the words are on: cards, texts, notes and pictures, from top to bottom.
+    /// What the words are on: cards, texts and notes, from top to bottom.
     private func hits(for query: String, pos: [UUID: CGPoint], nodes: [Item]) -> [GraphHit] {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
         var all: [(GraphHit, CGPoint)] = nodes.compactMap { n in
             n.matches(query) ? pos[n.uuid].map { (GraphHit(item: n.uuid, mark: nil), $0) } : nil
         }
-        let cards = Set(nodes.map(\.uuid))
         for m in marks {
             let c = CGPoint(x: m.rect.midX, y: m.rect.midY)
-            if let u = m.item, let i = store.item(u) {
-                if !cards.contains(u) && i.matches(query) { all.append((GraphHit(item: u, mark: m.id), c)) }
-            } else if (m.text ?? "").holds(query) {
+            if (m.text ?? "").holds(query) {
                 all.append((GraphHit(item: nil, mark: m.id), c))
             }
         }
@@ -1441,14 +1416,17 @@ struct GraphView: View {
             },
             GraphMenuEntry(title: tr("Étiquettes et notes"), symbol: "tag") { details = Details(item: u, writing: true) },
             GraphMenuEntry(title: tr("Copier le nom"), symbol: "square.on.square") { copyText(item.title, tr("Nom copié")) },
-            GraphMenuEntry(title: tr("Copier le contenu"), symbol: "doc.on.clipboard") { copyText(item.asText, tr("Contenu copié")) },
+        ]
+        // a file's content is not text to copy
+        if item.file == nil { first.append(GraphMenuEntry(title: tr("Copier le contenu"), symbol: "doc.on.clipboard") { copyText(item.asText, tr("Contenu copié")) }) }
+        first += [
             GraphMenuEntry(title: tr("Taille d'origine"), symbol: "arrow.down.left.square", disabled: locked || store.current?.tree.cardSizes[u] == nil) { resetSize(item, pos: pos) },
         ]
         return [first, [
             GraphMenuEntry(title: tr("Ajouter au rapport"), symbol: "doc.badge.plus", disabled: store.current?.tree.report == u) {
                 if let r = store.addToReport(item, at: freePlace(pos: pos, nodes: nodes)) { notice = Notice(text: tr("Ajouté au rapport"), item: r) }
             },
-            GraphMenuEntry(title: tr("Relier la carte"), symbol: "link") { connecting = u },
+            GraphMenuEntry(title: item.file == nil ? tr("Relier la carte") : tr("Relier la pièce jointe"), symbol: "link") { connecting = u },
             GraphMenuEntry(title: item.starred == true ? tr("Retirer des favoris") : tr("Mettre en favori"), symbol: item.starred == true ? "bookmark.fill" : "bookmark") {
                 store.update(u, ["starred": !(item.starred ?? false)])
             },
@@ -1672,6 +1650,11 @@ struct GraphCard: View {
 
     private static let foot: CGFloat = 25
     static let least = CGSize(width: 170, height: head + foot)
+
+    /// A card that shows a whole picture of this size, its name under it.
+    static func size(picture s: CGSize) -> CGSize {
+        CGSize(width: max(least.width, s.width + 12), height: max(112, s.height + 6 + 48))
+    }
 
     static func size(_ item: Item, _ faces: [String: ValueFace]) -> CGSize {
         if item.kind == .entity {

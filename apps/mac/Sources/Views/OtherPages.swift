@@ -350,7 +350,6 @@ struct SettingsPage: View {
                         }
                     }
 
-                    IdentityCard()
                     LanguageCard()
                     SidebarCard()
                     TorCard()

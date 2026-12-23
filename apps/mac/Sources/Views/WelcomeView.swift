@@ -33,7 +33,13 @@ struct WelcomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: .hushOpenURL)) { n in
             if let u = n.object as? URL { choose(u) }
         }
-        .onAppear { recent = RecentVaults.list() }
+        .onAppear {
+            recent = RecentVaults.list()
+            if let u = store.waiting {
+                store.waiting = nil
+                choose(u)
+            }
+        }
     }
 
     private var start: some View {
@@ -57,6 +63,17 @@ struct WelcomeView: View {
                     }
                 }
                 .padding(.top, 10)
+            }
+            if let me = store.identity {
+                Button { store.showAccount = true } label: {
+                    HStack(spacing: 8) {
+                        ProfilePhoto(size: 22)
+                        Pseudo.text(me.handle)
+                    }
+                }
+                .buttonStyle(HushButtonStyle())
+                .help("Mon compte")
+                .padding(.top, 6)
             }
         }
     }

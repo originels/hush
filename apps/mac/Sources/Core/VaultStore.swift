@@ -26,10 +26,16 @@ final class VaultStore: ObservableObject {
     }
     /// How many times each item was edited since it was added.
     private(set) var edits: [UUID: Int] = [:]
-    /// This vault's owner: the name and key that sign every version.
-    @Published private(set) var identity: IdentityInfo?
-    /// One's own picture, kept in this vault and never sent.
-    @Published private(set) var photo: NSImage?
+    /// This Mac's account: the same in every vault, and in none of the files.
+    @Published var account: AccountInfo?
+    /// Nobody here yet: an account comes before any file.
+    @Published var needsAccount = false
+    /// One's own picture, never sent.
+    @Published var photo: NSImage?
+    /// « Mon compte », shown in a sheet.
+    @Published var showAccount = false
+    /// A file opened before there was an account.
+    var waiting: URL?
     @Published var page: Page = .home
     @Published var selection: UUID? {
         didSet { if selection != nil { selectedLink = nil } }
@@ -70,6 +76,9 @@ final class VaultStore: ObservableObject {
     @AppStorage("author") var author: String = NSFullUserName().split(separator: " ").first.map(String.init) ?? tr("moi")
 
     var isOpen: Bool { handle != nil }
+    var identity: IdentityInfo? { account?.identity }
+
+    init() { loadAccount() }
 
     /// The investigation that writes go to: the open one, also on its Files, History, Trash and Members pages.
     var currentInvestigation: UUID? {
@@ -96,6 +105,8 @@ final class VaultStore: ObservableObject {
         startTorWatch()
         network.onChange = { [weak self] _ in self?.applyNetwork() }
         applyNetwork()
+        // a vault of an older version had the account inside
+        loadAccount()
     }
 
     func close() {
@@ -114,8 +125,6 @@ final class VaultStore: ObservableObject {
         handle = nil
         meta = nil
         investigations = []
-        identity = nil
-        photo = nil
         membersData = nil
         current = nil
         manual = nil
@@ -354,8 +363,6 @@ final class VaultStore: ObservableObject {
         guard let h = handle else { return }
         attempt {
             meta = try h.get("vault")
-            if identity == nil { readPhoto() }
-            identity = try h.get("identity")
             investigations = try h.get("list")
             if let inv = currentInvestigation { try load(inv) } else { loadMembers() }
         }
@@ -509,7 +516,7 @@ final class VaultStore: ObservableObject {
     }
 
     @discardableResult
-    func addFiles(_ urls: [URL], near point: CGPoint? = nil) -> [UUID] {
+    func addFiles(_ urls: [URL], near point: CGPoint? = nil, sizes: [CGSize?] = []) -> [UUID] {
         guard let inv = currentInvestigation else { return [] }
         var last: UUID?
         var added: [UUID] = []
@@ -522,11 +529,27 @@ final class VaultStore: ObservableObject {
                     if let p = point {
                         try h.call("move", ["inv": inv, "item": u, "x": p.x + Double(i) * 24, "y": p.y + Double(i) * 24])
                     }
+                    if i < sizes.count, let s = sizes[i] { try put([.size(of: u, s)], h, inv) }
                 }
             }
         }
         selection = last
         return added
+    }
+
+    private func put(_ marks: [GraphMark], _ h: VaultHandle, _ inv: UUID) throws {
+        try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode(marks))])
+    }
+
+    /// An image an older version laid on the graph becomes a card like the others, where and as large as it shows.
+    private func settle(_ items: [UUID], _ h: VaultHandle, _ inv: UUID) throws {
+        guard let t = current?.tree else { return }
+        for u in items {
+            guard let old = t.pictures[u], let p = t.layout?[u], let s = t.cardSizes[u], let f = t.flags[u] else { continue }
+            try put([.size(of: u, s), GraphMark(id: "flags-\(u.uuidString.lowercased())", type: .flags, x: 0, y: 0, w: 0, h: 0, item: u, flags: f)], h, inv)
+            try h.call("move", ["inv": inv, "item": u, "x": p.x, "y": p.y])
+            try h.call("board_remove", ["inv": inv, "ids": old])
+        }
     }
 
     /// Saves and removes things drawn on the graph.
@@ -567,7 +590,8 @@ final class VaultStore: ObservableObject {
             if f == CardFlags() { remove.append(id) } else { put.append(GraphMark(id: id, type: .flags, x: 0, y: 0, w: 0, h: 0, item: u, flags: f)) }
         }
         write { h in
-            if !put.isEmpty { try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode(put))]) }
+            try settle(items, h, inv)
+            if !put.isEmpty { try self.put(put, h, inv) }
             if !remove.isEmpty { try h.call("board_remove", ["inv": inv, "ids": remove]) }
             for (u, p) in places { try h.call("move", ["inv": inv, "item": u, "x": p.x, "y": p.y]) }
         }
@@ -600,13 +624,12 @@ final class VaultStore: ObservableObject {
     /// Gives a card a size, its middle being at `p`; no size: back to the one its content asks for.
     func resizeCard(_ item: UUID, _ size: CGSize?, at p: CGPoint) {
         guard let inv = currentInvestigation else { return }
-        let id = "size-\(item.uuidString.lowercased())"
         write { h in
+            try settle([item], h, inv)
             if let size {
-                let m = GraphMark(id: id, type: .size, x: 0, y: 0, w: size.width, h: size.height, item: item)
-                try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode([m]))])
+                try put([.size(of: item, size)], h, inv)
             } else {
-                try h.call("board_remove", ["inv": inv, "ids": [id]])
+                try h.call("board_remove", ["inv": inv, "ids": [GraphMark.size(of: item, .zero).id]])
             }
             try h.call("move", ["inv": inv, "item": item, "x": p.x, "y": p.y])
         }
@@ -662,6 +685,7 @@ final class VaultStore: ObservableObject {
     func moveMany(_ points: [UUID: CGPoint]) {
         guard let inv = currentInvestigation, !points.isEmpty else { return }
         write { h in
+            try settle(Array(points.keys), h, inv)
             for (u, p) in points {
                 try h.call("move", ["inv": inv, "item": u, "x": p.x, "y": p.y])
             }
@@ -670,7 +694,10 @@ final class VaultStore: ObservableObject {
 
     func move(_ item: UUID, to p: CGPoint) {
         guard let inv = currentInvestigation else { return }
-        write { try $0.call("move", ["inv": inv, "item": item, "x": p.x, "y": p.y]) }
+        write { h in
+            try settle([item], h, inv)
+            try h.call("move", ["inv": inv, "item": item, "x": p.x, "y": p.y])
+        }
     }
 
     func restore(_ version: String) {
@@ -738,24 +765,6 @@ final class VaultStore: ObservableObject {
     func resolveConflict(_ item: UUID, takeTheirs: Bool) {
         guard let inv = currentInvestigation else { return }
         write { try $0.call("resolve_conflict", ["inv": inv, "item": item, "take": takeTheirs ? "theirs" : "ours"]) }
-    }
-
-    private func readPhoto() {
-        struct Out: Decodable { let data: String? }
-        let out: Out? = try? handle?.get("photo")
-        photo = out?.data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
-    }
-
-    func setPhoto(_ data: Data?) {
-        guard let h = handle else { return }
-        attempt { try h.call("set_photo", ["data": data?.base64EncodedString()]) }
-        readPhoto()
-    }
-
-    func setIdentityName(_ name: String) {
-        guard let h = handle else { return }
-        attempt { identity = try h.get("set_identity_name", ["name": name]) }
-        reload()
     }
 
     func rename(_ name: String) {
