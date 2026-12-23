@@ -75,15 +75,16 @@ struct SidebarCard: View {
 struct Sidebar: View {
     @EnvironmentObject var store: VaultStore
     @ObservedObject private var network = NetworkWatch.shared
-    /// The Tor panel beside it; the window closes it on a click elsewhere.
-    @Binding var panel: Bool
+    /// The panel beside it; the window closes it on a click elsewhere.
+    @Binding var panel: SidebarPanel?
     private let place = SidebarPlace()
+    @State private var joining = false
     @State private var hover = false
     @State private var hoverTask: Task<Void, Never>?
     @State private var shared: ShareReady?
     @State private var renaming: Renaming?
 
-    private var open: Bool { place.pinned || hover || panel }
+    private var open: Bool { place.pinned || hover || panel != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -104,8 +105,9 @@ struct Sidebar: View {
                     .help("Écrit cette enquête seule dans un fichier fermé par un code, pour la donner à quelqu'un")
             }
             separator
-            Button { panel.toggle() } label: {
-                SidebarRowLabel(title: SyncLabel.title(store.syncPhase), note: SyncLabel.note(store), open: open, lit: panel) {
+            if let m = store.manual, m.manual { changesRow(m) }
+            Button { panel = panel == .tor ? nil : .tor } label: {
+                SidebarRowLabel(title: SyncLabel.title(store.syncPhase), note: SyncLabel.note(store), open: open, lit: panel == .tor) {
                     OnionMark(size: 16, color: SyncLabel.tint(store.syncPhase))
                 }
             }
@@ -117,30 +119,50 @@ struct Sidebar: View {
         .padding(.vertical, 10)
         .padding(.horizontal, SidebarRowLabel<EmptyView>.inset)
         .frame(width: open ? SidebarPlace.unfolded : SidebarPlace.folded, alignment: .leading)
-        .background(shape.fill(HushTheme.window))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+        .floating(shape)
         .contentShape(shape)
         .shadow(color: .black.opacity(0.5), radius: 18, y: 6)
         .onHover(perform: hovered)
         .contextMenu { SidebarOptions() }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { SidebarPlace.frame = $0 }
         .overlay(alignment: place.side.edge == .leading ? .bottomLeading : .bottomTrailing) {
-            if panel {
-                TorPanel(close: close)
-                    .fixedSize()
-                    .padding(place.side.edge, SidebarPlace.unfolded + 8)
-                    .transition(.opacity)
+            if let panel {
+                Group {
+                    switch panel {
+                    case .account: AccountPanel(join: { joining = true }, share: store.current.map { data in { share(data) } }, close: close)
+                    case .tor: TorPanel(close: close)
+                    case .changes: ChangesPanel(close: close)
+                    }
+                }
+                .fixedSize()
+                .padding(place.side.edge, SidebarPlace.unfolded + 8)
+                .transition(.opacity)
             }
         }
         .animation(HushMotion.slide, value: open)
         .animation(.easeOut(duration: 0.12), value: panel)
-        .onChange(of: panel) { _, p in SidebarPlace.panelOpen = p }
+        .onChange(of: panel) { _, p in SidebarPlace.panelOpen = p != nil }
         .onDisappear {
             SidebarPlace.panelOpen = false
-            panel = false
+            panel = nil
         }
+        .sheet(isPresented: $joining) { JoinSheet().environmentObject(store) }
         .sheet(item: $shared) { ShareResultSheet(share: $0) }
         .sheet(item: $renaming) { RenameSheet(renaming: $0).environmentObject(store) }
+    }
+
+    /// Manual mode: drafts, what is ready to send, what waits to be taken in.
+    private func changesRow(_ m: ManualStatus) -> some View {
+        let note = [m.pending > 0 ? "\(m.pending)" : nil,
+                    m.toSend.isEmpty ? nil : "↑\(m.toSend.count)",
+                    m.received == 0 ? nil : "↓\(m.received)"].compactMap { $0 }.joined(separator: "  ")
+        return Button { panel = panel == .changes ? nil : .changes } label: {
+            SidebarRowLabel(title: tr("Changements"), note: note.isEmpty ? nil : note, alert: m.received > 0, open: open, lit: panel == .changes) {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel([tr("Changements"), note].joined(separator: " "))
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: SidebarPlace.folded / 2, style: .continuous) }
@@ -183,30 +205,32 @@ struct Sidebar: View {
         .allowsHitTesting(open)
     }
 
-    /// Who is writing, in which vault.
+    /// Who is writing, in which vault; opens the panel beside the sidebar.
     private var accountRow: some View {
         let encrypted = store.meta?.encrypted ?? true
-        let name = store.identity?.name ?? store.author
-        return HStack(spacing: 0) {
-            Text(verbatim: String(name.prefix(1)).uppercased())
-                .font(.system(size: 12, weight: .semibold)).foregroundColor(HushTheme.text)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(Color.white.opacity(0.12)))
-                .frame(width: SidebarRowLabel<EmptyView>.height)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: name).font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text)
-                HStack(spacing: 4) {
-                    LockBadge(encrypted: encrypted).scaleEffect(0.8)
-                    Text(verbatim: encrypted ? store.meta?.name ?? "" : tr("Non chiffré"))
-                        .font(.system(size: 10.5)).foregroundColor(encrypted ? HushTheme.secondary : HushTheme.amber)
+        return Button { panel = panel == .account ? nil : .account } label: {
+            HStack(spacing: 0) {
+                ProfilePhoto(size: 28)
+                    .frame(width: SidebarRowLabel<EmptyView>.height)
+                VStack(alignment: .leading, spacing: 1) {
+                    Pseudo.text(store.myHandle).font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text)
+                    HStack(spacing: 4) {
+                        LockBadge(encrypted: encrypted).scaleEffect(0.8)
+                        Text(verbatim: encrypted ? store.meta?.name ?? "" : tr("Non chiffré"))
+                            .font(.system(size: 10.5)).foregroundColor(encrypted ? HushTheme.secondary : HushTheme.amber)
+                    }
                 }
+                .lineLimit(1)
+                .padding(.leading, 8)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.forward").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.muted)
+                    .padding(.trailing, 10)
             }
-            .lineLimit(1)
-            .padding(.leading, 8)
-            Spacer(minLength: 4)
+            .modifier(Unfolding(open: open, height: 40))
+            .background(Capsule().fill(Color.white.opacity(panel == .account ? 0.09 : 0)))
         }
-        .modifier(Unfolding(open: open, height: 40))
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityLabel(store.myHandle)
         .padding(.top, 4)
     }
 
@@ -225,7 +249,7 @@ struct Sidebar: View {
         shared = ShareReady(title: data.tree.title, file: url, code: code)
     }
 
-    private func close() { panel = false }
+    private func close() { panel = nil }
 
     private func goHome() {
         withAnimation(HushMotion.slide) {

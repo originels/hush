@@ -1,15 +1,20 @@
 import SwiftUI
 
-/// The frame of the panel beside the sidebar.
-private struct PanelFrame: ViewModifier {
+/// What is open beside the sidebar.
+enum SidebarPanel {
+    case account, tor, changes
+}
+
+/// The frame of both panels.
+struct PanelFrame: ViewModifier {
+    var width = AccountPanel.width
     let close: () -> Void
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 18, style: .continuous) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous) }
 
     func body(content: Content) -> some View {
         content
-            .frame(width: 270)
-            .background(shape.fill(HushTheme.window))
-            .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+            .frame(width: width)
+            .floating(shape)
             .contentShape(shape)
             .shadow(color: .black.opacity(0.5), radius: 18, y: 6)
             // Escape closes it
@@ -19,7 +24,7 @@ private struct PanelFrame: ViewModifier {
     }
 }
 
-private struct PanelLine: View {
+struct PanelLine: View {
     var body: some View { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1) }
 }
 
@@ -48,6 +53,10 @@ struct TorPanel: View {
                 TorSwitch()
             }
             .padding(14)
+            if store.currentInvestigation != nil {
+                PanelLine()
+                ManualSwitch().padding(14)
+            }
             PanelLine()
             VStack(alignment: .leading, spacing: 10) {
                 Text("Le chemin par Tor").font(.system(size: 12.5, weight: .semibold)).foregroundColor(HushTheme.text)

@@ -17,6 +17,19 @@ enum HushTheme {
     static let green = Color(hex: "#34D399")
 
     static let grid = Color.white.opacity(0.04)
+    /// The outline of what floats, as on the sidebar.
+    static let edge = Color.white.opacity(0.26)
+    /// The corners of what floats and cannot be a capsule: cards, panels, menus.
+    static let corner: CGFloat = 18
+}
+
+extension View {
+    /// The sidebar's look: black, a light outline, a capsule or very round corners.
+    func floating<S: InsettableShape>(_ shape: S) -> some View {
+        background(shape.fill(HushTheme.window)).overlay(shape.strokeBorder(HushTheme.edge, lineWidth: 1).allowsHitTesting(false))
+    }
+
+    func floatingPanel() -> some View { floating(RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous)) }
 }
 
 extension Color {

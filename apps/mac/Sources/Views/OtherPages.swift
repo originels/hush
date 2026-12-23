@@ -174,6 +174,11 @@ private struct VersionRow: View {
                     ForEach(tags, id: \.self) { t in
                         Label(t, systemImage: "tag.fill").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.accent)
                     }
+                    if let stage = version.stage {
+                        Text(verbatim: stage == .draft ? tr("brouillon") : tr("à envoyer"))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(stage == .draft ? HushTheme.secondary : HushTheme.accent)
+                    }
                     if isHead {
                         Text("actuelle").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.onPrimary)
                             .padding(.horizontal, 6).frame(height: 16).background(Capsule().fill(HushTheme.text))
@@ -234,7 +239,21 @@ struct DiffSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Depuis cette version :").font(.system(size: 10.5, weight: .semibold)).foregroundColor(HushTheme.muted)
-            if diff.isEmpty { line("=", tr("aucun changement"), HushTheme.muted) }
+            if diff.isEmpty { Text("aucun changement").font(.system(size: 11.5)).foregroundColor(HushTheme.muted) }
+            DiffLines(diff: diff)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03)))
+    }
+}
+
+/// One line per item or link added, removed or changed.
+struct DiffLines: View {
+    let diff: Diff
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
             ForEach(diff.added) { line("+", $0.title, HushTheme.green) }
             ForEach(diff.removed) { line("−", $0.title, HushTheme.red) }
             ForEach(diff.changed, id: \.after.uuid) { c in
@@ -247,9 +266,6 @@ struct DiffSummary: View {
             ForEach(diff.linksAdded, id: \.self) { line("+", tr("lien \($0.label)"), HushTheme.green) }
             ForEach(diff.linksRemoved, id: \.self) { line("−", tr("lien \($0.label)"), HushTheme.red) }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03)))
     }
 
     private func line(_ sign: String, _ text: String, _ color: Color) -> some View {

@@ -76,9 +76,8 @@ struct GraphMenuPanel: View {
             .scrollIndicators(.never)
         }
         .frame(width: Self.width, height: max(120, h))
-        .background(Color(hex: "#08090B"))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous))
+        .floatingPanel()
         .shadow(color: .black.opacity(0.7), radius: 18, y: 8)
         .contentShape(Rectangle())
         .onTapGesture {}
@@ -229,8 +228,7 @@ struct GraphPicker: View {
             }
         }
         .frame(width: 330)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: "#0B0C0F")))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .floatingPanel()
         .shadow(color: .black.opacity(0.6), radius: 14, y: 6)
         .contentShape(Rectangle())
         .onTapGesture {}
@@ -281,7 +279,7 @@ struct GraphMinimap: View {
                 CGRect(x: (r.minX - all.minX) * k + ox, y: (r.minY - all.minY) * k + oy, width: max(2, r.width * k), height: max(2, r.height * k))
             }
             for c in cards { ctx.fill(Path(roundedRect: small(c.rect), cornerRadius: 1.5), with: .color(c.tint.opacity(0.65))) }
-            let v = Path(roundedRect: small(view).insetBy(dx: 0.75, dy: 0.75), cornerRadius: 3)
+            let v = Path(roundedRect: small(view).insetBy(dx: 0.75, dy: 0.75), cornerRadius: 10)
             ctx.fill(v, with: .color(HushTheme.accent.opacity(0.1)))
             ctx.stroke(v, with: .color(HushTheme.accent), lineWidth: 1.5)
         }
@@ -291,8 +289,7 @@ struct GraphMinimap: View {
             go(CGPoint(x: (v.location.x - ox) / k + all.minX, y: (v.location.y - oy) / k + all.minY))
         })
         .padding(6)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(hex: "#0B0C0F")))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .floatingPanel()
         .accessibilityLabel(tr("Mini-carte"))
     }
 }
@@ -317,8 +314,7 @@ struct GraphNotice: View {
             .accessibilityLabel(tr("Fermer"))
         }
         .padding(.leading, 14).padding(.trailing, 8).frame(height: 32)
-        .background(Capsule().fill(Color(hex: "#0B0C0F")))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .floating(Capsule())
     }
 }
 
@@ -401,9 +397,8 @@ struct GraphDetails: View {
             }
         }
         .frame(width: Self.width)
-        .background(Color(hex: "#08090B"))
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous))
+        .floatingPanel()
         .contentShape(Rectangle())
         .onTapGesture {}
         .onAppear { if writing { DispatchQueue.main.async { focus = true } } }

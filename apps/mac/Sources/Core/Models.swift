@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SwiftUI
 
 // Swift mirrors of hush-core's JSON (keys are snake_case, decoded with convertFromSnakeCase).
 
@@ -160,6 +161,30 @@ struct IdentityInfo: Decodable {
     let key: String
     let fingerprint: String
     let fingerprintLong: String
+    /// `renard#7F3A`
+    let handle: String
+}
+
+/// How a member is shown, as in the core: `renard#7F3A`, the 4 characters coming from the key. A `#`
+/// inside the name is dropped, so that nobody can write someone else's.
+enum Pseudo {
+    static func tagged(_ name: String, _ key: String) -> String {
+        let hidden: (Unicode.Scalar) -> Bool = { c in
+            switch c.value {
+            case 0x23, 0..<0x20, 0x7F...0x9F, 0x200B...0x200F, 0x2028...0x202E, 0x2060...0x2069, 0xFEFF: true
+            default: false
+            }
+        }
+        var kept = String.UnicodeScalarView()
+        kept.append(contentsOf: name.unicodeScalars.filter { !hidden($0) })
+        return String(kept).trimmingCharacters(in: .whitespaces) + "#" + Fingerprint.short(key)
+    }
+
+    /// The same, with the 4 characters quieter than the name.
+    static func text(_ handle: String) -> Text {
+        guard let i = handle.lastIndex(of: "#") else { return Text(verbatim: handle) }
+        return Text(verbatim: String(handle[..<i])) + Text(verbatim: String(handle[i...])).foregroundColor(HushTheme.muted)
+    }
 }
 
 struct Member: Decodable, Identifiable, Hashable {
@@ -262,7 +287,7 @@ struct PeerResult: Decodable, Sendable {
 
 struct Received: Decodable, Identifiable, Sendable {
     enum Outcome: String, Decodable, Sendable {
-        case new, upToDate = "up_to_date", fastForward = "fast_forward", merged
+        case new, upToDate = "up_to_date", fastForward = "fast_forward", merged, held
     }
     let investigation: UUID
     let title: String
@@ -280,6 +305,7 @@ struct Received: Decodable, Identifiable, Sendable {
         case .new: return tr("Nouvelle enquête, \(added) éléments")
         case .upToDate: return tr("Déjà à jour : rien de nouveau")
         case .fastForward: return counts.isEmpty ? tr("Mise à jour") : tr("Mise à jour : \(counts)")
+        case .held: return counts.isEmpty ? tr("Des changements à récupérer") : tr("À récupérer : \(counts)")
         case .merged: return counts.isEmpty ? tr("Fusionnée avec ta version") : tr("Fusionnée avec ta version : \(counts)")
         }
     }
@@ -350,11 +376,15 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
     /// The author's public key, when the version is signed.
     let signer: String?
     let trust: Trust
+    /// Manual mode: the others do not have it yet.
+    var stage: Stage?
 
-    /// `renard · 7F3A`, or just the name for versions made before signatures.
+    enum Stage: String, Decodable { case draft, ready }
+
+    /// `renard#7F3A`, or just the name for versions made before signatures.
     var signedBy: String {
         guard let signer else { return author }
-        return "\(author) · \(Fingerprint.short(signer))"
+        return Pseudo.tagged(author, signer)
     }
 
     var short: String { String(id.prefix(10)) }
@@ -408,6 +438,25 @@ struct Diff: Decodable {
     var isEmpty: Bool { added.isEmpty && removed.isEmpty && changed.isEmpty && linksAdded.isEmpty && linksRemoved.isEmpty }
 }
 
+/// Where the open investigation stands in manual mode: drafts, validated, received.
+struct ManualStatus: Decodable {
+    struct Incoming: Decodable, Identifiable {
+        let id: String
+        let versions: [VersionInfo]
+        let diff: Diff
+        let conflicts: Int
+    }
+    let manual: Bool
+    let pending: Int
+    let drafts: Diff
+    let infoChanged: Bool
+    let boardChanged: Bool
+    let toSend: [VersionInfo]
+    let incoming: [Incoming]
+
+    var received: Int { incoming.reduce(0) { $0 + $1.versions.count } }
+}
+
 struct VaultMeta: Decodable {
     let name: String
     let encrypted: Bool
@@ -454,6 +503,7 @@ struct MemberInfo: Decodable, Identifiable, Hashable {
     let status: String
     let me: Bool
     var id: String { key }
+    var handle: String { Pseudo.tagged(name, key) }
 }
 
 struct PendingInfo: Decodable, Identifiable, Hashable {
@@ -492,7 +542,7 @@ struct MembersView: Decodable {
     let open: Bool
 
     func name(_ key: String) -> String {
-        members.first { $0.key == key }?.name ?? Fingerprint.short(key)
+        members.first { $0.key == key }?.handle ?? Fingerprint.short(key)
     }
 }
 
@@ -539,6 +589,7 @@ struct JoinRequest: Decodable, Identifiable, Hashable {
     let name: String
     let at: Date
     var id: String { link + key }
+    var handle: String { Pseudo.tagged(name, key) }
 }
 
 struct AlertInfo: Decodable, Identifiable, Hashable {

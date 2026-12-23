@@ -238,7 +238,7 @@ struct Inspector: View {
                             Text(v.short.prefix(7)).font(.system(size: 10, design: .monospaced)).foregroundColor(HushTheme.muted)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(state.map { "« \($0.title) »" } ?? tr("supprimé")).font(.system(size: 11)).foregroundColor(HushTheme.body)
-                                Text("\(v.date.formatted(date: .abbreviated, time: .shortened)) · \(v.author)")
+                                Text("\(v.date.formatted(date: .abbreviated, time: .shortened)) · \(v.signedBy)")
                                     .font(.system(size: 10)).foregroundColor(HushTheme.muted)
                             }
                         }

@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The investigation as a board.
-/// - drag a card to move it; drag its ● handle onto another card to link them, or into the void to create a linked card
+/// - drag a card to move it; ⌥-drag it onto another card to link them, or into the void to create a linked card
 /// - double-click the background to add a card there, double-click a card to rename it (or open its file)
 /// - click an arrow or its label to edit it; ⌫ deletes what is selected; scroll or drag the background to pan, ⌘-scroll or pinch to zoom
 struct GraphView: View {
@@ -38,8 +38,6 @@ struct GraphView: View {
     @State private var valueEdit: ValueEdit?
     /// The rest of the panel is open.
     @State private var valueMore = false
-    /// The card whose linking dot is under the pointer.
-    @State private var overHandle: UUID?
     /// The card being resized, by how much on screen.
     @State private var cardResize: (id: UUID, by: CGSize)?
     @State private var adding: AddPlace?
@@ -142,7 +140,7 @@ struct GraphView: View {
 
                 Group {
                     if store.selectedLink != nil {
-                        // the selected arrow's dots flow; nothing animates otherwise
+                        // light runs along the selected arrow; nothing animates otherwise
                         TimelineView(AnimationTimelineSchedule(minimumInterval: 1.0 / 30)) { tl in
                             edges(links: links, pos: pos, nodes: nodes,
                                   phase: CGFloat(tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000) * 0.9))
@@ -174,26 +172,11 @@ struct GraphView: View {
                 }
 
                 ForEach(nodes) { item in
-                    if showsHandle(item), let r = rect(item.uuid, pos: pos, nodes: nodes) {
-                        LinkHandle(tint: item.tint)
-                            .scaleEffect(max(0.55, min(zoom, 1)))
-                            // before .position, which fills the whole graph
-                            .onHover { h in
-                                if h { overHandle = item.uuid } else if overHandle == item.uuid { overHandle = nil }
-                            }
-                            .help("Glisse vers une carte pour les relier, ou dans le vide pour créer une carte reliée")
-                            .position(x: r.maxX, y: r.midY)
-                            .gesture(handleDrag(item.uuid, pos: pos, nodes: nodes))
-                            .zIndex(2)
-                    }
-                }
-
-                ForEach(nodes) { item in
                     if store.selection == item.uuid && renaming == nil && dragging == nil && !isLocked(item.uuid), let r = rect(item.uuid, pos: pos, nodes: nodes) {
                         let g = CardGrip.side(zoom)
-                        CardGrip(tint: item.tint, side: g)
+                        CardGrip(tint: item.tint, zoom: zoom)
                             .help("Glisse pour agrandir la carte, double-clic pour sa taille d'origine")
-                            .position(x: r.maxX - g / 2 - 3 * zoom, y: r.maxY - g / 2 - 3 * zoom)
+                            .position(x: r.maxX - g / 2, y: r.maxY - g / 2)
                             .gesture(gripDrag(item, pos: pos))
                             .simultaneousGesture(TapGesture(count: 2).onEnded { resetSize(item, pos: pos) })
                             .zIndex(2.5)
@@ -424,7 +407,8 @@ struct GraphView: View {
                         var p = Path()
                         p.move(to: start)
                         p.addCurve(to: lk.to, control1: CGPoint(x: start.x + 60, y: start.y), control2: CGPoint(x: lk.to.x - 60, y: lk.to.y))
-                        ctx.stroke(p, with: .color(HushTheme.accent), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [0.001, 7.5]))
+                        ctx.stroke(p, with: .linearGradient(Gradient(colors: [HushTheme.accent.opacity(0.3), HushTheme.accent]), startPoint: start, endPoint: lk.to),
+                                   style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
                         ctx.fill(Path(ellipseIn: CGRect(x: lk.to.x - 4, y: lk.to.y - 4, width: 8, height: 8)), with: .color(HushTheme.accent))
                     }
                 }
@@ -445,6 +429,7 @@ struct GraphView: View {
                   links: links.filter { $0.from == item.uuid || $0.to == item.uuid }.count,
                   renaming: renaming == item.uuid ? $renameText : nil,
                   faces: faces(item),
+                  inside: item.kind == .folder ? inside(item) : nil,
                   editValue: { name in
                       quickAdd = nil
                       renaming = nil
@@ -495,6 +480,23 @@ struct GraphView: View {
             .zIndex(store.selection == item.uuid || dragging?.0 == item.uuid ? 2 : 1)
     }
 
+    /// How many files a folder holds, in its own folders too, and what they weigh.
+    private func inside(_ folder: Item) -> FolderSum {
+        var sum = FolderSum(), seen: Set<UUID> = [], next = [folder.uuid]
+        let held = Dictionary(grouping: store.items.filter { $0.folder != nil }) { $0.folder! }
+        while let f = next.popLast() {
+            guard seen.insert(f).inserted else { continue }
+            for i in held[f] ?? [] {
+                if i.kind == .folder { next.append(i.uuid) }
+                if let file = i.file {
+                    sum.files += 1
+                    sum.bytes += file.size
+                }
+            }
+        }
+        return sum
+    }
+
     /// The size on the graph: given by hand, or the one the content asks for.
     private func cardSize(_ item: Item) -> CGSize {
         let base = store.current?.tree.cardSizes[item.uuid] ?? GraphCard.size(item, faces(item))
@@ -525,10 +527,6 @@ struct GraphView: View {
         store.resizeCard(item.uuid, saved, at: CGPoint(x: p.x + (new.width - old.width) / 2, y: p.y + (new.height - old.height) / 2))
     }
 
-    private func showsHandle(_ item: Item) -> Bool {
-        renaming != item.uuid && dragging == nil && (hovered == item.uuid || overHandle == item.uuid || linking?.from == item.uuid)
-    }
-
     private func faces(_ item: Item) -> [String: ValueFace] { store.current?.tree.faces[item.uuid] ?? [:] }
 
     /// Changes a detail, or the address of a link when there is no name; no value: removes it.
@@ -551,7 +549,7 @@ struct GraphView: View {
         }
         let list = store.itemHistory(item.uuid)
         for (now, before) in zip(list, list.dropFirst()) where value(now.1) != value(before.1) {
-            return .init(before: value(before.1), author: now.0.author, date: now.0.date)
+            return .init(before: value(before.1), author: now.0.signedBy, date: now.0.date)
         }
         return nil
     }
@@ -748,7 +746,7 @@ struct GraphView: View {
                            style: GraphMark.scaled(marker ? GraphMark.markerStyle : GraphMark.inkStyle, zoom))
             }
             if let f = framing {
-                let p = tool == .oval ? Path(ellipseIn: f) : Path(roundedRect: f, cornerRadius: 12 * zoom)
+                let p = tool == .oval ? Path(ellipseIn: f) : Path(roundedRect: f, cornerRadius: HushTheme.corner * zoom)
                 ctx.fill(p, with: .color(HushTheme.accent.opacity(0.07)))
                 ctx.stroke(p, with: .color(HushTheme.accent), lineWidth: 1.5)
             }
@@ -940,79 +938,124 @@ struct GraphView: View {
         nodes.first { $0.uuid != except && (rect($0.uuid, pos: pos, nodes: nodes)?.contains(s) ?? false) }?.uuid
     }
 
+    /// A soft curve between two cards, leaving and arriving square to their sides.
     struct EdgeGeometry {
         let start: CGPoint
-        let control: CGPoint
+        let control1: CGPoint
+        let control2: CGPoint
         let end: CGPoint
-        var mid: CGPoint {
-            CGPoint(x: 0.25 * start.x + 0.5 * control.x + 0.25 * end.x, y: 0.25 * start.y + 0.5 * control.y + 0.25 * end.y)
+        /// The plug, laid along the outline of the card where the line arrives.
+        let plug: [CGPoint]
+
+        func at(_ t: CGFloat) -> CGPoint {
+            let u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
+            return CGPoint(x: a * start.x + b * control1.x + c * control2.x + d * end.x,
+                           y: a * start.y + b * control1.y + c * control2.y + d * end.y)
+        }
+        /// Where the name sits: the middle, or nearer the arrival when another link comes back.
+        let name: CGFloat
+        var mid: CGPoint { at(name) }
+        var path: Path {
+            var p = Path()
+            p.move(to: start)
+            p.addCurve(to: end, control1: control1, control2: control2)
+            return p
         }
     }
 
-    /// From the border of one card to the border of the other; bent when two arrows go both ways.
+    /// Each end slides around its card to face the other one; side by side when two links go both ways.
     private func geometry(_ l: GraphLink, pos: [UUID: CGPoint], nodes: [Item], links: [GraphLink]) -> EdgeGeometry? {
         guard let a = rect(l.from, pos: pos, nodes: nodes), let b = rect(l.to, pos: pos, nodes: nodes) else { return nil }
-        let ca = CGPoint(x: a.midX, y: a.midY), cb = CGPoint(x: b.midX, y: b.midY)
-        let dx = cb.x - ca.x, dy = cb.y - ca.y
-        let len = max(1, hypot(dx, dy))
-        let bend: CGFloat = links.contains { $0.from == l.to && $0.to == l.from } ? 28 * zoom : 0
-        let control = CGPoint(x: (ca.x + cb.x) / 2 - dy / len * bend, y: (ca.y + cb.y) / 2 + dx / len * bend)
-        func exit(_ r: CGRect, from c: CGPoint, toward t: CGPoint, gap: CGFloat) -> CGPoint {
-            let vx = t.x - c.x, vy = t.y - c.y
-            let k = min((r.width / 2 + gap) / max(abs(vx), 0.001), (r.height / 2 + gap) / max(abs(vy), 0.001))
-            return CGPoint(x: c.x + vx * min(k, 1), y: c.y + vy * min(k, 1))
+        let dx = b.midX - a.midX, dy = b.midY - a.midY, len = max(1, hypot(dx, dy))
+        let aim = CGVector(dx: dx / len, dy: dy / len)
+        let both = links.contains { $0.from == l.to && $0.to == l.from }
+        // each link keeps to its own right, so the two never share a lane
+        let lane: CGFloat = both ? 9 * zoom : 0
+        func way(_ t: CGFloat) -> CGPoint {
+            CGPoint(x: a.midX + dx * t - aim.dy * lane, y: a.midY + dy * t + aim.dx * lane)
         }
-        return EdgeGeometry(start: exit(a, from: ca, toward: control, gap: 3 * zoom),
-                            control: control,
-                            end: exit(b, from: cb, toward: control, gap: 6 * zoom))
+
+        /// The nearest point of a card's outline, round corners included, and the way out from there.
+        func outline(_ p: CGPoint, _ r: CGRect) -> (point: CGPoint, out: CGVector, away: CGFloat) {
+            let corner = min(HushTheme.corner * zoom, r.width / 2, r.height / 2)
+            let q = CGPoint(x: max(r.minX + corner, min(r.maxX - corner, p.x)), y: max(r.minY + corner, min(r.maxY - corner, p.y)))
+            let vx = p.x - q.x, vy = p.y - q.y, d = hypot(vx, vy)
+            guard d > 0.001 else { return (p, .zero, -corner) }
+            return (CGPoint(x: q.x + vx / d * corner, y: q.y + vy / d * corner), CGVector(dx: vx / d, dy: vy / d), d - corner)
+        }
+        /// Where the way, followed from one end, comes out of the card.
+        func exit(_ r: CGRect, from end: CGFloat) -> CGFloat {
+            var low = end, high = 1 - end
+            for _ in 0..<20 {
+                let t = (low + high) / 2
+                if outline(way(t), r).away < 0 { low = t } else { high = t }
+            }
+            return high
+        }
+        let t = exit(a, from: 0), u = exit(b, from: 1)
+        // cards that overlap leave nothing between them
+        guard t < u else {
+            let p = way(0.5)
+            return EdgeGeometry(start: p, control1: p, control2: p, end: p, plug: [], name: 0.5)
+        }
+        let s = outline(way(t), a), e = outline(way(u), b)
+        let span = hypot(e.point.x - s.point.x, e.point.y - s.point.y)
+        // square to each outline, without ever reaching past the other card
+        let r1 = span / 2 * max(0.2, s.out.dx * aim.dx + s.out.dy * aim.dy)
+        let r2 = span / 2 * max(0.2, -e.out.dx * aim.dx - e.out.dy * aim.dy)
+        let half = 5 * min(max(zoom, 0.6), 1.3)
+        let plug = (-4...4).map { i -> CGPoint in
+            let d = half * CGFloat(i) / 4
+            return outline(CGPoint(x: e.point.x - e.out.dy * d, y: e.point.y + e.out.dx * d), b).point
+        }
+        return EdgeGeometry(start: s.point,
+                            control1: CGPoint(x: s.point.x + s.out.dx * r1, y: s.point.y + s.out.dy * r1),
+                            control2: CGPoint(x: e.point.x + e.out.dx * r2, y: e.point.y + e.out.dy * r2),
+                            end: e.point, plug: plug, name: both ? 0.68 : 0.5)
     }
 
     struct EdgeStyle {
         let from: Color
         let to: Color
         let opacity: Double
+        /// In the cards' colours, with a halo; otherwise white.
         let active: Bool
-        let flowing: Bool
     }
 
-    /// Dotted, coloured from one card's tint to the other's. Brighter around what is selected.
+    /// White light; the cards' own colours around what is selected.
     private func edgeStyle(_ l: GraphLink, nodes: [Item]) -> EdgeStyle {
         let a = nodes.first { $0.uuid == l.from }?.tint ?? HushTheme.accent
         let b = nodes.first { $0.uuid == l.to }?.tint ?? HushTheme.accent
-        if !isLit(l) { return EdgeStyle(from: a, to: b, opacity: 0.08, active: false, flowing: false) }
-        if store.selectedLink == l { return EdgeStyle(from: a, to: b, opacity: 1, active: true, flowing: true) }
-        if let s = store.selection, s == l.from || s == l.to {
-            return EdgeStyle(from: a, to: b, opacity: 0.95, active: true, flowing: true)
-        }
+        if !isLit(l) { return EdgeStyle(from: a, to: b, opacity: 0.08, active: false) }
+        if store.selectedLink == l { return EdgeStyle(from: a, to: b, opacity: 1, active: true) }
+        if let s = store.selection, s == l.from || s == l.to { return EdgeStyle(from: a, to: b, opacity: 0.9, active: true) }
         let dim = store.selection != nil || store.selectedLink != nil
-        return EdgeStyle(from: a, to: b, opacity: dim ? 0.3 : 0.85, active: false, flowing: false)
+        return EdgeStyle(from: a, to: b, opacity: dim ? 0.35 : 0.85, active: false)
     }
 
+    /// Dark where it leaves, brighter all the way to a small plug on the card where it arrives.
     private func drawEdge(_ ctx: GraphicsContext, _ g: EdgeGeometry, style: EdgeStyle, phase: CGFloat) {
-        var path = Path()
-        path.move(to: g.start)
-        path.addQuadCurve(to: g.end, control: g.control)
-        let shade = GraphicsContext.Shading.linearGradient(
-            Gradient(colors: [style.from.opacity(style.opacity), style.to.opacity(style.opacity)]),
-            startPoint: g.start, endPoint: g.end)
-
+        guard g.start != g.end else { return }
+        let k = min(max(zoom, 0.6), 1.3)
+        let path = g.path
+        let from = style.active ? style.from : .white, to = style.active ? style.to : .white
         if style.active {
-            // a soft halo under the dots
-            ctx.stroke(path, with: .linearGradient(Gradient(colors: [style.from.opacity(0.14), style.to.opacity(0.14)]), startPoint: g.start, endPoint: g.end),
-                       style: StrokeStyle(lineWidth: 9 * min(zoom, 1.2), lineCap: .round))
+            ctx.stroke(path, with: .linearGradient(Gradient(colors: [from.opacity(0.03), to.opacity(0.2)]), startPoint: g.start, endPoint: g.end),
+                       style: StrokeStyle(lineWidth: 8 * k, lineCap: .round))
         }
-        let dot = (style.active ? 2.8 : 2.3) * min(max(zoom, 0.6), 1.3)
-        ctx.stroke(path, with: shade,
-                   style: StrokeStyle(lineWidth: dot, lineCap: .round, dash: [0.001, dot * 3.2], dashPhase: style.flowing ? -phase * dot * 3.2 : 0))
+        ctx.stroke(path, with: .linearGradient(Gradient(colors: [from.opacity(style.opacity * (style.active ? 0.35 : 0.2)), to.opacity(style.opacity)]), startPoint: g.start, endPoint: g.end),
+                   style: StrokeStyle(lineWidth: (style.active ? 1.8 : 1.4) * k, lineCap: .round))
 
-        // ports: an open ring where it leaves, a full dot where it arrives
-        let r1: CGFloat = 3.6 * min(max(zoom, 0.6), 1.3), r2: CGFloat = 4.2 * min(max(zoom, 0.6), 1.3)
-        let ring = Path(ellipseIn: CGRect(x: g.start.x - r1, y: g.start.y - r1, width: 2 * r1, height: 2 * r1))
-        ctx.fill(ring, with: .color(.black))
-        ctx.stroke(ring, with: .color(style.from.opacity(style.opacity)), lineWidth: 1.4)
-        let end = Path(ellipseIn: CGRect(x: g.end.x - r2, y: g.end.y - r2, width: 2 * r2, height: 2 * r2))
-        ctx.fill(end, with: .color(style.to.opacity(style.opacity)))
-        ctx.stroke(end, with: .color(.black), lineWidth: 1.5)
+        // the card covers the half of the plug that is inside it
+        var plug = Path()
+        plug.addLines(g.plug)
+        ctx.stroke(plug, with: .color(to.opacity(style.opacity)), style: StrokeStyle(lineWidth: 7 * k, lineCap: .round, lineJoin: .round))
+
+        if phase != 0 && style.active {
+            // light runs along the selected link
+            let gap = 16 * k
+            ctx.stroke(path, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 2.4 * k, lineCap: .round, dash: [0.001, gap], dashPhase: -phase * gap))
+        }
     }
 
     private func hitLink(_ s: CGPoint, links: [GraphLink], pos: [UUID: CGPoint], nodes: [Item]) -> GraphLink? {
@@ -1022,8 +1065,7 @@ struct GraphView: View {
             var prev = g.start
             for i in 1...24 {
                 let t = CGFloat(i) / 24
-                let p = CGPoint(x: (1 - t) * (1 - t) * g.start.x + 2 * (1 - t) * t * g.control.x + t * t * g.end.x,
-                                y: (1 - t) * (1 - t) * g.start.y + 2 * (1 - t) * t * g.control.y + t * t * g.end.y)
+                let p = g.at(t)
                 let d = distance(s, prev, p)
                 if d < 7 && d < (best?.1 ?? .infinity) { best = (l, d) }
                 prev = p
@@ -1075,12 +1117,6 @@ struct GraphView: View {
                     store.move(item.uuid, to: CGPoint(x: p.x + v.translation.width / zoom, y: p.y + v.translation.height / zoom))
                 }
             }
-    }
-
-    private func handleDrag(_ id: UUID, pos: [UUID: CGPoint], nodes: [Item]) -> some Gesture {
-        DragGesture(minimumDistance: 1, coordinateSpace: .named("graph"))
-            .onChanged { v in linking = (id, v.location) }
-            .onEnded { v in finishLink(at: v.location, pos: pos, nodes: nodes) }
     }
 
     /// On a card: link and select the arrow to name it. In the void: a new card, already linked.
@@ -1568,6 +1604,11 @@ struct QuickAddRequest: Equatable {
     let linkFrom: UUID?
 }
 
+struct FolderSum {
+    var files = 0
+    var bytes: UInt64 = 0
+}
+
 struct GraphCard: View {
     let item: Item
     let size: CGSize
@@ -1580,6 +1621,8 @@ struct GraphCard: View {
     let links: Int
     let renaming: Binding<String>?
     let faces: [String: ValueFace]
+    /// What a folder holds.
+    let inside: FolderSum?
     /// A click on a value: the detail's name, none for the link.
     let editValue: (String?) -> Void
     let showAll: () -> Void
@@ -1636,6 +1679,7 @@ struct GraphCard: View {
             let h = head + lines + (item.preview == nil ? 0 : 40) + foot
             return CGSize(width: 220, height: h)
         }
+        if item.hasPicture { return CGSize(width: width, height: 148) }
         var h: CGFloat = 24 + 36
         if item.preview != nil { h += 8 + 30 }
         if item.caption != nil { h += 8 + 15 }
@@ -1644,7 +1688,13 @@ struct GraphCard: View {
 
     @ViewBuilder
     var body: some View {
-        if item.kind == .entity { entityCard } else { plainCard }
+        if item.kind == .entity {
+            entityCard
+        } else if item.hasPicture {
+            FileFaceReader(item: item) { fileCard($0) }
+        } else {
+            plainCard
+        }
     }
 
     @ViewBuilder
@@ -1689,7 +1739,7 @@ struct GraphCard: View {
 
     private var entityCard: some View {
         let tint = item.tint
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous)
         let rows = Self.rows(item, faces)
         let hidden = faces.values.filter { $0.hidden == true }.count
         return VStack(spacing: 0) {
@@ -1702,7 +1752,7 @@ struct GraphCard: View {
                     }
                 }
                     .frame(width: 25, height: 25)
-                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.15)))
+                    .background(Circle().fill(tint.opacity(0.15)))
                 VStack(alignment: .leading, spacing: 1.5) {
                     name(size: 11.5, weight: .bold)
                     Text(item.shownType)
@@ -1760,9 +1810,9 @@ struct GraphCard: View {
             .overlay(alignment: .top) { rule(inset: 0) }
         }
         .frame(width: size.width, height: size.height)
-        .background(Color(hex: "#08090B"))
+        .background(HushTheme.window)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(tint.opacity(selected || target ? 1 : (hovered ? 0.65 : 0.38)),
+        .overlay(shape.strokeBorder(selected || target ? tint : (hovered ? tint.opacity(0.65) : HushTheme.edge),
                                     style: StrokeStyle(lineWidth: selected || target ? 1.5 : 1, dash: target ? [5, 4] : [])))
         .shadow(color: selected || target ? tint.opacity(0.3) : .clear, radius: 16)
         .scaleEffect(target ? 1.03 : 1)
@@ -1796,14 +1846,61 @@ struct GraphCard: View {
         .overlay(alignment: .top) { rule(inset: 11) }
     }
 
+    /// The size, then the format and the pages or the length; for a folder, what it holds.
+    private func weight(_ face: FileFace?) -> String {
+        if let inside { return inside.files == 0 ? tr("Aucun fichier") : tr("\(inside.files) fichiers") + " · " + inside.bytes.humanSize }
+        return [item.caption, face?.note].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// A large picture with the name under it; beside it when the card was made low.
+    private func fileCard(_ face: FileFace?) -> some View {
+        let tint = item.tint
+        let shape = RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous)
+        let inner = RoundedRectangle(cornerRadius: HushTheme.corner - 6, style: .continuous)
+        let low = size.height < 112
+        let layout = low ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            FilePicture(item: item, face: face)
+                .frame(width: low ? size.height - 12 : size.width - 12, height: low ? size.height - 12 : size.height - 6 - 48)
+                .clipShape(inner)
+                .overlay(inner.strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
+                .padding(low ? .leading : .top, 6)
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2.5) {
+                    name(size: 12.5, weight: .semibold).truncationMode(.middle)
+                    Text(verbatim: weight(face))
+                        .font(.system(size: 10.5))
+                        .foregroundColor(HushTheme.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                marks
+            }
+            .padding(.horizontal, low ? 10 : 13)
+            .frame(maxWidth: .infinity)
+            .frame(height: low ? size.height : 48)
+        }
+        .frame(width: size.width, height: size.height)
+        .background(shape.fill(HushTheme.window))
+        .overlay(shape.strokeBorder(selected || target ? tint : (hovered ? tint.opacity(0.65) : HushTheme.edge),
+                                    style: StrokeStyle(lineWidth: selected || target ? 1.5 : 1, dash: target ? [5, 4] : [])))
+        .shadow(color: selected || target ? tint.opacity(0.3) : .clear, radius: 16)
+        .scaleEffect(target ? 1.03 : 1)
+        .animation(HushMotion.snap, value: selected)
+        .animation(HushMotion.snap, value: hovered)
+        .animation(HushMotion.snap, value: target)
+        .contentShape(shape)
+    }
+
     private var plainCard: some View {
         let tint = item.tint
+        let shape = RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    Circle()
                         .fill(LinearGradient(colors: [tint.opacity(0.26), tint.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    Circle()
                         .strokeBorder(tint.opacity(0.35), lineWidth: 0.75)
                     Image(systemName: item.symbol)
                         .font(.system(size: 14, weight: .semibold))
@@ -1841,30 +1938,16 @@ struct GraphCard: View {
         }
         .padding(12)
         .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(hex: "#15171C"), Color(hex: "#0B0C10")], startPoint: .top, endPoint: .bottom))
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(RadialGradient(colors: [tint.opacity(selected ? 0.2 : 0.11), .clear], center: .topLeading, startRadius: 0, endRadius: 170))
-            }
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(target ? tint : (selected ? tint.opacity(0.95) : (hovered ? Color.white.opacity(0.22) : .clear)),
-                              style: StrokeStyle(lineWidth: selected || target ? 1.5 : 1, dash: target ? [5, 4] : []))
-        )
+        .background(shape.fill(HushTheme.window))
+        .overlay(shape.strokeBorder(selected || target ? tint : (hovered ? tint.opacity(0.65) : HushTheme.edge),
+                                    style: StrokeStyle(lineWidth: selected || target ? 1.5 : 1, dash: target ? [5, 4] : [])))
         .shadow(color: .black.opacity(0.65), radius: 14, y: 8)
         .shadow(color: selected || target ? tint.opacity(0.35) : .clear, radius: 20)
         .scaleEffect(target ? 1.03 : 1)
         .animation(HushMotion.snap, value: selected)
         .animation(HushMotion.snap, value: hovered)
         .animation(HushMotion.snap, value: target)
-        .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .contentShape(shape)
     }
 }
 
@@ -2056,8 +2139,7 @@ struct ValuePanel: View {
             .frame(height: 49)
         }
         .frame(width: Self.width)
-        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Color(hex: "#08090B")))
-        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .floatingPanel()
         .shadow(color: .black.opacity(0.6), radius: 16, y: 8)
         .contentShape(Rectangle())
         .onTapGesture {}
@@ -2177,45 +2259,32 @@ struct NodesIcon: Shape {
     }
 }
 
-/// The slanted lines at the bottom right of a card, to make it larger.
+/// Two arcs that follow the bottom right corner of a card, to make it larger.
 private struct CardGrip: View {
     let tint: Color
-    let side: CGFloat
-    /// It follows the zoom, like the card.
-    static func side(_ zoom: CGFloat) -> CGFloat { min(max(8.5 * zoom, 5), 13) }
+    let zoom: CGFloat
+    /// The square it takes in the corner; big enough to be caught when the card is small.
+    static func side(_ zoom: CGFloat) -> CGFloat { max(HushTheme.corner * zoom, 16) }
     @State private var hover = false
 
     var body: some View {
+        let side = Self.side(zoom), corner = HushTheme.corner * zoom, gap = min(max(4 * zoom, 2.5), 6)
         Path { p in
-            for k in [0, side / 3, side * 2 / 3] {
-                p.move(to: CGPoint(x: side, y: k))
-                p.addLine(to: CGPoint(x: k, y: side))
+            // the same centre as the card's own corner
+            let c = CGPoint(x: side - corner, y: side - corner)
+            for (i, spread) in [30.0, 24.0].enumerated() {
+                let r = corner - gap * CGFloat(i + 1)
+                guard r > 1 else { continue }
+                let from = Angle.degrees(45 - spread)
+                p.move(to: CGPoint(x: c.x + r * cos(from.radians), y: c.y + r * sin(from.radians)))
+                p.addArc(center: c, radius: r, startAngle: from, endAngle: .degrees(45 + spread), clockwise: false)
             }
         }
-        .stroke(hover ? tint : HushTheme.secondary, style: StrokeStyle(lineWidth: max(0.6, side * 0.09), lineCap: .round))
+        .stroke(hover ? tint : HushTheme.secondary, style: StrokeStyle(lineWidth: min(max(1.1 * zoom, 0.8), 1.6), lineCap: .round))
         .frame(width: side, height: side)
-        .frame(width: 18, height: 18)
         .contentShape(Rectangle())
         .pointerStyle(.frameResize(position: .bottomTrailing))
         .onHover { hover = $0 }
-    }
-}
-
-private struct LinkHandle: View {
-    let tint: Color
-    @State private var hover = false
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Color.black)
-            Circle().strokeBorder(tint, lineWidth: 1.5)
-            Circle().fill(tint).frame(width: hover ? 8 : 5, height: hover ? 8 : 5)
-        }
-        .frame(width: 16, height: 16)
-        .frame(width: 28, height: 28)
-        .contentShape(Circle())
-        .onHover { hover = $0 }
-        .animation(HushMotion.snap, value: hover)
     }
 }
 
@@ -2230,10 +2299,12 @@ private struct EdgeLabel: View {
     var body: some View {
         Group {
             if label.isEmpty {
+                // nothing on a plain line until the pointer comes
                 Circle()
-                    .fill(Color.black)
-                    .overlay(Circle().strokeBorder(selected ? HushTheme.text : Color.white.opacity(hover ? 0.6 : 0.3), lineWidth: 1))
-                    .frame(width: hover || selected ? 10 : 7, height: hover || selected ? 10 : 7)
+                    .fill(HushTheme.window)
+                    .overlay(Circle().strokeBorder(selected ? accent : HushTheme.text, lineWidth: 1.2))
+                    .frame(width: 9, height: 9)
+                    .opacity(hover || selected ? 1 : 0)
                     .frame(width: 20, height: 20)
             } else {
                 Text(label)
@@ -2242,8 +2313,9 @@ private struct EdgeLabel: View {
                     .lineLimit(1)
                     .padding(.horizontal, 9)
                     .frame(height: 21)
-                    .background(Capsule().fill(Color(hex: "#0D0E12")))
-                    .overlay(Capsule().strokeBorder(selected ? accent : Color.white.opacity(hover ? 0.22 : 0.12), lineWidth: selected ? 1.2 : 0.75))
+                    .background(Capsule().fill(HushTheme.window))
+                    // the name sits in the line; an outline only when it is pointed at or selected
+                    .overlay(Capsule().strokeBorder(selected ? accent : HushTheme.edge, lineWidth: 1).opacity(hover || selected ? 1 : 0))
             }
         }
         .contentShape(Rectangle())
@@ -2307,8 +2379,7 @@ private struct QuickAddPanel: View {
         }
         .padding(12)
         .frame(width: 260)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: "#101115")))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
+        .floatingPanel()
         .shadow(color: .black.opacity(0.7), radius: 24, y: 10)
         .onAppear { focus = true }
     }
@@ -2421,7 +2492,7 @@ private struct GraphZoomBar: View {
             GraphBarButton(symbol: "minus", help: tr("Réduire")) { scale(1 / 1.2) }
             Button { scale(nil) } label: {
                 Text(verbatim: "\(Int((zoom * 100).rounded()))%").font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .foregroundColor(HushTheme.text).frame(width: 46, height: 28).contentShape(Rectangle())
+                    .foregroundColor(HushTheme.text).frame(width: 46, height: 30).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Revenir à 100 %")
@@ -2476,8 +2547,7 @@ private struct GraphFindBar: View {
         }
         .padding(.leading, 13).padding(.trailing, 7)
         .frame(width: 440, height: 42)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: "#0B0C0F")))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .floating(Capsule())
         .contentShape(Rectangle())
         .onTapGesture {}
         .onAppear { DispatchQueue.main.async { focus = true } }
@@ -2522,8 +2592,7 @@ private struct GraphUndoBar: View {
 private struct GraphBar: ViewModifier {
     func body(content: Content) -> some View {
         content.padding(4)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(hex: "#0B0C0F")))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+            .floating(Capsule())
     }
 }
 
@@ -2541,8 +2610,8 @@ private struct GraphBarButton: View {
                 if symbol.isEmpty { FindIcon() } else { Image(systemName: symbol).font(.system(size: 13, weight: .medium)) }
             }
             .foregroundColor(on ? HushTheme.accent : HushTheme.text.opacity(enabled ? 1 : 0.35))
-            .frame(width: 30, height: 28)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .frame(width: 30, height: 30)
+            .background(Circle()
                 .fill(on ? HushTheme.accent.opacity(0.16) : Color.white.opacity(hover && enabled ? 0.08 : 0)))
             .contentShape(Rectangle())
         }

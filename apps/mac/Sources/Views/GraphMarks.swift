@@ -241,15 +241,15 @@ struct MarkView: View {
                 .stroke(mark.tint.opacity(0.38), style: GraphMark.scaled(GraphMark.markerStyle, zoom))
                 .shadow(color: selected ? HushTheme.accent : .clear, radius: 4)
         case .box:
-            shape(RoundedRectangle(cornerRadius: 10 * zoom, style: .continuous))
+            shape(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous))
         case .oval:
             shape(Ellipse())
         case .size, .faces, .flags, .report:
             EmptyView()
         case .picture:
             MarkPicture(item: mark.item)
-                .clipShape(RoundedRectangle(cornerRadius: 8 * zoom, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8 * zoom, style: .continuous)
+                .clipShape(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous)
                     .strokeBorder(selected ? HushTheme.accent : Color.white.opacity(0.14), lineWidth: selected ? 1.5 : 1))
         case .label:
             words(size: GraphMark.fontSize, weight: .medium, color: mark.tint)
@@ -260,10 +260,10 @@ struct MarkView: View {
             words(size: 13, weight: .regular, color: HushTheme.text)
                 .padding(12 * zoom)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 10 * zoom, style: .continuous).fill(Color(hex: "#0D0E12")))
-                .background(RoundedRectangle(cornerRadius: 10 * zoom, style: .continuous).fill(.black))
-                .overlay(RoundedRectangle(cornerRadius: 10 * zoom, style: .continuous).fill(mark.tint.opacity(0.14)).allowsHitTesting(false))
-                .overlay(RoundedRectangle(cornerRadius: 10 * zoom, style: .continuous)
+                .background(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous).fill(Color(hex: "#0D0E12")))
+                .background(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous).fill(.black))
+                .overlay(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous).fill(mark.tint.opacity(0.14)).allowsHitTesting(false))
+                .overlay(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous)
                     .strokeBorder(mark.tint.opacity(selected ? 1 : 0.45), lineWidth: selected ? 1.5 : 1))
                 .clipped()
         case .area:
@@ -271,8 +271,8 @@ struct MarkView: View {
                 .lineLimit(1)
                 .padding(.horizontal, 10 * zoom).padding(.vertical, 7 * zoom)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 12 * zoom, style: .continuous).fill(mark.tint.opacity(0.05)))
-                .overlay(RoundedRectangle(cornerRadius: 12 * zoom, style: .continuous)
+                .background(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous).fill(mark.tint.opacity(0.05)))
+                .overlay(RoundedRectangle(cornerRadius: HushTheme.corner * zoom, style: .continuous)
                     .strokeBorder(selected ? HushTheme.accent : mark.tint.opacity(0.5), lineWidth: selected ? 1.5 : 1))
         }
     }
@@ -355,8 +355,7 @@ struct GraphToolbar: View {
         }
         .padding(6)
         .frame(width: 230)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: "#0B0C0F")))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .floatingPanel()
         .shadow(color: .black.opacity(0.6), radius: 14, y: 6)
     }
 
@@ -369,8 +368,7 @@ struct GraphToolbar: View {
             GraphToolButton(on: open || GraphTool.more.contains(tool), help: tr("Ajouter au graphe"), action: { open.toggle() }) { Image(systemName: "plus") }
         }
         .padding(5)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(hex: "#0B0C0F")))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+        .floating(Capsule())
         .shadow(color: .black.opacity(0.6), radius: 12, y: 5)
     }
 
@@ -462,7 +460,7 @@ private struct GraphToolButton<Icon: View>: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundColor(on ? .white : HushTheme.body)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .background(Circle()
                     .fill(on ? HushTheme.accent : Color.white.opacity(hover ? 0.08 : 0)))
                 .contentShape(Rectangle())
         }

@@ -8,6 +8,7 @@
     "one": "%lld enquête.",
     "other": "%lld enquêtes."
   },
+  "%lld pages": {"one": "%lld page", "other": "%lld pages"},
   "%lld fichiers": {"one": "%lld fichier", "other": "%lld fichiers"},
   "%lld heures": {"one": "%lld heure", "other": "%lld heures"},
   "%lld jours": {"one": "%lld jour", "other": "%lld jours"},

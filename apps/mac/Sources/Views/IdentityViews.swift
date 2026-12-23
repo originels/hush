@@ -37,28 +37,39 @@ struct IdentityCard: View {
         HushCard(padding: 16) {
             HushLabel("Ton identité")
             if let id = store.identity {
-                HStack(spacing: 8) {
-                    Image(systemName: "person.crop.circle.badge.checkmark")
-                        .font(.system(size: 20)).foregroundColor(HushTheme.accent)
+                HStack(spacing: 14) {
+                    ProfilePhotoButton(size: 56)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(id.name) · \(id.fingerprint)")
+                        Pseudo.text(id.handle).textSelection(.enabled)
                             .font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
                         Text(id.fingerprintLong)
                             .font(.system(size: 11, design: .monospaced)).foregroundColor(HushTheme.secondary)
                             .textSelection(.enabled)
                     }
                 }
-                Text("Chaque version que tu écris est signée avec une clé créée sur ce Mac et gardée dans le coffre. Les autres membres voient ton nom suivi de ces 4 caractères ; pour être sûrs que c'est toi, comparez l'empreinte complète de vive voix.")
+                HStack(spacing: 8) {
+                    Button(store.photo == nil ? tr("Choisir une photo") : tr("Changer la photo")) { store.choosePhoto() }
+                        .buttonStyle(HushButtonStyle())
+                    if store.photo != nil {
+                        Button(tr("Retirer la photo")) { store.setPhoto(nil) }.buttonStyle(HushButtonStyle())
+                    }
+                }
+                Text("Ta photo reste dans ce coffre : les autres membres ne la voient pas.")
+                    .font(.system(size: 11)).foregroundColor(HushTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Les 4 caractères après # viennent de ta clé secrète, créée sur ce Mac et gardée dans ce coffre : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque enquête, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes enquêtes entre elles.")
                     .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    HushField(placeholder: "Ton nom", text: $name)
+                    HushField(placeholder: "Ton pseudo", text: $name)
                         .onSubmit(save)
-                    Button("Changer le nom", action: save)
+                    Text(verbatim: "#" + id.fingerprint)
+                        .font(.system(size: 13, weight: .medium, design: .monospaced)).foregroundColor(HushTheme.muted)
+                    Button("Changer le pseudo", action: save)
                         .buttonStyle(HushButtonStyle())
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || name == id.name)
                 }
-                Text("Changer de nom garde la même clé : tes anciennes versions restent à toi.")
+                Text("Changer de pseudo garde la même clé : les 4 caractères ne changent pas et tes anciennes versions restent à toi.")
                     .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                 if store.meta?.encrypted == false {
                     Text("Ce coffre n'est pas chiffré : quelqu'un qui copie le fichier pourrait aussi copier ta clé et signer à ta place.")

@@ -35,21 +35,23 @@ enum PreviewContent {
 @MainActor
 final class PreviewCache {
     static let shared = PreviewCache()
-    private final class Box { let thumb: NSImage?; let snippet: String?; init(_ t: NSImage?, _ s: String?) { thumb = t; snippet = s } }
-    private let thumbs = NSCache<NSString, Box>()
+    private final class Box { let face: FileFace; init(_ f: FileFace) { face = f } }
+    private let faces = NSCache<NSString, Box>()
 
-    init() { thumbs.countLimit = 400 }
-
-    func thumbnail(_ sha: String) -> (NSImage?, String?)? {
-        thumbs.object(forKey: sha as NSString).map { ($0.thumb, $0.snippet) }
+    init() {
+        faces.countLimit = 400
+        faces.totalCostLimit = 160 << 20
     }
 
-    func store(_ sha: String, thumb: NSImage?, snippet: String?) {
-        thumbs.setObject(Box(thumb, snippet), forKey: sha as NSString)
+    func face(_ sha: String) -> FileFace? { faces.object(forKey: sha as NSString)?.face }
+
+    func store(_ sha: String, _ face: FileFace) {
+        let size = face.picture?.size ?? .zero
+        faces.setObject(Box(face), forKey: sha as NSString, cost: Int(size.width * size.height * 4))
     }
 
     /// Forgets everything, when the vault is locked or closed.
-    func clear() { thumbs.removeAllObjects() }
+    func clear() { faces.removeAllObjects() }
 }
 
 extension VaultStore {
@@ -79,85 +81,16 @@ extension VaultStore {
     }
 }
 
-/// Shrinks an image so the grid keeps little in memory.
-private func scaled(_ image: NSImage, to side: CGFloat) -> NSImage {
-    let s = image.size
-    guard s.width > 0, s.height > 0 else { return image }
-    let k = min(1, side / max(s.width, s.height))
-    let size = NSSize(width: s.width * k, height: s.height * k)
-    return NSImage(size: size, flipped: false) { rect in
-        image.draw(in: rect)
-        return true
-    }
-}
-
 // MARK: - Thumbnail in the grid
 
-/// The top of a file tile: the picture, the first page or the first lines, read as soon as it shows.
+/// The top of a file tile, the same picture as on the graph.
 struct FileThumbnail: View {
-    @EnvironmentObject var store: VaultStore
     let item: Item
-    @State private var thumb: NSImage?
-    @State private var snippet: String?
-    @State private var loaded = false
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.03))
-            if let thumb {
-                Image(nsImage: thumb)
-                    .resizable()
-                    .aspectRatio(contentMode: item.file.map(PreviewKind.init) == .pdf ? .fit : .fill)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-            } else if let snippet {
-                Text(snippet)
-                    .font(.system(size: 8.5, design: .monospaced))
-                    .foregroundColor(HushTheme.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(8)
-                    .clipped()
-            } else {
-                VStack(spacing: 4) {
-                    Image(systemName: item.kind == .image ? "photo.fill" : "doc.fill")
-                        .font(.system(size: 24))
-                        .foregroundColor(item.kind == .image ? HushTheme.accent : HushTheme.secondary)
-                    if let ext = item.file.map({ ($0.name as NSString).pathExtension.uppercased() }), !ext.isEmpty {
-                        Text(ext).font(.system(size: 9.5, weight: .bold)).foregroundColor(HushTheme.muted)
-                    }
-                }
-            }
-        }
-        .frame(height: 104)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .task(id: item.file?.sha256) { await load() }
-    }
-
-    private func load() async {
-        guard let f = item.file else { return }
-        if let cached = PreviewCache.shared.thumbnail(f.sha256) {
-            (thumb, snippet) = cached
-            return
-        }
-        var t: NSImage?
-        var s: String?
-        switch PreviewKind(f) {
-        case .image:
-            if let d = await store.fileData(item, max: 40 << 20), let img = NSImage(data: d) { t = scaled(img, to: 360) }
-        case .pdf:
-            if let d = await store.fileData(item, max: 40 << 20), let page = PDFDocument(data: d)?.page(at: 0) {
-                t = page.thumbnail(of: NSSize(width: 360, height: 360), for: .mediaBox)
-            }
-        case .text:
-            if let d = await store.fileData(item, max: 2 << 20) {
-                s = String(decoding: d.prefix(1200), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).prefix(14).joined(separator: "\n")
-            }
-        case .none:
-            break
-        }
-        PreviewCache.shared.store(f.sha256, thumb: t, snippet: s)
-        thumb = t
-        snippet = s
+        FileFaceReader(item: item) { FilePicture(item: item, face: $0) }
+            .frame(height: 104)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 

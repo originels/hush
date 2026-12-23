@@ -7,6 +7,11 @@ extension VaultStore {
     /// The investigation shown, on its own page or on Files, Members…
     var shownInvestigation: UUID? { current?.tree.uuid }
 
+    /// Who one is here: in an investigation, the name and key used there; the vault's otherwise.
+    var myHandle: String {
+        (shownInvestigation == nil ? nil : membersData?.me)?.handle ?? identity?.handle ?? author
+    }
+
     func loadMembers() {
         guard let h = handle, let inv = shownInvestigation else {
             membersData = nil
@@ -32,7 +37,7 @@ extension VaultStore {
         let alerts: [AlertInfo] = ((try? h.get("alerts")) ?? [AlertInfo]()).filter { $0.investigation == inv }
         guard requests != d.requests || alerts != d.alerts else { return }
         if requests.count > d.requests.count, let r = requests.last {
-            syncNote = tr("\(r.name) attend en salle d'attente.")
+            syncNote = tr("\(r.handle) attend en salle d'attente.")
         }
         d.requests = requests
         d.alerts = alerts

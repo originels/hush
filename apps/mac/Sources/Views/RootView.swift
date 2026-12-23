@@ -24,7 +24,7 @@ struct RootView: View {
 struct MainWindow: View {
     @EnvironmentObject var store: VaultStore
     private let place = SidebarPlace()
-    @State private var panel = false
+    @State private var panel: SidebarPanel?
 
     var body: some View {
         ZStack(alignment: place.side.alignment) {
@@ -44,9 +44,9 @@ struct MainWindow: View {
             // the home page is the list of investigations, full width, without the sidebar
             if store.page != .home {
                 // a click anywhere else closes the sidebar's panel
-                if panel {
+                if panel != nil {
                     Color.clear.contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 0).onEnded { _ in panel = false })
+                        .gesture(DragGesture(minimumDistance: 0).onEnded { _ in panel = nil })
                         .zIndex(0.5)
                 }
                 Sidebar(panel: $panel)

@@ -118,7 +118,7 @@ struct MembersPage: View {
         ForEach(d.view.pending) { p in
             let mineToApprove = isAdmin(d) && p.byKey != d.view.myKey
             banner(color: HushTheme.amber, symbol: "person.2.slash",
-                   title: "\(p.by) veut exclure \(p.name)",
+                   title: "\(Pseudo.tagged(p.by, p.byKey)) veut exclure \(Pseudo.tagged(p.name, p.key))",
                    text: "Il faut l'accord d'un second admin ou du propriétaire.") {
                 if mineToApprove {
                     Button("Accepter l'exclusion") { store.approve(p.decision) }
@@ -178,7 +178,7 @@ struct MembersPage: View {
                 row {
                     avatar(r.name, color: HushTheme.amber)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(r.name) · \(Fingerprint.short(r.key))")
+                        Pseudo.text(r.handle)
                             .font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
                         Text("par « \(linkName(r.link, d)) » · \(r.at.formatted(date: .abbreviated, time: .shortened))")
                             .font(.system(size: 11)).foregroundColor(HushTheme.muted)
@@ -219,10 +219,14 @@ struct MembersPage: View {
 
     private func memberRow(_ m: MemberInfo, _ d: MembersPageData) -> some View {
         row {
-            avatar(m.name, color: m.me ? HushTheme.accent : HushTheme.amber)
+            if m.me, store.photo != nil {
+                ProfilePhoto(size: 34)
+            } else {
+                avatar(m.name, color: m.me ? HushTheme.accent : HushTheme.amber)
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text("\(m.name) · \(m.fingerprint)")
+                    Pseudo.text(m.handle)
                         .font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
                     if m.me {
                         Text("toi").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.onPrimary)
@@ -290,19 +294,19 @@ struct MembersPage: View {
                             }
                         }
                         Button("Transmettre l'enquête…") {
-                            confirm = Confirm(title: tr("Transmettre l'enquête à \(m.name) ?"),
-                                              message: tr("\(m.name) devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre l'enquête."),
+                            confirm = Confirm(title: tr("Transmettre l'enquête à \(m.handle) ?"),
+                                              message: tr("\(m.handle) devient propriétaire. Tu restes admin ; seul le nouveau propriétaire pourra te rendre l'enquête."),
                                               button: tr("Transmettre")) { store.transfer(m.key) }
                         }
                     }
                 }
                 if exclude {
                     Divider()
-                    Button("Exclure \(m.name)…", role: .destructive) {
-                        confirm = Confirm(title: tr("Exclure \(m.name) ?"),
+                    Button("Exclure \(m.handle)…", role: .destructive) {
+                        confirm = Confirm(title: tr("Exclure \(m.handle) ?"),
                                           message: d.view.twoAdmins && !isOwner(d) && (m.role ?? .reader) >= .writer
-                                              ? tr("Un second admin devra l'accepter. \(m.name) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.")
-                                              : tr("\(m.name) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé."),
+                                              ? tr("Un second admin devra l'accepter. \(m.handle) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.")
+                                              : tr("\(m.handle) garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé."),
                                           button: tr("Exclure")) { store.exclude(m.key) }
                     }
                 }
@@ -445,7 +449,7 @@ struct MembersPage: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Successeur").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
                     if let s = d.view.successor {
-                        Text("\(s.name) pourra réclamer l'enquête après \(s.days) jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.")
+                        Text("\(Pseudo.tagged(s.name, s.key)) pourra réclamer l'enquête après \(s.days) jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.")
                             .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
@@ -487,7 +491,7 @@ struct MembersPage: View {
                             .font(.system(size: 11, design: .monospaced)).foregroundColor(HushTheme.muted)
                             .lineLimit(1).fixedSize()
                             .frame(width: 150, alignment: .leading)
-                        Text("\(Text(x.signerName).fontWeight(.semibold)) \(sentence(x.act, d))")
+                        Text("\(Text(verbatim: Pseudo.tagged(x.signerName, x.signer)).fontWeight(.semibold)) \(sentence(x.act, d))")
                             .font(.system(size: 12.5)).foregroundColor(x.state == "rejected" ? HushTheme.muted : HushTheme.text)
                             .strikethrough(x.state == "rejected")
                         Spacer()
@@ -514,7 +518,7 @@ struct MembersPage: View {
         let who = { (k: String?) in k.map { d.view.name($0) } ?? "?" }
         switch a.op {
         case "genesis": return tr("crée l'enquête")
-        case "admit": return tr("fait entrer \(a.name ?? who(a.key)) comme \(a.role?.label.lowercased() ?? tr("membre"))")
+        case "admit": return tr("fait entrer \(a.key.map { k in a.name.map { Pseudo.tagged($0, k) } ?? d.view.name(k) } ?? "?") comme \(a.role?.label.lowercased() ?? tr("membre"))")
         case "set_role": return tr("fait passer \(who(a.key)) \(a.role?.label.lowercased() ?? "")")
         case "exclude": return tr("exclut \(who(a.key))")
         case "approve": return tr("accepte une exclusion")
@@ -617,14 +621,16 @@ private struct PersonaCard: View {
         HushCard(padding: 14) {
             Text("Toi dans cette enquête").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
             if let me {
-                Text("\(me.name) · \(me.fingerprint)")
+                Pseudo.text(me.handle).textSelection(.enabled)
                     .font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text)
                 Text(me.fingerprintLong)
                     .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
                     .textSelection(.enabled)
                 HStack {
-                    HushField(placeholder: "Nom dans cette enquête (sinon celui du coffre)", text: $name)
+                    HushField(placeholder: "Pseudo dans cette enquête (sinon celui du coffre)", text: $name)
                         .onSubmit(save)
+                    Text(verbatim: "#" + me.fingerprint)
+                        .font(.system(size: 13, weight: .medium, design: .monospaced)).foregroundColor(HushTheme.muted)
                     Button("Changer", action: save)
                         .buttonStyle(HushButtonStyle())
                         .disabled(name.trimmingCharacters(in: .whitespaces) == me.name)

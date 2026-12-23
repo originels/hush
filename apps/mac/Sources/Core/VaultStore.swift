@@ -28,6 +28,8 @@ final class VaultStore: ObservableObject {
     private(set) var edits: [UUID: Int] = [:]
     /// This vault's owner: the name and key that sign every version.
     @Published private(set) var identity: IdentityInfo?
+    /// One's own picture, kept in this vault and never sent.
+    @Published private(set) var photo: NSImage?
     @Published var page: Page = .home
     @Published var selection: UUID? {
         didSet { if selection != nil { selectedLink = nil } }
@@ -43,6 +45,10 @@ final class VaultStore: ObservableObject {
     @Published var showSettings = false
     /// The Members page of the open investigation: roles, links, waiting room, decisions.
     @Published var membersData: MembersPageData?
+    /// Manual mode, for the open investigation.
+    @Published private(set) var manual: ManualStatus?
+    /// Sending what was validated, not a routine sync.
+    @Published private(set) var sending = false
     /// Tor sync: status, and what reached us.
     @Published private(set) var tor: TorInfo?
     @Published private(set) var syncing = false
@@ -109,8 +115,10 @@ final class VaultStore: ObservableObject {
         meta = nil
         investigations = []
         identity = nil
+        photo = nil
         membersData = nil
         current = nil
+        manual = nil
         history = []
         selection = nil
     }
@@ -276,12 +284,77 @@ final class VaultStore: ObservableObject {
         reload()
     }
 
+    // MARK: - Manual mode
+
+    /// Turns manual mode on or off for the open investigation.
+    func setManual(_ on: Bool) {
+        guard let h = handle, let inv = currentInvestigation else { return }
+        attempt { try h.call("set_manual", ["inv": inv, "on": on]) }
+        forgetSteps()
+        reload()
+        if !on { Task { await sync(inv, quiet: true) } }
+    }
+
+    /// Makes the drafts one version with a message. False if it was refused.
+    func validate(_ message: String) -> Bool {
+        guard let h = handle, let inv = currentInvestigation else { return false }
+        var done = false
+        attempt {
+            try h.call("validate", ["inv": inv, "message": message])
+            done = true
+        }
+        forgetSteps()
+        reload()
+        return done
+    }
+
+    /// Sends what is validated: now to the members who answer, later to the others.
+    func publish() async {
+        guard let h = handle, let inv = currentInvestigation, !sending else { return }
+        sending = true
+        defer { sending = false }
+        var done = false
+        attempt {
+            try h.call("publish", ["inv": inv])
+            done = true
+        }
+        reload()
+        guard done else { return }
+        // a routine sync under way may have left with the version before
+        while syncing { try? await Task.sleep(for: .milliseconds(200)) }
+        guard handle === h else { return }
+        rounds[inv] = nil
+        await sync(inv, quiet: true)
+        guard handle === h else { return }
+        let r = rounds[inv] ?? (0, 0)
+        syncNote = if r.reached == 0 {
+            tr("Prêt à partir. Personne n'est joignable : ça partira dès qu'un membre se connecte.")
+        } else if r.missed > 0 {
+            tr("Envoyé. Les membres absents l'auront à leur prochaine connexion.")
+        } else {
+            tr("Envoyé à tous les membres.")
+        }
+    }
+
+    /// Takes in what members sent.
+    func acceptIncoming() {
+        guard let h = handle, let inv = currentInvestigation else { return }
+        attempt {
+            let got: [Received] = try h.get("accept", ["inv": inv])
+            let conflicts = got.reduce(0) { $0 + $1.conflicts }
+            if conflicts > 0 { syncNote = tr("Récupéré, avec des conflits à trancher : \(conflicts)") }
+        }
+        forgetSteps()
+        reload()
+    }
+
     // MARK: - Reading
 
     func reload() {
         guard let h = handle else { return }
         attempt {
             meta = try h.get("vault")
+            if identity == nil { readPhoto() }
             identity = try h.get("identity")
             investigations = try h.get("list")
             if let inv = currentInvestigation { try load(inv) } else { loadMembers() }
@@ -292,6 +365,7 @@ final class VaultStore: ObservableObject {
         guard let h = handle else { return }
         current = try h.get("investigation", ["inv": inv])
         history = try h.get("history", ["inv": inv])
+        manual = try h.get("manual_status", ["inv": inv])
         loadMembers()
     }
 
@@ -664,6 +738,18 @@ final class VaultStore: ObservableObject {
     func resolveConflict(_ item: UUID, takeTheirs: Bool) {
         guard let inv = currentInvestigation else { return }
         write { try $0.call("resolve_conflict", ["inv": inv, "item": item, "take": takeTheirs ? "theirs" : "ours"]) }
+    }
+
+    private func readPhoto() {
+        struct Out: Decodable { let data: String? }
+        let out: Out? = try? handle?.get("photo")
+        photo = out?.data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+    }
+
+    func setPhoto(_ data: Data?) {
+        guard let h = handle else { return }
+        attempt { try h.call("set_photo", ["data": data?.base64EncodedString()]) }
+        readPhoto()
     }
 
     func setIdentityName(_ name: String) {

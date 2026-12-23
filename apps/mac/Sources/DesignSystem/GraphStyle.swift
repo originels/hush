@@ -36,13 +36,20 @@ extension Item {
         switch kind {
         case .entity: return HushTheme.accent
         case .link: return Color(hex: "#5EC8E5")
-        case .image: return Color(hex: "#A78BFA")
+        case .image: return FileLook.image.color
         case .text: return Color(hex: "#F5B544")
-        case .file, .folder: return Color(hex: "#9AA1AC")
+        case .file: return file.map { FileLook($0).color } ?? FileLook.other.color
+        case .folder: return HushTheme.accent
         }
     }
 
-    var symbol: String { kind == .entity ? EntityTypes.symbol(entityType) : kind.symbol }
+    var symbol: String {
+        if kind == .file, let f = file { return FileLook(f).symbol }
+        return kind == .entity ? EntityTypes.symbol(entityType) : kind.symbol
+    }
+
+    /// A card that shows what is inside: files, images and folders.
+    var hasPicture: Bool { kind == .folder || file != nil }
 
     var typeLabel: String {
         if let t = entityType { return EntityTypes.label(t) }

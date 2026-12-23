@@ -57,3 +57,11 @@ immédiat
 moins d'une seconde
 des milliers d'années
 des millions d'années et plus
+cette enquête se synchronise toute seule
+écris un message pour valider
+rien à valider
+tranche d'abord les conflits
+photo trop lourde
+photo illisible
+le pseudo ne peut pas contenir « # » : Hush l'ajoute avec tes 4 caractères
+le pseudo est trop long : 32 caractères au plus
