@@ -32,7 +32,7 @@ async function until(f, seconds, why) {
   for (;;) {
     const r = await f();
     if (r) return r;
-    if (Date.now() > end) throw new Error("too long: " + why);
+    if (Date.now() > end) throw new Error("too long: " + (typeof why === "function" ? why() : why));
     await wait(500);
   }
 }
@@ -42,7 +42,7 @@ class Page {
   static async of(port) {
     const target = await until(async () => {
       try { return (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === "page"); } catch { return null; }
-    }, 90, "the window did not open");
+    }, 60, () => "the page cannot be inspected; running: " + ps("(Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'Hush.exe','msedgewebview2.exe' } | ForEach-Object { $_.Name + ' ' + [regex]::Match($_.CommandLine, '--remote-debugging-port=[0-9]+').Value }) -join '; '").slice(0, 400));
     const p = new Page();
     p.socket = new WebSocket(target.webSocketDebuggerUrl);
     p.asked = new Map();
@@ -70,9 +70,17 @@ class Page {
     writeFileSync(join(OUT, name + ".png"), Buffer.from(data, "base64"));
   }
 }
-const inspected = (port, more = {}) => ({ ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-allow-origins=*`, ...more });
+/** Before a Hush starts: how WebView2 is told to let its page be inspected, and where to keep its files. By its policies,
+ *  as it ignores the variables of the environment when the app runs as an administrator, which is so on these computers. */
+function inspected(port, folder) {
+  const policy = "HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2";
+  const set = (name, value) => `New-Item -Force '${policy}\\${name}' | Out-Null; Set-ItemProperty '${policy}\\${name}' 'Hush.exe' '${value}'`;
+  ps(`${set("AdditionalBrowserArguments", `--remote-debugging-port=${port} --remote-allow-origins=*`)}; ${set("UserDataFolder", folder)}`);
+}
 
 // ── The installer ──
+// the first questions of a new Windows 11 cover the whole screen
+ps("Get-Process WWAHost, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force");
 say(ps("(Get-CimInstance Win32_OperatingSystem | ForEach-Object { $_.Caption + ' ' + $_.Version + ' ' + $_.OSArchitecture })"));
 const setup = join(OUT, must(readdirSync(OUT).find(f => f.endsWith("-setup.exe")), "no installer"));
 const home = join(process.env.LOCALAPPDATA, "Hush"), exe = join(home, "Hush.exe");
@@ -97,7 +105,8 @@ await check(".hush files belong to it", () => must(ps("$k = (Get-ItemProperty 'H
 const vault = join(WORK, "Projets.hush"), q = JSON.stringify;
 let a = null, app = null;
 await check("the app opens", async () => {
-  app = spawn(exe, [], { env: inspected(9222), stdio: "ignore" });
+  inspected(9222, join(WORK, "web"));
+  app = spawn(exe, [], { stdio: "ignore" });
   a = await Page.of(9222);
   await until(() => a.run("return !$('welcome').hidden && $('welcome').childElementCount > 0"), 60, "nothing on the page");
   await wait(2000);
@@ -187,7 +196,8 @@ await check("the firewall did not step in", () => {
 let b = null, other = null;
 const code = await check("an invitation", () => a.run("openPanel('tor'); return (await invoke('create_link', { inv: current, options: { name: 'Essai', role: 'writer', password: 'essai-lien', max_uses: 1, days: 1, waiting_room: false } })).code"));
 await check("a second Hush opens", async () => {
-  other = spawn(exe, [], { env: inspected(9223, { HUSH_HOME: join(WORK, "other"), WEBVIEW2_USER_DATA_FOLDER: join(WORK, "other-web") }), stdio: "ignore" });
+  inspected(9223, join(WORK, "other-web"));
+  other = spawn(exe, [], { env: { ...process.env, HUSH_HOME: join(WORK, "other") }, stdio: "ignore" });
   b = await Page.of(9223);
   await until(() => b.run("return $('welcome').childElementCount > 0"), 60, "nothing on the page");
   await b.run(`account = await invoke("create_account", { name: "martre" });
@@ -222,7 +232,8 @@ await check("both close by their own button", async () => {
   return `codes ${app.exitCode}, ${other?.exitCode}`;
 });
 await check("a double-click on the vault opens it", async () => {
-  execFileSync("powershell", ["-NoProfile", "-Command", `Invoke-Item '${vault}'`], { env: inspected(9224), timeout: 60000 });
+  inspected(9224, join(WORK, "web-again"));
+  ps(`Invoke-Item '${vault}'`);
   const p = await Page.of(9224);
   await until(() => p.run("return !!$('password')"), 60, "it does not ask for the password");
   await p.run("$('password').value = " + q(secret) + "; $('password').form.requestSubmit();");
