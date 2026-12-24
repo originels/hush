@@ -1,4 +1,4 @@
-// Hush for Windows: opens a vault and shows its projects. The graph follows the Mac app
+// Hush for Windows: opens a vault and shows its projects; edit.js changes them. The graph follows the Mac app
 // (apps/mac/Sources/Views/GraphView.swift): same sizes, same places, same links.
 // What a vault holds is always written with textContent: never read as HTML.
 const { invoke } = window.__TAURI__.core;
@@ -62,6 +62,32 @@ function button(id, symbol, help, action) {
   $(id).setAttribute("aria-label", help);
   $(id).onclick = action;
 }
+/** A window over the page. Escape closes it; a click outside does not, so nothing typed is lost by mistake.
+ *  It leaves the page as soon as it closes: the browser may tell of it much later. `left`: called then, once. */
+function sheet(name, left, ...inside) {
+  const d = el("dialog", "sheet " + name, ...inside), shut = d.close;
+  const gone = () => { if (d.isConnected) { d.remove(); left(d.returnValue); } };
+  d.close = value => { shut.call(d, value); gone(); };
+  d.addEventListener("cancel", e => { e.preventDefault(); d.close(); });
+  d.addEventListener("close", gone);
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+function action(text, name, act) {
+  const b = el("button", "button " + name, text);
+  b.type = "button";
+  b.onclick = act;
+  return b;
+}
+function closer(act) {
+  const b = el("button", "tool", icon("close", 13));
+  b.type = "button";
+  b.title = tr("Fermer");
+  b.setAttribute("aria-label", tr("Fermer"));
+  b.onclick = act;
+  return b;
+}
 function show(page) { for (const p of ["welcome", "home", "project"]) $(p).hidden = p !== page; }
 const plainText = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 function size(n) {
@@ -79,20 +105,22 @@ function ago(date) {
 }
 
 // ── Opening ──
+/** This device's account, which signs the changes. None until the first one. */
+let account = null;
 let path = null, header = null, keyfile = null, busy = false;
 
 function choose(p) {
   return attempt(async () => {
     const i = await invoke("info", { path: p });
     path = p; header = i.header; keyfile = null;
-    if (!header.encrypted) return open(null);
+    if (!header.encrypted) return await open(null);
     $("file").textContent = i.name;
     $("password").placeholder = tr("Mot de passe");
     $("password").setAttribute("aria-label", tr("Mot de passe"));
     $("password").value = "";
     $("keyfile").hidden = !header.keyfile;
     $("keyfile").textContent = tr("Choisir le fichier clé…");
-    $("pick").hidden = true;
+    $("start").hidden = true;
     $("unlock").hidden = false;
     $("password").focus();
   });
@@ -102,6 +130,7 @@ async function open(password) {
   $("open").textContent = tr("Ouverture…");
   try {
     home(await invoke("open", { path, password, keyfile }));
+    account = await invoke("account");
     reset();
   } finally {
     $("open").disabled = false;
@@ -111,7 +140,7 @@ async function open(password) {
 function reset() {
   $("password").value = "";
   $("unlock").hidden = true;
-  $("pick").hidden = false;
+  $("start").hidden = false;
   $("wrong").textContent = "";
 }
 async function attempt(what) {
@@ -171,6 +200,7 @@ function preview(o) {
 }
 $("lock").append(icon("lock", 14), tr("Verrouiller"));
 $("lock").onclick = async () => {
+  if (await invoke("unsaved") && !await ask(tr("Des changements ne sont pas enregistrés"), tr("Ils seront perdus si tu continues."), tr("Verrouiller"))) return;
   await invoke("close");
   // nothing of the vault stays behind
   $("projects").replaceChildren();
@@ -184,7 +214,7 @@ const SETTINGS = ["picture", "size", "faces", "flags", "report"];
 const DRAWN = ["ink", "marker", "label", "sticky", "area", "box", "oval"];
 const LEAST = { w: 170, h: 73 };
 function read(tree) {
-  const t = { links: tree.links ?? [], layout: new Map(Object.entries(tree.layout ?? {})), sizes: new Map(), faces: new Map(), flags: new Map(), marks: [] };
+  const t = { links: tree.links ?? [], layout: new Map(Object.entries(tree.layout ?? {})), sizes: new Map(), faces: new Map(), flags: new Map(), marks: [], pictures: new Map() };
   const good = m => m && typeof m.type === "string" && [m.x, m.y, m.w, m.h].every(Number.isFinite);
   const all = Object.values(tree.board ?? {}).filter(good).sort((a, b) => (a.z ?? 0) - (b.z ?? 0) || (a.id < b.id ? -1 : 1));
   for (const m of all) {
@@ -203,6 +233,7 @@ function read(tree) {
     t.sizes.set(u, { w: Math.max(LEAST.w, m.w + 12), h: Math.max(112, m.h + 54) });
     t.layout.set(u, { x: m.x + m.w / 2, y: m.y + m.h / 2 });
     t.flags.set(u, { ...t.flags.get(u), shown: true });
+    t.pictures.set(u, [...t.pictures.get(u) ?? [], m.id]);
   }
   return t;
 }
@@ -355,27 +386,30 @@ function card(i) {
   return e;
 }
 
-// Pictures are read one after the other, and let go when the project closes.
-let queue = Promise.resolve(), made = [];
+// Pictures are read one after the other, once each, and let go when the project closes.
+let queue = Promise.resolve(), made = new Map();
 function picture(i, face) {
-  const inv = current;
+  const inv = current, show = url => { const img = new Image(); img.alt = ""; img.draggable = false; img.src = url; return img; };
+  const have = made.get(i.file.sha256);
+  if (have) return face.replaceChildren(show(have));
   queue = queue.then(async () => {
     if (current !== inv) return;
-    const bytes = await invoke("picture", { inv, item: i.uuid });
-    if (current !== inv) return;
-    const url = URL.createObjectURL(new Blob([bytes], { type: i.file.mime })), img = new Image();
-    made.push(url);
-    img.alt = "";
-    img.draggable = false;
-    img.src = url;
+    let url = made.get(i.file.sha256);
+    if (!url) {
+      const bytes = await invoke("picture", { inv, item: i.uuid });
+      if (current !== inv) return;
+      url = URL.createObjectURL(new Blob([bytes], { type: i.file.mime }));
+    }
+    const img = show(url);
     // a format this system cannot show keeps its icon
     await img.decode();
+    made.set(i.file.sha256, url);
     face.replaceChildren(img);
   }).catch(() => {});
 }
 
 // ── The graph ──
-let current = null, tree, items = [], cards = [], place = new Map(), selected = null, zoom = 1, pan = { x: 0, y: 0 };
+let current = null, tree, items = [], cards = [], place = new Map(), selected = null, arrow = null, zoom = 1, pan = { x: 0, y: 0 };
 const board = $("board"), world = $("world");
 const byId = u => items.find(i => i.uuid === u);
 
@@ -386,27 +420,41 @@ async function project(p) {
     const d = await invoke("project", { inv: p.uuid });
     leave();
     current = p.uuid;
-    items = d.items;
-    tree = read(d.tree);
-    cards = shown(tree, items);
-    place = positions(tree, cards);
     $("name").textContent = p.title;
-    $("cards").replaceChildren(...cards.map(card));
-    $("behind").replaceChildren(...tree.marks.filter(m => ["area", "box", "oval"].includes(m.type)).map(mark));
-    $("front").replaceChildren(...tree.marks.filter(m => !["area", "box", "oval"].includes(m.type)).map(mark));
-    $("empty").hidden = cards.length + tree.marks.length > 0;
     show("project");
+    begin(d);
+    paint(d);
     board.focus();
     fit();
-    select(null);
   } catch (e) {
     $("about").textContent = wrong(e);
   } finally { busy = false; }
 }
+/** Draws the project as the vault says it is, without moving the view. */
+function paint(d) {
+  items = d.items;
+  tree = read(d.tree);
+  // the file keeps the arrows of a card in the trash, for when it comes back
+  tree.links = tree.links.filter(l => byId(l.from) && byId(l.to));
+  cards = shown(tree, items);
+  place = positions(tree, cards);
+  const focused = document.activeElement?.closest?.(".card")?.dataset.id;
+  $("cards").replaceChildren(...cards.map(card));
+  if (focused) cardOf(focused)?.focus();
+  const behind = m => ["area", "box", "oval"].includes(m.type);
+  $("behind").replaceChildren(...tree.marks.filter(behind).map(mark));
+  $("front").replaceChildren(...tree.marks.filter(m => !behind(m)).map(mark));
+  $("empty").textContent = writable ? tr("Double-clique n'importe où pour ajouter une carte.") : tr("Vide pour l'instant");
+  $("empty").hidden = cards.length + tree.marks.length > 0;
+  if (arrow && !tree.links.some(l => same(l, arrow))) arrow = null;
+  select(byId(selected) ? selected : null, arrow);
+}
+const cardOf = u => $("cards").querySelector(`[data-id="${u}"]`);
+const same = (a, b) => a && b && a.from === b.from && a.to === b.to;
 function leave() {
-  made.forEach(URL.revokeObjectURL);
-  made = [];
-  current = null;
+  made.forEach(url => URL.revokeObjectURL(url));
+  made = new Map();
+  current = selected = arrow = null;
   items = []; cards = [];
   for (const id of ["cards", "behind", "front", "names", "links", "details"]) $(id).replaceChildren();
 }
@@ -457,14 +505,14 @@ function geometry(a, b, both) {
   return { d: `M${s.x} ${s.y}C${p[1].x} ${p[1].y} ${p[2].x} ${p[2].y} ${e.x} ${e.y}`, plug: "M" + plug.join("L"), s, e, mid: { x: mix("x"), y: mix("y") } };
 }
 function drawLinks() {
-  const k = Math.min(Math.max(zoom, 0.6), 1.3) / zoom, all = $("links"), labels = [], out = [], defs = svg("defs", {});
+  const k = Math.min(Math.max(zoom, 0.6), 1.3) / zoom, all = $("links"), labels = [], out = [], hits = [], defs = svg("defs", {});
   const box = new Map(cards.map(c => { const s = cardSize(c, tree); return [c.uuid, { ...place.get(c.uuid), ...s }]; }));
   tree.links.forEach((l, n) => {
     const a = box.get(l.from), b = box.get(l.to);
     if (!a || !b || a === b) return;
     const g = geometry(a, b, tree.links.some(o => o.from === l.to && o.to === l.from));
     if (!g) return;
-    const on = selected && (l.from === selected || l.to === selected), light = selected ? (on ? 0.9 : 0.35) : 0.85;
+    const some = selected || arrow, on = arrow ? same(l, arrow) : selected && (l.from === selected || l.to === selected), light = some ? (on ? 0.9 : 0.35) : 0.85;
     const from = on ? tint(byId(l.from)) : "#fff", to = on ? tint(byId(l.to)) : "#fff";
     // dark where it leaves, brighter all the way to a small plug on the card where it arrives
     const fade = (id, x, y) => {
@@ -476,14 +524,17 @@ function drawLinks() {
     if (on) out.push(svg("path", { d: g.d, stroke: fade("h" + n, 0.03, 0.2), "stroke-width": 8 * k }));
     out.push(svg("path", { d: g.d, stroke: fade("g" + n, light * (on ? 0.35 : 0.2), light), "stroke-width": (on ? 1.8 : 1.4) * k }),
       svg("path", { d: g.plug, stroke: to, "stroke-opacity": light, "stroke-width": 7 * k }));
+    // wider than what is seen, to be easy to click
+    hits.push(svg("path", { d: g.d, class: "hit", "data-link": n, stroke: "transparent", "stroke-width": 16 / zoom }));
     if (l.label) {
       const e = el("button", on ? "on" : "", l.label);
-      Object.assign(e.style, { left: g.mid.x + "px", top: g.mid.y + "px", opacity: selected && !on ? 0.35 : 1 });
+      Object.assign(e.style, { left: g.mid.x + "px", top: g.mid.y + "px", opacity: some && !on ? 0.35 : 1 });
+      e.dataset.link = n;
       e.tabIndex = -1;
       labels.push(e);
     }
   });
-  all.replaceChildren(defs, ...out);
+  all.replaceChildren(defs, ...out, ...hits);
   $("names").replaceChildren(...labels);
 }
 
@@ -516,25 +567,26 @@ function fit() {
   view();
 }
 
-function select(u) {
+/** Selects a card, an arrow, or nothing. */
+function select(u, link = null) {
   selected = u;
-  const near = new Set([u]);
-  for (const l of tree.links) { if (l.from === u) near.add(l.to); if (l.to === u) near.add(l.from); }
+  arrow = link;
+  const near = new Set(link ? [link.from, link.to] : [u]);
+  if (u) for (const l of tree.links) { if (l.from === u) near.add(l.to); if (l.to === u) near.add(l.from); }
   for (const c of $("cards").children) {
     c.classList.toggle("on", c.dataset.id === u);
-    c.classList.toggle("dim", u !== null && !near.has(c.dataset.id));
+    c.classList.toggle("dim", (u !== null || link !== null) && !near.has(c.dataset.id));
   }
   drawLinks();
-  details(u && byId(u));
+  if (link) arrowDetails(tree.links.find(l => same(l, link)));
+  else details(u && byId(u));
 }
 function details(i) {
   const box = $("details");
   box.hidden = !i;
+  box.classList.remove("link");
   if (!i) return box.replaceChildren();
-  const close = el("button", "tool", icon("close", 13)), list = el("dl", ""), part = (t, ...x) => [el("h3", "", t), ...x];
-  close.title = tr("Fermer");
-  close.setAttribute("aria-label", tr("Fermer"));
-  close.onclick = () => select(null);
+  const close = closer(() => select(null)), list = el("dl", ""), part = (t, ...x) => [el("h3", "", t), ...x];
   const line = (n, v, code) => { if (v) list.append(el("div", "", el("dt", "", n), el("dd", code ? "code" : "", v))); };
   const facts = (i.fields ?? []).filter(f => f.value);
   for (const f of facts) line(fieldName(f.name, facts), f.value);
@@ -552,6 +604,7 @@ function details(i) {
     b.onclick = () => o && reveal(o.uuid);
     return b;
   })));
+  if (writable) box.append(el("footer", "", action(tr("Modifier"), "main", () => editCard(i)), action(tr("Relier"), "", () => connect(i.uuid)), remove(() => toTrash(i.uuid), tr("Mettre à la corbeille"))));
   box.scrollTop = 0;
 }
 function reveal(u) {
@@ -563,33 +616,20 @@ function reveal(u) {
   select(u);
 }
 
-button("back", "back", tr("Projets"), () => { leave(); show("home"); });
+button("back", "back", tr("Projets"), async () => {
+  // what is being written is waited for: the list shows it
+  await pending;
+  leave();
+  home(await invoke("projects"));
+});
 button("less", "minus", tr("Réduire"), () => setZoom(zoom / 1.2));
 button("more", "plus", tr("Agrandir"), () => setZoom(zoom * 1.2));
 button("fit", "fit", tr("Tout voir"), fit);
 $("percent").title = tr("Revenir à 100 %");
 $("percent").onclick = () => setZoom(1);
 
-// dragging moves the view; a click selects a card, or nothing
-let grab = null;
-board.addEventListener("pointerdown", e => {
-  if (e.button > 1) return;
-  grab = { x: e.clientX, y: e.clientY, pan, moved: false, card: e.target.closest(".card")?.dataset.id ?? null };
-  board.setPointerCapture(e.pointerId);
-});
-board.addEventListener("pointermove", e => {
-  if (!grab) return;
-  const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
-  if (!grab.moved && Math.hypot(dx, dy) < 4) return;
-  grab.moved = true;
-  board.classList.add("moving");
-  pan = { x: grab.pan.x + dx, y: grab.pan.y + dy };
-  view();
-});
-board.addEventListener("pointerup", () => { if (grab && !grab.moved) select(grab.card); });
-board.addEventListener("lostpointercapture", () => { grab = null; board.classList.remove("moving"); });
 // a card reached with the keyboard
-$("cards").addEventListener("click", e => { const c = e.target.closest(".card"); if (c && e.detail === 0) select(c.dataset.id); });
+$("cards").addEventListener("click", e => { const c = e.target.closest(".card"); if (!c || e.detail !== 0) return; if (selected === c.dataset.id && writable) editCard(byId(selected)); else select(c.dataset.id); });
 board.addEventListener("wheel", e => {
   e.preventDefault();
   const r = board.getBoundingClientRect(), unit = e.deltaMode ? 16 : 1;
@@ -603,14 +643,15 @@ board.addEventListener("wheel", e => {
 // focus must not scroll the board: only the view moves
 board.addEventListener("scroll", () => board.scrollTo(0, 0));
 addEventListener("keydown", e => {
-  if ($("project").hidden) return;
-  if (e.key === "Escape") return selected ? select(null) : $("back").click();
+  // a window over the graph, or a box being typed in, keeps its own keys
+  if ($("project").hidden || document.querySelector("dialog[open]")) return;
+  if (e.target.matches("input, textarea")) { if (e.key === "Escape") board.focus(); return; }
+  if (e.key === "Escape") return editing(e) || (selected || arrow ? select(null) : $("back").click());
+  if (editing(e)) return e.preventDefault();
   if (!e.ctrlKey && !e.metaKey) return;
   const act = { "+": () => setZoom(zoom * 1.2), "=": () => setZoom(zoom * 1.2), "-": () => setZoom(zoom / 1.2), 0: () => setZoom(1), 9: fit }[e.key];
   if (act) { e.preventDefault(); act(); }
 });
 // the web view's own menu (reload, save as…) has nothing to do here
-addEventListener("contextmenu", e => { if (!e.target.closest("input, #details")) e.preventDefault(); });
+addEventListener("contextmenu", e => { if (!e.target.closest("input, textarea, #details")) e.preventDefault(); });
 
-show("welcome");
-invoke("given").then(p => p && choose(p));

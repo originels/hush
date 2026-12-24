@@ -38,9 +38,35 @@ hints = [[re.findall(r'"([^"]+)"', words), symbol] for words, symbol in re.finda
 everyday = re.findall(r'"([^"]+)"', re.search(r"everyday: Set = \[(.*?)\]", fields, re.S)[1])
 assert len(hints) > 20 and len(everyday) > 20, "DetailFields.swift has changed"
 
+entities = read(design, "EntityTypes.swift")
+STR = r'"((?:[^"\\]|\\.)*)"'
+# the families of types, in the order of the menu, with what each type is for and an example
+families = [[label, [name for name, _ in re.findall(r'\("([^"]+)", "([a-z0-9]+)"\)', body)]]
+            for label, body in re.findall(r'BrandFamily\(id: "[^"]+", symbol: "[^"]+", label: tr\("([^"]+)"\), brands: \[(.*?)\n        \]\)', read(design, "Brands.swift"), re.S)]
+assert sum(len(b) for _, b in families) == len(brands), "Brands.swift has changed"
+groups = [[label, re.findall(r'EntityKind\(key: "([^"]+)"', body)]
+          for label, body in re.findall(r'EntityGroup\(id: "[^"]+", symbol: "[^"]+", label: tr\("([^"]+)"\), kinds: \[(.*?)\n        \]\)', entities, re.S)]
+assert len(groups) == 6, f"groups: {len(groups)} found, EntityTypes.swift has changed"
+# an account on any other site comes first among the networks
+families[0][1].insert(0, "compte")
+groups = groups[:-1] + families + groups[-1:]
+about = {}
+for part in entities.split('EntityKind(key: "')[1:]:
+    key, rest = part.split('"', 1)
+    text = {k: m[1] for k in ("hint", "example") if (m := re.search(k + r": (?:tr\()?" + STR, rest))}
+    about[key] = [text.get("hint", ""), text.get("example", "")]
+assert about["personne"][0] and about["ip"][1], "EntityTypes.swift has changed"
+suggest = {k: re.findall(STR, l.replace("source", '"Source"').replace("link", '"Lien"'))
+           for k, l in re.findall(r'case "([^"]+)":\s*\[([^\]]+)\]', fields[fields.index("static func suggestions"):])}
+suggest[""] = re.findall(STR, re.search(r"default: \[([^\]]+)\]", fields[fields.index("static func suggestions"):])[1])
+assert len(suggest) > 20, "DetailFields.swift has changed"
+
 data = {
     "brands": brands,
-    "types": pairs(read(design, "EntityTypes.swift"), "EntityKind", 20),
+    "groups": groups,
+    "about": about,
+    "suggest": suggest,
+    "types": pairs(entities, "EntityKind", 20),
     "fields": pairs(fields.replace("key: source,", 'key: "Source",').replace("key: link,", 'key: "Lien",').replace("key: tags,", 'key: "Étiquettes",'), "FieldKind", 40),
     "hints": hints,
     "everyday": everyday,
@@ -53,8 +79,9 @@ lost = sorted(s for s in named if re.sub(r"\.fill$", "", s) not in drawn and not
 assert not lost, f"no drawing in ui/icons.js for: {lost}"
 
 # the texts these screens use, and the names of the types and details
-ui = read(HERE, "ui", "app.js") + read(HERE, "ui", "index.html")
+ui = read(HERE, "ui", "app.js") + read(HERE, "ui", "edit.js") + read(HERE, "ui", "index.html")
 used = set(re.findall(r'tr\("((?:[^"\\]|\\.)+)"', ui)) | set(re.findall(r'data-tr="([^"]+)"', ui))
+used |= {label for label, _ in groups} | {t for pair in about.values() for t in pair}
 used |= set(data["types"]) | set(data["fields"]) | set(re.findall(r'label: tr\("([^"]+)"\)', read(design, "EntityTypes.swift")))
 core = {l for l in read(ROOT, "i18n", "core.txt").splitlines() if l and not l.startswith("#")}
 own = json.loads(read(HERE, "strings.json"))

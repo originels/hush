@@ -1,5 +1,6 @@
 mod demo;
 
+use hush_core::Device;
 use hush_view::Session;
 
 fn open(encrypted: bool) -> (tempfile::TempDir, String, demo::Demo) {
@@ -13,7 +14,7 @@ fn open(encrypted: bool) -> (tempfile::TempDir, String, demo::Demo) {
 fn shows_a_project_and_leaves_the_file_as_it_was() {
     let (dir, path, d) = open(true);
     let before = std::fs::read(&path).unwrap();
-    let s = Session::default();
+    let s = Session::new(Device::memory());
 
     let info = Session::info(&path).unwrap();
     assert_eq!(info["name"], "Essai");
@@ -38,7 +39,7 @@ fn shows_a_project_and_leaves_the_file_as_it_was() {
 #[test]
 fn says_what_is_wrong() {
     let (dir, path, d) = open(true);
-    let s = Session::default();
+    let s = Session::new(Device::memory());
     assert_eq!(s.open(&path, Some("autre".into()), None).unwrap_err().code, "bad_credentials");
     assert_eq!(s.open(&path, None, None).unwrap_err().code, "bad_credentials");
     assert_eq!(s.project(d.project).unwrap_err().code, "closed");
@@ -50,7 +51,7 @@ fn says_what_is_wrong() {
 #[test]
 fn only_images_have_a_picture() {
     let (_dir, path, d) = open(false);
-    let s = Session::default();
+    let s = Session::new(Device::memory());
     s.open(&path, None, None).unwrap();
     assert_eq!(s.picture(d.project, d.note).unwrap_err().code, "not_found");
 }
@@ -58,21 +59,21 @@ fn only_images_have_a_picture() {
 #[test]
 fn the_same_vault_opens_again_and_is_let_go_when_closed() {
     let (_dir, path, _) = open(false);
-    let s = Session::default();
+    let s = Session::new(Device::memory());
     s.open(&path, None, None).unwrap();
     s.open(&path, None, None).unwrap();
     // held while it is on screen
-    assert_eq!(Session::default().open(&path, None, None).unwrap_err().code, "locked");
+    assert_eq!(Session::new(Device::memory()).open(&path, None, None).unwrap_err().code, "locked");
     s.close();
-    Session::default().open(&path, None, None).unwrap();
+    Session::new(Device::memory()).open(&path, None, None).unwrap();
 }
 
 #[test]
 fn a_share_is_not_a_vault() {
-    use hush_core::{Device, KdfParams, Unlock, Vault};
+    use hush_core::{KdfParams, Unlock, Vault};
     let (dir, path, d) = open(false);
     let share = dir.path().join("partage.hush");
     let mut v = Vault::open_on(path.as_ref(), Unlock::None, "", Device::memory()).unwrap();
     v.share(d.project, &share, KdfParams::insecure_fast()).unwrap();
-    assert_eq!(Session::default().open(share.to_str().unwrap(), Some("x".into()), None).unwrap_err().code, "not_a_vault");
+    assert_eq!(Session::new(Device::memory()).open(share.to_str().unwrap(), Some("x".into()), None).unwrap_err().code, "not_a_vault");
 }

@@ -1,6 +1,7 @@
 //! The Windows app's screens in a browser, on any system, over a vault made for the occasion:
 //!   python3 apps/windows/prepare.py && cargo run --example serve
-//! then http://127.0.0.1:8792 (password: essai-hush). For development only: it is not in the app.
+//! then http://127.0.0.1:8792 (password: essai-hush), or :8793 as someone who has no account yet and does not
+//! own these projects. For development only: it is not in the app.
 
 #[path = "../../tests/demo/mod.rs"]
 mod demo;
@@ -9,7 +10,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path};
 
-use hush_view::{Fail, Session};
+use hush_view::{Device, Fail, KdfParams, Session};
 use serde_json::{json, Value};
 
 /// The app's own (app/tauri.conf.json), with this server in the place of Tauri.
@@ -31,6 +32,16 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "pick" => json!(vault),
         "given" => Value::Null,
         "info" => Session::info(vault)?,
+        // a file made for the occasion, in the folder of the vault
+        "pick_files" => json!([demo::file(vault)]),
+        "place" => json!(Path::new(vault).with_file_name(format!("{}.hush", text("name").unwrap_or_default()))),
+        "account" => s.account()?,
+        "create_account" => s.create_account(&text("name").unwrap_or_default())?,
+        "create" => s.create(&text("path").unwrap_or_default(), &text("name").unwrap_or_default(), text("password").unwrap_or_default(), KdfParams::insecure_fast())?,
+        "projects" => s.projects()?,
+        "create_project" => json!(s.create_project(&text("title").unwrap_or_default())?),
+        "change" => s.change(id("inv"), serde_json::from_value(a["steps"].clone())?)?,
+        "unsaved" => json!(s.unsaved()),
         "open" => s.open(vault, text("password"), text("keyfile"))?,
         "project" => s.project(id("inv"))?,
         "picture" => return Ok((s.picture(id("inv"), id("item"))?, "application/octet-stream")),
@@ -84,18 +95,25 @@ fn answer(mut c: TcpStream, s: &Session, vault: &str, ui: &Path) -> std::io::Res
     c.write_all(&body)
 }
 
-fn main() {
+fn listen(port: u16, owner: bool) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("Essai.hush");
-    demo::make(&path, true);
+    // the accounts are forgotten at the end
+    let device = Device::memory();
+    demo::make_on(&path, true, if owner { device.clone() } else { Device::memory() });
     let vault = path.to_str().unwrap().to_string();
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
-    let s = Session::default();
-    let l = TcpListener::bind("127.0.0.1:8792").unwrap();
-    println!("http://127.0.0.1:8792  ·  {}", demo::PASSWORD);
+    let s = Session::new(device);
+    let l = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    println!("http://127.0.0.1:{port}  ·  {}", demo::PASSWORD);
     for c in l.incoming().flatten() {
         if let Err(e) = answer(c, &s, &vault, &ui) {
             eprintln!("{e}");
         }
     }
+}
+
+fn main() {
+    std::thread::spawn(|| listen(8793, false));
+    listen(8792, true);
 }

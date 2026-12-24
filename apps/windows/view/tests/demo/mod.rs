@@ -23,7 +23,22 @@ pub struct Demo {
     pub note: Uuid,
 }
 
+/// A small file to add, beside the vault.
+#[allow(dead_code)]
+pub fn file(vault: &str) -> String {
+    let p = Path::new(vault).with_file_name("notes.txt");
+    std::fs::write(&p, "Un fichier ajouté pour essayer.\n").unwrap();
+    p.to_str().unwrap().into()
+}
+
+/// Projects of someone this device does not know; `make_on` gives them to an account.
+#[allow(dead_code)]
 pub fn make(path: &Path, encrypted: bool) -> Demo {
+    make_on(path, encrypted, Device::memory())
+}
+
+#[allow(dead_code)]
+pub fn make_on(path: &Path, encrypted: bool, device: Device) -> Demo {
     let mut v = Vault::create_on(
         path,
         CreateOptions {
@@ -32,7 +47,7 @@ pub fn make(path: &Path, encrypted: bool) -> Demo {
             kdf: KdfParams::insecure_fast(),
             author: "renard".into(),
         },
-        Device::memory(),
+        device,
     )
     .unwrap();
     let p = v.create_investigation("originels").unwrap();

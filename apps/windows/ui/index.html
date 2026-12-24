@@ -19,7 +19,7 @@
   </svg>
   <h1>Hush</h1>
   <p class="soft" data-tr="Tes projets, rangés, reliés et gardés secrets."></p>
-  <button class="button main" id="pick"><span data-tr="Ouvrir un fichier…"></span></button>
+  <div class="row" id="start"><button class="button main" id="pick" data-tr="Ouvrir un fichier…"></button><button class="button" id="new" data-tr="Nouveau coffre…"></button></div>
   <form id="unlock" hidden>
     <strong id="file"></strong>
     <input type="password" id="password" autocomplete="off" spellcheck="false">
@@ -27,26 +27,28 @@
     <div class="row"><button class="button" type="button" id="cancel" data-tr="Annuler"></button><button class="button main" id="open" data-tr="Ouvrir"></button></div>
   </form>
   <p class="wrong" id="wrong" role="alert"></p>
-  <p class="soft small" data-tr="Cette première version montre tes projets sans les modifier."></p>
 </main>
 
 <main id="home" hidden>
-  <header><div><h1 id="vault"></h1><p class="soft" id="about"></p></div><button class="button" id="lock"></button></header>
+  <header><div><h1 id="vault"></h1><p class="soft" id="about"></p></div><div class="row"><button class="button main" id="add-project"></button><button class="button" id="lock"></button></div></header>
   <div class="grid" id="projects"></div>
 </main>
 
 <main id="project" hidden>
   <div id="board" tabindex="0">
-    <div id="world"><div id="behind"></div><svg id="links"></svg><div id="names"></div><div id="cards"></div><div id="front"></div></div>
-    <p id="empty" class="soft" hidden data-tr="Vide pour l'instant"></p>
+    <div id="world"><div id="behind"></div><svg id="links"></svg><svg id="pulling"><path id="pulled"/></svg><div id="names"></div><div id="cards"></div><div id="front"></div></div>
+    <p id="empty" class="soft" hidden></p>
   </div>
   <div class="float" id="title"><button class="tool" id="back"></button><strong id="name"></strong></div>
-  <div class="float" id="reading" data-tr="Lecture seule"></div>
+  <button class="float" id="status" role="status"></button>
   <div class="float" id="zoom"><button class="tool" id="less"></button><button class="tool" id="percent"></button><button class="tool" id="more"></button><i></i><button class="tool" id="fit"></button></div>
+  <div class="float" id="tools"><button class="tool" id="plus"></button><i></i><button class="tool" id="undo"></button><button class="tool" id="redo"></button></div>
+  <div class="float" id="toast" role="status" hidden></div>
   <aside class="float" id="details" hidden></aside>
 </main>
 <script src="gen/data.js"></script>
 <script src="icons.js"></script>
 <script src="app.js"></script>
+<script src="edit.js"></script>
 </body>
 </html>

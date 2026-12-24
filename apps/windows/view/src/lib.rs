@@ -1,11 +1,12 @@
-//! What the Windows app reads from a vault. It shows and never writes: nothing here calls `save`,
-//! and the account it opens with lives in memory and is forgotten when the vault closes.
+//! What the Windows app does with a vault: shows its projects, and changes them. Every change is saved
+//! at once, signed with this device's account, like on the Mac.
 
 use std::path::Path;
 use std::sync::Mutex;
 
-use hush_core::{Credentials, Device, Error, HeaderInfo, Unlock, Vault};
-use serde::Serialize;
+use hush_core::{clean_fields, CreateOptions, Credentials, Error, Field, HeaderInfo, Item, ItemKind, NewItem, Role, Unlock, Vault};
+pub use hush_core::{Device, KdfParams};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -54,11 +55,114 @@ fn header(path: &Path) -> R<HeaderInfo> {
     }
 }
 
-/// The vault on screen, one at a time.
-#[derive(Default)]
-pub struct Session(Mutex<Option<Vault>>);
+fn credentials(password: String, keyfile: Option<String>) -> R<Credentials> {
+    let c = Credentials::password(password);
+    Ok(match keyfile {
+        Some(k) => c.with_keyfile(std::fs::read(k)?),
+        None => c,
+    })
+}
+
+/// « null » empties the detail; a detail that is not sent stays as it is.
+fn given<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(d).map(|x| Some(x.filter(|x| !x.is_empty())))
+}
+
+/// What the edit window changed on a card, and only that.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Patch {
+    title: Option<String>,
+    #[serde(deserialize_with = "given")]
+    text: Option<Option<String>>,
+    #[serde(deserialize_with = "given")]
+    url: Option<Option<String>>,
+    url_at: Option<u32>,
+    #[serde(deserialize_with = "given")]
+    source: Option<Option<String>>,
+    entity_type: Option<String>,
+    #[serde(deserialize_with = "given")]
+    color: Option<Option<String>>,
+    tags: Option<Vec<String>>,
+    fields: Option<Vec<Field>>,
+}
+
+impl Patch {
+    fn apply(self, i: &mut Item) {
+        if let Some(x) = self.title {
+            i.title = x;
+        }
+        if let Some(x) = self.text {
+            i.text = x;
+        }
+        if let Some(x) = self.url {
+            i.url = x;
+        }
+        if let Some(x) = self.source {
+            i.source = x;
+        }
+        if let Some(x) = self.entity_type {
+            i.entity_type = Some(x);
+        }
+        if let Some(x) = self.color {
+            i.color = x;
+        }
+        if let Some(x) = self.tags {
+            i.tags = x;
+        }
+        if let Some(x) = self.fields {
+            i.fields = clean_fields(x);
+            // the place of the link goes with the list of details
+            i.url_at = self.url_at;
+        }
+    }
+}
+
+/// One thing done to a project. Several sent together make one version.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum Step {
+    /// A new card, at its place, reached from another one when `from` says so.
+    Add { kind: ItemKind, patch: Patch, x: f64, y: f64, from: Option<Uuid> },
+    AddFile { path: String, x: f64, y: f64 },
+    Update { item: Uuid, patch: Patch },
+    /// To the trash.
+    Delete { item: Uuid },
+    Move { item: Uuid, x: f64, y: f64 },
+    Link { from: Uuid, to: Uuid },
+    Relabel { from: Uuid, to: Uuid, label: String },
+    Reverse { from: Uuid, to: Uuid },
+    Unlink { from: Uuid, to: Uuid },
+    BoardPut { elements: Vec<Value> },
+    BoardRemove { ids: Vec<String> },
+    /// Back to an earlier version, as a new one: how undoing works.
+    Restore { version: String },
+}
+
+/// The vault on screen, one at a time, and the account that signs what is changed.
+pub struct Session {
+    device: Device,
+    vault: Mutex<Option<Vault>>,
+}
 
 impl Session {
+    pub fn new(device: Device) -> Self {
+        Self { device, vault: Mutex::default() }
+    }
+
+    /// The account of this device. None: nothing can be changed before one is made.
+    pub fn account(&self) -> R<Value> {
+        Ok(json!(self.device.account()?))
+    }
+
+    pub fn create_account(&self, name: &str) -> R<Value> {
+        self.device.create_account(name)?;
+        if let Some(v) = self.held().as_mut() {
+            v.reload_account()?;
+        }
+        self.account()
+    }
+
     /// What the file says of itself before any password.
     pub fn info(path: &str) -> R<Value> {
         let p = Path::new(path);
@@ -78,29 +182,73 @@ impl Session {
             return Err(Fail::new("not_a_vault", "ce fichier n'est pas un coffre"));
         }
         let unlock = match password {
-            Some(pw) => {
-                let mut c = Credentials::password(pw);
-                if let Some(k) = keyfile {
-                    c = c.with_keyfile(std::fs::read(k)?);
-                }
-                Unlock::Credentials(c)
-            }
+            Some(pw) => Unlock::Credentials(credentials(pw, keyfile)?),
             None => Unlock::None,
         };
-        let mut v = Vault::open_on(Path::new(path), unlock, "", Device::memory())?;
-        let mut projects = Vec::new();
-        for i in v.investigations() {
-            // one project that cannot be read does not hide the others
-            let overview = v.overview(i.uuid).ok();
-            projects.push(json!({ "uuid": i.uuid, "title": i.title, "overview": overview }));
+        let v = held.insert(Vault::open_on(Path::new(path), unlock, "", self.device.clone())?);
+        Ok(list(v))
+    }
+
+    /// A new vault, always encrypted, opened at once.
+    pub fn create(&self, path: &str, name: &str, password: String, kdf: KdfParams) -> R<Value> {
+        let me = self.device.account()?.ok_or_else(no_account)?;
+        if password.is_empty() {
+            return Err(Error::Invalid("mot de passe vide".into()).into());
         }
-        let out = json!({ "name": v.name(), "encrypted": !v.is_plain(), "projects": projects });
-        *held = Some(v);
-        Ok(out)
+        let mut held = self.held();
+        *held = None;
+        let o = CreateOptions { name: name.into(), credentials: Some(credentials(password, None)?), kdf, author: me.identity.name };
+        let v = held.insert(Vault::create_on(Path::new(path), o, self.device.clone())?);
+        Ok(list(v))
+    }
+
+    pub fn projects(&self) -> R<Value> {
+        self.with(|v| Ok(list(v)))
+    }
+
+    pub fn create_project(&self, title: &str) -> R<Uuid> {
+        self.signed()?;
+        self.with(|v| {
+            let inv = v.create_investigation(title)?;
+            v.save()?;
+            Ok(inv)
+        })
     }
 
     pub fn project(&self, inv: Uuid) -> R<Value> {
-        self.with(|v| Ok(json!({ "tree": v.investigation(inv)?, "items": v.items(inv)? })))
+        let someone = self.device.account()?.is_some();
+        self.with(|v| state(v, inv, someone))
+    }
+
+    /// Does the steps, saves, and gives the project as it is now. When one fails, those before it are
+    /// kept: `failed` says why, and `unsaved` whether the file is behind the screen.
+    pub fn change(&self, inv: Uuid, steps: Vec<Step>) -> R<Value> {
+        self.signed()?;
+        self.with(|v| {
+            // before anything: linking does not check the role by itself
+            if !writable(v, inv)? {
+                return Err(Fail::new("refused", "tu ne peux pas modifier ce projet"));
+            }
+            let mut added = Vec::new();
+            let mut done = Ok(());
+            for s in steps {
+                done = step(v, inv, s, &mut added);
+                if done.is_err() {
+                    break;
+                }
+            }
+            let saved = v.save().map_err(Fail::from);
+            let mut out = state(v, inv, true)?;
+            out["added"] = json!(added);
+            out["unsaved"] = json!(saved.is_err() || v.is_dirty());
+            out["failed"] = json!(done.and(saved).err());
+            Ok(out)
+        })
+    }
+
+    /// Whether something is still only in memory, after a save that failed.
+    pub fn unsaved(&self) -> bool {
+        self.held().as_ref().is_some_and(|v| v.is_dirty())
     }
 
     /// The bytes of an image, for its card. Kept in memory only.
@@ -121,15 +269,84 @@ impl Session {
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, Option<Vault>> {
-        // after a panic the vault may be half read: it is dropped, nothing was going to be written
-        self.0.lock().unwrap_or_else(|p| {
+        // after a panic the vault may be half changed: it is dropped, the file keeps its last saved state
+        self.vault.lock().unwrap_or_else(|p| {
             let mut g = p.into_inner();
             *g = None;
             g
         })
     }
 
+    fn signed(&self) -> R<()> {
+        self.device.account()?.map(|_| ()).ok_or_else(no_account)
+    }
+
     fn with<T>(&self, f: impl FnOnce(&mut Vault) -> R<T>) -> R<T> {
         f(self.held().as_mut().ok_or_else(|| Fail::new("closed", "coffre indisponible"))?)
     }
+}
+
+fn no_account() -> Fail {
+    Fail::new("no_account", "pas de compte sur cet appareil")
+}
+
+fn list(v: &mut Vault) -> Value {
+    let mut projects = Vec::new();
+    for i in v.investigations() {
+        // one project that cannot be read does not hide the others
+        let overview = v.overview(i.uuid).ok();
+        projects.push(json!({ "uuid": i.uuid, "title": i.title, "overview": overview }));
+    }
+    json!({ "name": v.name(), "encrypted": !v.is_plain(), "projects": projects })
+}
+
+fn writable(v: &mut Vault, inv: Uuid) -> R<bool> {
+    let m = v.members_view(inv)?;
+    Ok(m.open || m.my_role.is_some_and(|r| r >= Role::Writer))
+}
+
+/// Without an account yet, nobody knows: the project is offered for changes, and asks for one first.
+fn state(v: &mut Vault, inv: Uuid, someone: bool) -> R<Value> {
+    let head = v.history(inv)?.first().map(|h| h.id);
+    Ok(json!({ "tree": v.investigation(inv)?, "items": v.items(inv)?, "head": head, "writable": !someone || writable(v, inv)? }))
+}
+
+fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
+    match s {
+        Step::Add { kind, patch, x, y, from } => {
+            let mut n = NewItem::new(kind, patch.title.clone().unwrap_or_default());
+            n.entity_type = patch.entity_type.clone();
+            n.text = patch.text.clone().flatten();
+            n.url = patch.url.clone().flatten();
+            n.url_at = patch.url_at;
+            n.source = patch.source.clone().flatten();
+            n.tags = patch.tags.clone().unwrap_or_default();
+            n.fields = clean_fields(patch.fields.unwrap_or_default());
+            let u = v.add_item(inv, n)?;
+            added.push(u);
+            v.move_card(inv, u, x, y)?;
+            if let Some(f) = from {
+                v.link(inv, f, u, "")?;
+            }
+        }
+        Step::AddFile { path, x, y } => {
+            let u = v.add_path(inv, Path::new(&path), None)?;
+            added.push(u);
+            v.move_card(inv, u, x, y)?;
+        }
+        Step::Update { item, patch } => v.update_item(inv, item, |i| patch.apply(i))?,
+        Step::Delete { item } => v.delete_item(inv, item)?,
+        Step::Move { item, x, y } => v.move_card(inv, item, x, y)?,
+        Step::Link { from, to } if from == to => {}
+        Step::Link { from, to } => v.link(inv, from, to, "")?,
+        Step::Relabel { from, to, label } => v.relabel_link(inv, from, to, label)?,
+        Step::Reverse { from, to } => v.reverse_link(inv, from, to)?,
+        Step::Unlink { from, to } => v.unlink(inv, from, to)?,
+        Step::BoardPut { elements } => v.board_put(inv, elements)?,
+        Step::BoardRemove { ids } => v.board_remove(inv, &ids)?,
+        Step::Restore { version } => {
+            v.restore(inv, version.parse().map_err(|_| Fail::new("invalid", "version illisible"))?)?;
+        }
+    }
+    Ok(())
 }

@@ -73,7 +73,7 @@ const ICONS = {
   "door": "M6 21V3h12v18M3 21h18M14.500 12h.01",
   "map": "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
   "percent": "M19 5L5 19M9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
-  "back": "M14 5l-7 7 7 7", "minus": "M5 12h14", "plus": "M5 12h14M12 5v14", "close": "M6 6l12 12M18 6L6 18",
+  "back": "M14 5l-7 7 7 7", "trash": "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3", "down": "M6 9l6 6 6-6", "undo": "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", "redo": "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3", "minus": "M5 12h14", "plus": "M5 12h14M12 5v14", "close": "M6 6l12 12M18 6L6 18",
   "fit": "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M14.500 12a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z",
   // four circles joined by a line, as on the Mac
   "nodes": "M15 4.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM6 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM24 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM15 19.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9.900 6.600l-4.800 3.300M6 12h12M18.900 14.100l-4.800 3.300",
@@ -102,5 +102,5 @@ const SAME = {
   "mobile", "key.horizontal": "key", "person.badge.key": "key", "list.bullet": "list", "list.bullet.indent": "list", "lock.circle": "lock",
   "lock.shield": "shield", "mappin": "pin", "mountain.2": "map", "person.bubble": "quote", "text.bubble": "quote", "person.crop.circle.badge.plus":
   "person.crop.circle", "person.crop.circle.badge.questionmark": "person.crop.circle", "phone.connection": "phone", "questionmark.circle": "question",
-  "safari": "globe", "sparkle.magnifyingglass": "scope", "text.justify.left": "text", "textformat": "text", "trash": "archive",
+  "safari": "globe", "sparkle.magnifyingglass": "scope", "text.justify.left": "text", "textformat": "text",
 };
