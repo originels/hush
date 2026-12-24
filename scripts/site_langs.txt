@@ -9,6 +9,8 @@ Sharing|Partage|Compartir|Teilen
 Security|Sécurité|Seguridad|Sicherheit
 Download|Télécharger|Descargar|Laden
 Download for Mac|Télécharger pour Mac|Descargar para Mac|Für Mac laden
+Download for Windows|Télécharger pour Windows|Descargar para Windows|Für Windows laden
+Download for Linux|Télécharger pour Linux|Descargar para Linux|Für Linux laden
 View on GitHub|Voir sur GitHub|Ver en GitHub|Auf GitHub ansehen
 Domain|Domaine|Dominio|Domain
 Alias|Pseudo|Alias|Pseudonym

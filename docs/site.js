@@ -369,6 +369,25 @@ copy.addEventListener("click", async () => {
   setTimeout(() => { copy.textContent = label; }, 1500);
 });
 
+// The download follows the visitor's system. A phone, or a system Hush doesn't know, keeps the one for the Mac.
+(() => {
+  const said = navigator.userAgent;
+  const os = /Android|iPhone|iPad|Mobile|CrOS/.test(said) ? "" : /Windows/.test(said) ? "windows" : /Linux/.test(said) ? "linux" : "";
+  if (!os) return;
+  const button = document.getElementById("get"), card = document.querySelector(`.get .card[data-os=${os}]`);
+  const logo = document.querySelector(`.about [data-os=${os}] svg`).cloneNode(true);
+  logo.setAttribute("width", 20);
+  logo.setAttribute("height", 20);
+  button.querySelector("svg").replaceWith(logo);
+  button.querySelector("span").textContent = button.dataset[os];
+  // Linux has several packages: the button leads to them
+  button.href = card.href || "#download";
+  document.querySelector(".get .mine").classList.remove("mine");
+  card.classList.add("mine");
+  // the command only installs on a Mac
+  document.querySelector(".install").hidden = true;
+})();
+
 // The current version, read from GitHub. If GitHub doesn't answer, it stays hidden.
 (async () => {
   const KEY = "hush-version";
