@@ -5,34 +5,19 @@ struct HomePage: View {
     @EnvironmentObject var store: VaultStore
     @State private var title = ""
     @State private var naming = false
-    @State private var receiving: URL?
-    @State private var joining = false
-    @State private var shared: ShareReady?
-    @State private var renaming: Renaming?
+    @State private var adding = false
+    @State private var sheet: ProjectSheet?
 
     var body: some View {
         PageFrame(title: tr("Bonjour \(store.identity?.name ?? store.author)"), subtitle: subtitle, trailing: {
             HStack(spacing: 6) {
-                Button {
-                    joining = true
-                } label: {
-                    Label("Rejoindre", systemImage: "person.badge.plus")
+                Button { adding = true } label: {
+                    Label("Ajouter un projet", systemImage: "tray.and.arrow.down")
                 }
                 .buttonStyle(HushButtonStyle())
-                .help("Rejoindre un projet avec une invitation reçue d'un membre")
-                Button {
-                    receiving = SharePanels.askShare()
-                } label: {
-                    Label("Recevoir un partage", systemImage: "square.and.arrow.down")
-                }
-                .buttonStyle(HushButtonStyle())
-                .help("Ajoute un projet qu'on t'a partagé, ou fusionne ses changements avec le tien")
-                Button { store.showAccount = true } label: {
-                    Label("Mon compte", systemImage: "person.crop.circle")
-                }
-                .buttonStyle(HushButtonStyle())
+                .help("Avec un fichier reçu, ta sauvegarde ou une invitation")
                 Button { store.showSettings = true } label: {
-                    Label("Réglages du coffre", systemImage: "gearshape")
+                    Label("Réglages", systemImage: "gearshape")
                 }
                 .buttonStyle(HushButtonStyle())
                 Button { store.close() } label: {
@@ -57,31 +42,25 @@ struct HomePage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
+                    ForEach(store.copies.filter { $0.ahead && $0.into != nil }) { copy in
+                        MergeOffer(copy: copy, title: title(of: copy)) { sheet = .merge(copy) }
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 12)], spacing: 12) {
                         NewInvestigationCard(naming: $naming, title: $title, create: create)
                         ForEach(store.investigations) { inv in
                             InvestigationCard(inv: inv)
                                 .overlay(alignment: .bottomTrailing) {
-                                    InvestigationMenu(rename: { renaming = Renaming(id: inv.uuid, title: inv.title) },
-                                                      share: { share(inv) },
-                                                      delete: { confirmDelete(inv) })
+                                    InvestigationMenu(id: inv.uuid, title: inv.title, sheet: $sheet)
                                         .padding(6)
                                 }
-                                .contextMenu {
-                                    Button("Renommer…") { renaming = Renaming(id: inv.uuid, title: inv.title) }
-                                    Button("Partager…") { share(inv) }
-                                    Divider()
-                                    Button("Supprimer le projet…", role: .destructive) { confirmDelete(inv) }
-                                }
+                                .contextMenu { ProjectMenuItems(id: inv.uuid, title: inv.title, sheet: $sheet) }
                         }
                     }
                 }
             }
         }
-        .sheet(item: $receiving) { ReceiveSheet(file: $0) }
-        .sheet(isPresented: $joining) { JoinSheet() }
-        .sheet(item: $shared) { ShareResultSheet(share: $0) }
-        .sheet(item: $renaming) { RenameSheet(renaming: $0).environmentObject(store) }
+        .sheet(isPresented: $adding) { AddProjectSheet().environmentObject(store) }
+        .projectSheets($sheet, store)
     }
 
     private var subtitle: String {
@@ -104,14 +83,8 @@ struct HomePage: View {
         store.createInvestigation(t)
     }
 
-    private func share(_ inv: InvSummary) {
-        guard let url = SharePanels.askDestination(title: inv.title),
-              let code = store.share(inv.uuid, to: url) else { return }
-        shared = ShareReady(title: inv.title, file: url, code: code)
-    }
-
-    private func confirmDelete(_ inv: InvSummary) {
-        if InvestigationActions.confirmDelete(inv.title) { store.deleteInvestigation(inv.uuid) }
+    private func title(of copy: CopyInfo) -> String {
+        store.investigations.first { $0.uuid == copy.investigation }?.title ?? ""
     }
 }
 
@@ -178,8 +151,14 @@ private struct InvestigationCard: View {
                     .font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
                     .lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Text("Version \(String(inv.head.prefix(7)))")
-                    .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
+                HStack(spacing: 8) {
+                    Text("Version \(String(inv.head.prefix(7)))")
+                        .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
+                    if store.copies.contains(where: { $0.investigation == inv.uuid }) {
+                        Label("Ma copie", systemImage: "doc.on.doc").font(.system(size: 10.5)).foregroundColor(HushTheme.secondary)
+                            .help("Ta copie d'un projet reçu en fichier : elle est à toi, à part de l'original.")
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)

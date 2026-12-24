@@ -14,9 +14,9 @@
 %@ · %lld/%lld utilisés · %@
 %@ · cassage estimé : %@
 %@ — partage.hush
+%@ — sauvegarde.hush
 %lld ajoutés
 %lld ans
-%lld conflits à trancher : vous avez modifié la même chose tous les deux.
 %lld fichiers
 %lld heures
 %lld jours
@@ -49,19 +49,21 @@ Adresse MAC
 Adresse du portefeuille
 Adresse onion
 Adresse ou nom du lieu
-Afficher la clé
 Afficher la mini-carte
 Afficher les détails
 Afficher les détails cachés
 Agrandir
 Ajout
-Ajoute un projet qu'on t'a partagé, ou fusionne ses changements avec le tien
+Ajoute les nouveautés sans effacer tes changements.
 Ajouter au graphe
 Ajouter au rapport
 Ajouter des fichiers
 Ajouter l'entité
-Ajouter ma sauvegarde…
+Ajouter un projet
+Ajouter à mon coffre
+Ajouts : %lld
 Ajouté au rapport
+Ajout…
 Alertes
 Algorithme
 Altitude
@@ -91,6 +93,7 @@ Autre
 Autre champ…
 Avant : %@ · %@, %@
 Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.
+Avec un fichier reçu, ta sauvegarde ou une invitation
 Badge
 Bannière
 Banque
@@ -100,7 +103,8 @@ Biographie
 Bleu
 Bonjour %@
 Boîte postale
-C'est ton compte, écrit en lettres. Sur un autre appareil, entre cette clé : Hush recalcule le même compte. Tes projets, eux, sont dans tes fichiers .hush : gardes-en une copie.
+C'est dans ton coffre
+C'est fusionné
 Cacher
 Cacher la mini-carte
 Cacher sur la carte
@@ -110,10 +114,13 @@ Carte SIM
 Carte d'identité, passeport ou permis
 Carte verrouillée
 Cartes déplacées ou dessins modifiés
-Ce code n'ouvre pas ce partage. Vérifie-le avec la personne qui te l'a donné.
+Ce code n'ouvre pas ce fichier.
+Ce coffre
 Ce fichier est trop gros pour un aperçu.
 Ce lien a un mot de passe
 Ce lien n'est plus valable
+Ce mot de passe n'ouvre pas ce fichier.
+Ce mot de passe ou ce code n'ouvre pas ce fichier.
 Ce que la flèche veut dire
 Ce que tu as changé
 Ce qui a été retiré du projet reste récupérable.
@@ -128,7 +135,7 @@ Changements
 Changer
 Changer de pseudo garde la même clé : les 4 caractères ne changent pas et tes anciennes versions restent à toi.
 Changer la photo
-Changer le mot de passe
+Changer le mot de passe…
 Changer le pseudo
 Chaque décision est signée et part avec le projet : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.
 Chaque membre a une clé à lui dans ce projet, différente de celles de ses autres projets. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.
@@ -141,26 +148,26 @@ Chiffrer le coffre
 Chiffré
 Choisir
 Choisir le fichier clé…
+Choisir un fichier
+Choisir un fichier…
 Choisir une photo
 Choisis ce que tu sais. Ce qui reste vide est ignoré.
 Choisis des fichiers ou des dossiers, ou glisse-les sur la page
-Choisis le fichier .hush qu'on t'a donné.
-Choisis un autre nom : c'est le fichier du coffre ouvert.
 Choisis un projet
+Choisis une sauvegarde ou un partage (fichier .hush).
 Cible
 Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
 Clique sur la carte à relier à « %@ »
 Clé PGP
-Clé de récupération
 Code
-Code de secours partagé
 Code du partage
 Code postal
 Coffre Hush
 Colle deux morceaux du code de secours.
 Colle l'invitation qu'un membre t'a envoyée. Elle commence par « hush: ».
 Coller le style
+Comparaison…
 Compressé et versionné, mais lisible par quiconque a le fichier.
 Compte privé
 Compte vérifié
@@ -168,6 +175,7 @@ Comptes trouvés
 Confiance
 Conflit tranché
 Conflits
+Conflits à trancher : %lld
 Conflits à trancher ensuite : %lld
 Conjoint
 Connexion au réseau Tor…
@@ -175,7 +183,9 @@ Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.
 Connexion par Tor… (jusqu'à une minute)
 Contact
 Contenu copié
+Continuer
 Coordonnées
+Copie créée
 Copie le lien d'invitation, à envoyer par un canal sûr
 Copier
 Copier le contenu
@@ -183,7 +193,6 @@ Copier le lien
 Copier le nom
 Copier le style
 Copié
-Copiée
 Corbeille
 Couleur
 Couleur des cheveux
@@ -194,13 +203,13 @@ Création et loisirs
 Création…
 Crée un lien d'invitation pour ce projet
 Créer
-Créer le code de secours
 Créer le coffre
 Créer le lien
 Créer mon compte
-Créer un nouveau compte
+Créer une autre copie
 DNS inverse
 Dans le projet
+Dans « %@ »
 Date
 Date d'expiration
 Date de création
@@ -219,12 +228,13 @@ Deux admins pour exclure
 Devise
 Diplôme
 Dirigeant
-Donne le fichier et le code par deux chemins différents : le fichier par clé USB ou messagerie, le code de vive voix.
+Donne le fichier et le code par deux chemins différents. Hush ne garde pas ce code : une fois cette fenêtre fermée, tu ne le reverras plus.
 Données exposées
 Dossier
 Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
 Débloquer
 Décision %@, signée par %@
+Déjà dans ton coffre : il reçoit ce qui lui manque.
 Déjà à jour : rien de nouveau
 Délivrable
 Délivré le
@@ -251,12 +261,12 @@ Enfants
 Enregistrements MX
 Enregistrer
 Entité
-Entre ta clé de récupération : Hush recalcule ton compte sur ce Mac, sans fichier ni serveur.
+Entre les membres de tes projets, de Mac à Mac et sans serveur.
 Entreprise, association ou groupe
 Entreprises et véhicules
 Entrée pour ajouter · Échap pour annuler
-Envoie-le par un canal sûr (Signal, en main propre), et le mot de passe par un autre. Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres.
-Envoie-le par un canal sûr (Signal, en main propre). Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres.
+Envoie-le par un canal sûr (Signal, en main propre), et le mot de passe par un autre. Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis « Membres ».
+Envoie-le par un canal sûr (Signal, en main propre). Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis « Membres ».
 Envoi…
 Envoyer
 Envoyé à tous les membres.
@@ -284,12 +294,17 @@ Fournisseur
 Fuites de données
 Fuseau horaire
 Fusion
+Fusion de la copie
+Fusionner
+Fusionner dans l'original
+Fusionner dans l'original…
+Fusionner…
 Fusionnée avec ta version
 Fusionnée avec ta version : %@
-Garde ta clé de récupération
-Garde-la hors de ce Mac et ne la donne à personne : avec elle, on devient toi. Sans elle, un Mac perdu est un compte perdu.
+Fusion…
 Garder la barre dépliée
 Garder la mienne
+Garder ma copie
 Genre
 Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
 Glisse pour agrandir la carte, double-clic pour sa taille d'origine
@@ -298,19 +313,18 @@ Graphe
 Gravité
 Grille
 Gris
-HUSHKEY-…
 Heure
 Historique
 Historique des décisions
 Hiérarchie horizontale
 Hiérarchie verticale
 Hors ligne
-Hush suit la langue du Mac, sauf si tu en choisis une ici. Les projets, eux, restent dans la langue où ils ont été écrits.
+Hush suit la langue du Mac, sauf si tu en choisis une ici.
 Hébergeur
 Identifiant
 Identité
 Il faut l'accord d'un second admin ou du propriétaire.
-Il n'existe aucun moyen de récupérer un mot de passe oublié. Après la création, crée un code de secours dans Réglages.
+Il n'existe aucun moyen de récupérer un mot de passe oublié. Garde aussi une sauvegarde de tes projets.
 Il n'y a plus de conflit dans ce projet.
 Image
 Inscrit sur
@@ -319,19 +333,19 @@ Invitation
 Invite, change les rôles, exclut les lecteurs et rédacteurs.
 Inviter…
 Isoler ses liens
-J'ai déjà un compte
 J'ai mon mot de passe
-Je l'ai gardée
 Je suis toujours là
 Jetable
 Jeux vidéo
 Joignable par Tor : %@
 Kilométrage
 L'adresse d'un portefeuille
+L'app
 L'autre coffre n'a rien envoyé.
+L'original a déjà tout ce que contient ta copie.
 La corbeille est vide
 La nouvelle langue s'affiche au prochain lancement. Le coffre ouvert est enregistré et verrouillé.
-La sauvegarde n'est utile que si tu en as fait une : elle ramène ta photo et les clés de tes anciens projets.
+La personne verra tout ce que ces projets contiennent, même les anciennes versions, la corbeille et les pseudos des membres.
 La synchronisation par Tor sera activée : le lien ne marche que pendant que Hush est ouvert.
 La synchronisation par Tor sera activée pour ce coffre.
 Laisser entrer
@@ -340,23 +354,20 @@ Langue du système
 Le Markdown mis en forme, ou son texte brut
 Le VIN : 17 caractères
 Le chemin par Tor
-Le code n'ouvre que ce fichier. Tes autres projets et ton mot de passe ne partent pas.
 Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire.
-Le fichier : %@
+Le coffre ouvert sera enregistré et verrouillé.
 Le hash d'un fichier ou d'un mot de passe
-Le même pour tous tes coffres. Il reste sur ce Mac : il n'est dans aucun fichier .hush.
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
-Le partage contient seulement ce projet et son historique, fermés par un code.
 Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
 Le projet redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
 Le tableau est vide
 Le temps d'un aller-retour à travers trois relais Tor
 Lecteur
+Les 20 caractères donnés avec le fichier.
 Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque projet, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes projets entre eux.
 Les autres ont tout ce que tu as validé, ou l'auront dès qu'ils se connectent.
 Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
-Les membres de tes projets se synchronisent directement, de Mac à Mac, à travers Tor : personne ne voit qui parle à qui ni ce qui passe, et il n'y a aucun serveur. Les autres te joignent quand Hush est ouvert ; sinon, ils recevront tes changements à la prochaine occasion, par toi ou par un autre membre.
 Lien
 Lien du profil
 Lien prêt
@@ -364,11 +375,12 @@ Lien retiré
 Liens
 Liens d'invitation
 Liens de « %@ »
+Liens, dessins ou placement
 Lieu
 Lieu de naissance
 Lit et reçoit les changements, n'écrit rien.
 Logiciel
-Majuscules, espaces et tirets n'ont pas d'importance.
+Ma copie
 Manuel
 Marque
 Marque et modèle
@@ -379,14 +391,15 @@ Mes projets
 Messageries
 Mettre en avant
 Mettre en favori
-Mettre la barre à droite
-Mettre la barre à gauche
+Mettre à jour « %@ »
 Mettre à la corbeille
 Mini-carte
+Mis à la corbeille : %lld
 Mise en forme
 Mise à jour
 Mise à jour : %@
 Modification
+Modifications : %lld
 Modifier
 Modifier la carte
 Modifier le texte
@@ -394,14 +407,14 @@ Modifié le
 Modifié · %lld
 Modèle
 Moins
-Mon compte
-Mon compte.hushcompte
 Montant
 Montrer dans le Finder
 Montrer les cachées · %lld
 Mot de passe
 Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak.
+Mot de passe de la sauvegarde
 Mot de passe du lien
+Mot de passe ou code
 Mot de passe oublié ? Code de secours
 Motif
 Musique
@@ -430,7 +443,6 @@ Nom, domaine, adresse…
 Nombre de lignes
 Non chiffré
 Note
-Note-les maintenant : ils ne seront plus jamais affichés.
 Notes
 Nouveau coffre
 Nouveau coffre…
@@ -452,29 +464,31 @@ Numéro du document
 Nœud personnalisé
 Opérateur
 Organisation
+Ou avec une invitation
 Ou crée-en un avec le + de la barre latérale.
 Ouverture…
+Ouvre ou crée ton coffre : ce fichier s'ouvrira juste après, pour y ajouter ses projets.
 Ouvre un projet pour voir ses membres.
 Ouvre une copie avec son app. La copie est effacée à la fermeture de Hush.
 Ouvrir
 Ouvrir avec son app
 Ouvrir dans le navigateur
+Ouvrir l'original
 Ouvrir le fichier
 Ouvrir le lien
 Ouvrir le lien dans le navigateur
 Ouvrir un coffre…
+Ouvrir « %@ » ?
 Ouvrir…
 Par défaut
 Parents
-Partage prêt
-Partage reçu
+Partage enregistré
 Partager
-Partager « %@ »
 Partager…
+Partage…
 Parti
 Pas d'aperçu pour ce type de fichier.
 Pas de Wi‑Fi. La synchronisation reprend dès qu'il revient.
-Pas encore sauvegardé.
 Passer %@
 Pays
 Pense-bête
@@ -498,12 +512,16 @@ Poser
 Poser un jalon
 Poser un jalon…
 Poser un pense-bête
+Pour la rouvrir : double-clique dessus, ou « Ajouter un projet » sur l'accueil. Elle ne se met pas à jour toute seule : refais-en une de temps en temps.
+Pour toi. Tu retrouves ton rôle sur un autre appareil.
+Pour travailler à plusieurs sur le même projet, invite-la plutôt depuis les membres.
 Première apparition
 Prendre celle de %@
 Preuve
 Prix
 Produit touché
 Projet d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.
+Projets
 Projets.hush
 Propriétaire
 Propriété
@@ -515,7 +533,6 @@ Pseudo
 Pseudo dans ce projet (sinon celui du coffre)
 Publications
 Qu'est-ce que tu ajoutes ?
-Quand l'autre personne te renvoie un partage, « Recevoir un partage » fusionne ses changements avec les tiens.
 Quartier
 Quelqu'un, par son nom
 Qui travaille sur ce projet
@@ -526,8 +543,6 @@ Quitter…
 Ranger
 Rangées serrées
 Rapport
-Recevoir
-Recevoir un partage
 Rechercher
 Rechercher dans le projet
 Recherche…
@@ -537,8 +552,6 @@ Redémarrer Hush ?
 Refuser
 Registrar
 Rejoindre
-Rejoindre un projet
-Rejoindre un projet avec une invitation reçue d'un membre
 Relier deux cartes
 Relier la carte
 Relier la pièce jointe
@@ -547,7 +560,7 @@ Remarque
 Renommage
 Renommer
 Renommer le projet
-Renommer, partager ou supprimer le projet
+Renommer, partager, sauvegarder ou supprimer le projet
 Renommer…
 Repasser en automatique
 Repasser en automatique ?
@@ -563,7 +576,7 @@ Revenir
 Revenir à 100 %
 Revenir à cette version
 Revenir à cette version ?
-Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans ton compte, le reste est effacé à la fermeture.
+Revenir à l'accueil
 Rien de nouveau chez les autres membres.
 Rien encore
 Rien n'a été retiré de ce projet.
@@ -572,23 +585,19 @@ Rien trouvé
 Rouge
 Règles et identité
 Récents
-Réception…
 Réclamer
 Réclamer le projet ?
 Réclamer le projet…
 Récupère les changements des membres joignables par Tor, et leur donne les tiens
-Récupère un autre compte sur ce Mac. Celui-ci y reste gardé : sa clé de récupération le ramène.
 Récupération
 Récupérer
 Récupérer les changements
-Récupérer mon compte
-Récupérer un autre compte
 Récupéré, avec des conflits à trancher : %lld
 Rédacteur
 Réduire
 Réessayer
 Région
-Réglages du coffre
+Réglages
 Réputation
 Réseau
 Réseau informatique
@@ -601,10 +610,11 @@ Révoquer « %@ » ?
 Rôle
 Rôle donné
 Salle d'attente
-Sauvegarde du compte
-Sauvegarde faite.
-Sauvegarde ton compte
-Sauvegarder mon compte…
+Sauvegarde
+Sauvegarde enregistrée
+Sauvegarder
+Sauvegarder…
+Sauvegarde…
 Secteur d'activité
 Sera reliée à la carte d'origine · Entrée pour ajouter
 Serveur web
@@ -614,6 +624,7 @@ Seule la première case est obligatoire. Tu pourras tout changer ensuite.
 Seulement les 6 à 8 premiers chiffres
 Seuls les admins peuvent inviter dans ce projet.
 Si le propriétaire ne donne pas de nouvelles dans les 7 jours, le projet sera à toi. S'il répond, rien ne change.
+Si tu l'oublies, la sauvegarde est perdue. Et qui a le fichier avec son mot de passe peut prendre ta place : garde-les pour toi.
 Signature vérifiée : cette version n'a pas changé depuis que son auteur l'a écrite.
 Signe distinctif
 Site web
@@ -628,6 +639,7 @@ Style copié
 Successeur
 Supprimer
 Supprimer le projet…
+Supprimer ma copie
 Supprimer « %@ » ?
 Surligneur
 Surnom
@@ -642,17 +654,20 @@ Sécurité
 Sélectionner
 Sélectionner les résultats
 Séparés par des virgules
-Ta clé de récupération suffit pour tes clés. Cette sauvegarde ajoute ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
+Ta copie : tu en fais ce que tu veux, l'original ne change pas.
+Ta copie d'un projet reçu en fichier : elle est à toi, à part de l'original.
 Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
+Ta copie « %@ » a des changements que l'original n'a pas.
 Ta demande attend qu'un admin du projet te laisse entrer.
 Ta photo reste sur ce Mac : les autres membres ne la voient pas.
+Ta sauvegarde
+Ta sauvegarde : tu reprends ta place (%@), avec le profil de cet appareil.
 Ta version
 Taille
 Taille d'origine
 Taille du fichier
 Tape ou colle un e-mail, un téléphone, un nom…
 Technologies
-Tes anciens projets ont des clés que ta clé de récupération ne recalcule pas. Cette sauvegarde les garde, avec ta photo et tes liens d'invitation. Seule ta clé de récupération l'ouvre.
 Tes brouillons
 Tes brouillons et ce que tu n'as pas encore envoyé partiront chez les autres membres.
 Tes changements partent et arrivent tout seuls.
@@ -668,13 +683,16 @@ Toi
 Toi dans ce projet
 Ton coffre est prêt.
 Ton compte reste sur ce Mac, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur.
-Ton identité
 Ton pseudo
 Tor injoignable
 Tor n'est pas connecté.
 Tor n'est pas prêt
 Tor ne répond pas
 Tor ne répond pas : %@
+Tous les projets du coffre dans un fichier, avec ta place dans chacun.
+Tout arrive en une seule version, signée par toi. Les autres membres la reçoivent à la prochaine synchro. Le titre de l'original ne change pas.
+Tout cocher
+Tout décocher
 Tout est tranché
 Tout est à jour.
 Tout montrer
@@ -688,13 +706,16 @@ Transmettre
 Transmettre le projet à %@ ?
 Transmettre le projet…
 Travail et outils
-Trois morceaux, deux suffisent pour rouvrir le coffre si tu oublies ton mot de passe. Donne chaque morceau à une personne de confiance différente.
 Trop de mots de passe faux : le lien s'est bloqué. Débloque-le si c'était bien la bonne personne.
 Trouver sur le graphe
 Trouvé le
-Tu ne l'as pas encore gardée.
+Tu en as déjà une copie.
+Tu en es membre : il s'ajoute à ton coffre.
+Tu n'en es pas membre : il devient ton projet à toi, à part de l'original.
 Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation.
-Tu valides, tu envoies et tu récupères depuis « Changements ». Tes brouillons restent chez toi.
+Tu peux garder ta copie pour continuer à part, ou la supprimer. Le détail de ses versions n'existe que dans la copie.
+Tu reprends ta place dans ce projet.
+Tu valides, tu envoies et tu récupères depuis « Historique ». Tes brouillons restent chez toi.
 Type
 Type de carte
 Type de fichier
@@ -704,16 +725,18 @@ Téléphone fixe
 Un Google Docs, un PDF ou une page
 Un IBAN ou un numéro de compte
 Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.
-Un autre compte
 Un mot de passe trouvé dans une fuite
 Un nom de domaine
 Un nom pour retrouver cet état, par exemple « rapport-client ».
 Un nom utilisé sur un ou plusieurs sites
-Un nouveau projet est ajouté à ton coffre. Un projet que tu as déjà est fusionné : ses changements rejoignent les tiens, rien n'est effacé.
 Un numéro, avec son indicatif
+Un partage
+Un partage ne se reprend pas : elle garde sa copie, en fait ce qu'elle veut et peut la donner.
+Un partage ou ta sauvegarde (.hush). Tu peux aussi le glisser ici.
 Un projet rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient.
 Un second admin devra l'accepter. %@ garde ce qu'il a déjà reçu, mais ne recevra plus rien et ce qu'il écrira sera refusé.
 Un serveur visible sur Internet, avec son port
+Un seul fichier, ouvert par un seul code.
 Une adresse IPv4 ou IPv6
 Une adresse e-mail
 Une adresse, une ville ou un point sur la carte
@@ -722,6 +745,7 @@ Une courte note, par exemple comment tu le sais
 Une machine ou un sous-domaine
 Une phrase de 6 mots ou plus
 Une plaque d'immatriculation
+Une sauvegarde, mais tu as déjà une place ici : tu la gardes (%@).
 Une vulnérabilité, par son numéro CVE
 Valeur
 Valide
@@ -732,6 +756,7 @@ Vers %@ · %@
 Version
 Version %@
 Version de %@
+Versions
 Vert
 Vider le graphe
 Vider le graphe ?
@@ -768,9 +793,12 @@ ce fichier n'est pas une sauvegarde de compte Hush
 ce n'est pas une invitation Hush
 ce projet se synchronise tout seul
 cette clé n'ouvre pas cette sauvegarde
+cette copie ne vient pas de ce projet
 cette version appartient à un autre projet
 chiffré
+choisis au moins un projet
 choisis par l'autre membre
+choisis un autre nom : c'est le fichier du coffre ouvert
 clé de récupération illisible : vérifie que tu l'as recopiée en entier
 clé inconnue
 coffre fermé
@@ -807,6 +835,7 @@ hors ligne pour l'instant
 hébergé par
 il faut au moins 2 morceaux du code de secours
 il faut au moins 2 morceaux, et pas plus que le total
+il n'y a aucun projet à sauvegarder
 il y a déjà un compte sur cet appareil
 il y a déjà une flèche dans l'autre sens
 immédiat
@@ -876,6 +905,7 @@ résout vers, possède, a écrit…
 révoqué
 salle d'attente
 sans libellé
+sauvegarde incomplète
 service exposé
 signature invalide
 signée
@@ -895,15 +925,16 @@ téléphone
 un lien sert au moins une fois, au moins un jour
 un membre
 un membre (invitation)
+une sauvegarde a besoin d'un mot de passe
 utilise
 version du format non prise en charge %@
 véhicule
-« %@ », seule, avec son historique.
 À donner par un autre canal que le lien. 5 essais faux bloquent le lien.
 À droite
 À envoyer
 À gauche
 À jour, %@.
+À quoi servent ces caractères ?
 À récupérer
 À récupérer : %@
 Âge
@@ -911,7 +942,6 @@ véhicule
 Échange avec les autres membres…
 École
 Écrire un texte
-Écrit ce projet seul dans un fichier fermé par un code, pour le donner à quelqu'un
 Écrit, fait des points de sauvegarde, tranche les conflits.
 Écrite avant que Hush signe les versions.
 Étendre aux voisins

@@ -215,7 +215,7 @@ fn an_excluded_member_gets_nothing_new() {
 }
 
 #[test]
-fn a_copy_by_file_is_for_reading_and_ownership_can_be_handed_over() {
+fn a_copy_by_file_is_ones_own_and_ownership_can_be_handed_over() {
     let dir = tempfile::tempdir().unwrap();
     let (renard, inv, token) = setup(dir.path(), LinkOptions::default());
     let hibou = vault(&dir.path().join("hibou.hush"), "hibou");
@@ -228,8 +228,14 @@ fn a_copy_by_file_is_for_reading_and_ownership_can_be_handed_over() {
         CreateOptions { name: "x".into(), credentials: None, kdf: KdfParams::insecure_fast(), author: "x".into() },
     )
     .unwrap();
-    x.receive(&p, &code).unwrap();
-    assert!(matches!(x.add_item(inv, NewItem::text("faux", "x")), Err(Error::Refused(_))), "a copy by file is for reading");
+    let copy = x.receive(&p, &code).unwrap()[0].investigation;
+    x.add_item(copy, NewItem::text("faux", "x")).unwrap();
+    let back = dir.path().join("retour.hush");
+    let code = x.share(copy, &back, KdfParams::insecure_fast()).unwrap();
+    let before = renard.lock().unwrap().history(inv).unwrap().len();
+    let got = renard.lock().unwrap().receive(&back, &code).unwrap();
+    assert!(got[0].copy && got[0].investigation != inv, "it never goes into the original by itself");
+    assert_eq!(renard.lock().unwrap().history(inv).unwrap().len(), before);
     // ownership: renard hands it to hibou
     let hk = key(&hibou, inv);
     let mut r = renard.lock().unwrap();

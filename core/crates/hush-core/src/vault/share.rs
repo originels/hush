@@ -5,15 +5,16 @@
 //! investigation: when a share comes back, its versions are added and the two heads are merged.
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::{act, decode_key, CreateOptions, Unlock, Vault, B64};
 use crate::crypto::{self, Codec, Credentials, KdfParams};
 use crate::error::{Error, Result};
+use crate::header::flags;
 use crate::id::Id;
 use crate::model::*;
 use crate::unknown::{merge_extra, merge_tables, pick3};
@@ -50,6 +51,11 @@ pub enum Outcome {
     Held,
 }
 
+/// The marks of manual mode in a copy. What waited to be taken in is left: its author still has it.
+fn moved_lines(l: &Lines, map: &HashMap<Id, Id>) -> Option<Lines> {
+    Some(Lines { published: *map.get(&l.published)?, ready: *map.get(&l.ready)?, inbox: vec![], extra: Default::default() })
+}
+
 /// Two versions put together: the result, before it is written.
 pub(super) struct Join {
     pub received: Received,
@@ -77,6 +83,52 @@ pub struct Received {
     pub changed: usize,
     /// Items both sides changed in the same place: they wait for a choice.
     pub conflicts: usize,
+    /// Items that are not there anymore.
+    pub removed: usize,
+    /// One's own copy, apart from the original.
+    pub copy: bool,
+    /// The file was a backup.
+    pub backup: bool,
+    /// The place it held is this device's from now on (or was already).
+    pub restored: bool,
+    /// This vault's role in the investigation now (none: it only reads).
+    pub role: Option<Role>,
+}
+
+/// An investigation to take from a file. `update`: the copy of it that takes what is new, rather
+/// than another copy.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Pick {
+    pub investigation: Uuid,
+    #[serde(default)]
+    pub update: Option<Uuid>,
+}
+
+/// An investigation in a file someone opened.
+#[derive(Debug, Clone, Serialize)]
+pub struct Offer {
+    pub investigation: Uuid,
+    pub title: String,
+    pub items: usize,
+    /// This account is in it: it comes as it is. Otherwise it becomes one's own copy.
+    pub member: bool,
+    /// Already in this vault.
+    pub known: bool,
+    pub backup: bool,
+    /// The copies of it made here before.
+    pub copies: Vec<OfferedCopy>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OfferedCopy {
+    pub investigation: Uuid,
+    pub title: String,
+}
+
+/// Where to write a file before it takes its name, so that a failure leaves the one there alone.
+pub(super) fn beside(dest: &Path) -> Result<PathBuf> {
+    let dir = dest.parent().ok_or_else(|| Error::Invalid("chemin".into()))?;
+    Ok(dir.join(format!(".hush-{}.tmp", super::hex(&crypto::random_bytes::<8>()))))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -110,90 +162,189 @@ impl Vault {
     /// one-time code which is returned. The vault itself is not touched.
     /// In manual mode the file holds what is validated, never the drafts.
     pub fn share(&mut self, inv: Uuid, dest: &Path, kdf: KdfParams) -> Result<String> {
-        let at = self.lines(inv).map(|l| l.ready);
-        self.share_at(inv, at, dest, kdf)
+        self.share_many(&[inv], dest, kdf)
     }
 
-    /// The same, up to the version `at` (none: the current one).
+    /// The same with several investigations: one file, one code.
+    pub fn share_many(&mut self, invs: &[Uuid], dest: &Path, kdf: KdfParams) -> Result<String> {
+        let each: Vec<_> = invs.iter().map(|inv| (*inv, self.lines(*inv).map(|l| l.ready))).collect();
+        self.write_share(&each, dest, kdf)
+    }
+
+    /// One investigation, up to the version `at` (none: the current one).
     pub(super) fn share_at(&mut self, inv: Uuid, at: Option<Id>, dest: &Path, kdf: KdfParams) -> Result<String> {
-        self.save()?;
-        let mut r = self.root.investigations.get(&inv).cloned().ok_or_else(|| Error::NotFound("projet".into()))?;
-        if let Some(id) = at {
-            // the title and status of that version: the current ones may be drafts
-            let t = self.tree_at(inv, id)?;
-            r.head = id;
-            r.title = t.title;
-            r.status = t.status;
+        self.write_share(&[(inv, at)], dest, kdf)
+    }
+
+    fn write_share(&mut self, invs: &[(Uuid, Option<Id>)], dest: &Path, kdf: KdfParams) -> Result<String> {
+        self.not_this_file(dest)?;
+        if invs.is_empty() {
+            return Err(Error::Invalid("choisis au moins un projet".into()));
         }
+        self.save()?;
         let code = new_code();
+        let tmp = beside(dest)?;
         let result = (|| -> Result<()> {
-            // a share carries no identity of its own: only the investigation and its signed versions
-            let mut pkg = Vault::create_inner(
-                dest,
-                CreateOptions {
-                    name: format!("Partage · {}", r.title),
-                    credentials: Some(Credentials::password(code.clone())),
-                    kdf,
-                    author: self.author.clone(),
-                },
-                None,
-            )?;
-            // The investigation keeps its key, so every copy holds the same objects.
-            // One from an unencrypted vault gets a key here: the share itself is always encrypted.
-            let entries = match self.keyring.get(&inv) {
-                Some(e) => e.clone(),
-                None => vec![KeyEntry { epoch: 0, key: B64.encode(crypto::random_key().as_ref()), extra: Default::default() }],
-            };
-            let latest = entries.iter().max_by_key(|k| k.epoch).ok_or_else(|| Error::Corrupt("trousseau vide".into()))?;
-            pkg.inv_codecs.insert(inv, Codec::sealed(&*decode_key(&latest.key)?, "enquete"));
-            pkg.keyring.insert(inv, entries);
-            pkg.keyring_dirty = true;
-            let map = pkg.import_history(self, inv, r.head)?;
-            let tags = r.tags.iter().filter_map(|(n, id)| map.get(id).map(|m| (n.clone(), *m))).collect();
-            // the decisions travel with the versions: who is in, with which role
-            let log = match r.log {
-                Some(id) => {
-                    let decisions: Vec<Decision> = self.get_json(id, kind::LOG)?;
-                    Some(pkg.put_json(Some(inv), kind::LOG, &decisions)?)
+            // a share carries no identity of its own: only the investigations and their signed versions
+            let opts = CreateOptions { name: "Partage".into(), credentials: Some(Credentials::password(code.clone())), kdf, author: self.author.clone() };
+            let mut pkg = Vault::create_inner(&tmp, opts, None, flags::SHARE)?;
+            for (inv, at) in invs {
+                let mut r = self.root.investigations.get(inv).cloned().ok_or_else(|| Error::NotFound("projet".into()))?;
+                if let Some(id) = at {
+                    // the title and status of that version: the current ones may be drafts
+                    let t = self.tree_at(*inv, *id)?;
+                    r.head = *id;
+                    r.title = t.title;
+                    r.status = t.status;
                 }
-                None => None,
-            };
-            pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title.clone(), status: r.status, tags, log, lines: None, extra: Default::default() });
-            pkg.root_dirty = true;
-            pkg.write_root()
+                self.pack(&mut pkg, *inv, r, false)?;
+            }
+            pkg.write_root()?;
+            drop(pkg);
+            Ok(std::fs::rename(&tmp, dest)?)
         })();
         if let Err(e) = result {
-            let _ = std::fs::remove_file(dest);
+            let _ = std::fs::remove_file(&tmp);
             return Err(e);
         }
         Ok(code)
     }
 
-    /// Opens a share (or any vault) with its code or password and brings its investigations in:
-    /// new ones are added, known ones are merged with what is here.
+    pub(super) fn not_this_file(&self, dest: &Path) -> Result<()> {
+        match (dest.canonicalize(), self.path().canonicalize()) {
+            (Ok(a), Ok(b)) if a == b => Err(Error::Invalid("choisis un autre nom : c'est le fichier du coffre ouvert".into())),
+            _ => Ok(()),
+        }
+    }
+
+    /// Copies an investigation, with its history and its decisions, into a file being made.
+    /// `mine`: a backup, which also remembers what was sent and what is a draft.
+    pub(super) fn pack(&mut self, pkg: &mut Vault, inv: Uuid, r: InvRef, mine: bool) -> Result<()> {
+        // The investigation keeps its key, so every copy holds the same objects.
+        // One from an unencrypted vault gets a key here: the file made is always encrypted.
+        let entries = match self.keyring.get(&inv) {
+            Some(e) => e.clone(),
+            None => vec![KeyEntry { epoch: 0, key: B64.encode(crypto::random_key().as_ref()), extra: Default::default() }],
+        };
+        let latest = entries.iter().max_by_key(|k| k.epoch).ok_or_else(|| Error::Corrupt("trousseau vide".into()))?;
+        pkg.inv_codecs.insert(inv, Codec::sealed(&*decode_key(&latest.key)?, "enquete"));
+        pkg.keyring.insert(inv, entries);
+        pkg.keyring_dirty = true;
+        let map = pkg.import_history(self, inv, inv, r.head)?;
+        let tags = r.tags.iter().filter_map(|(n, id)| map.get(id).map(|m| (n.clone(), *m))).collect();
+        // the decisions travel with the versions: who is in, with which role
+        let log = match r.log {
+            Some(id) => {
+                let decisions: Vec<Decision> = self.get_json(id, kind::LOG)?;
+                Some(pkg.put_json(Some(inv), kind::LOG, &decisions)?)
+            }
+            None => None,
+        };
+        let lines = r.lines.filter(|_| mine).and_then(|l| moved_lines(&l, &map));
+        // whose copy it is shows in its versions already; what was merged where is one's own business
+        let copy_of = r.copy_of.map(|c| CopyOf {
+            merged: c.merged.into_iter().filter(|_| mine).filter_map(|(u, t)| map.get(&t.version).map(|v| (u, Taken { version: *v, ..t }))).collect(),
+            ..c
+        });
+        pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title, status: r.status, tags, log, lines, copy_of, extra: Default::default() });
+        pkg.root_dirty = true;
+        Ok(())
+    }
+
+    /// Opens a share, a backup or any vault with its code or password and brings its investigations
+    /// in. Where this account is a member, it is the same investigation: added, or merged with what
+    /// is here (from a backup, one's place comes too). Elsewhere it becomes one's own copy (copy.rs).
     pub fn receive(&mut self, src: &Path, code: &str) -> Result<Vec<Received>> {
         self.receive_only(src, code, None, false)
     }
 
-    /// The same, keeping only one investigation from the package. `hold`: in manual mode, what
-    /// comes waits to be taken in (sync does this; a file someone chose to open is taken in at once).
-    pub(super) fn receive_only(&mut self, src: &Path, code: &str, only: Option<Uuid>, hold: bool) -> Result<Vec<Received>> {
+    /// The same, for the investigations chosen.
+    pub fn receive_picked(&mut self, src: &Path, code: &str, picks: &[Pick]) -> Result<Vec<Received>> {
+        self.take_from(src, code, Some(picks), false)
+    }
+
+    /// What a file holds, and what would become of it here. Changes nothing.
+    pub fn look_into(&mut self, src: &Path, code: &str) -> Result<Vec<Offer>> {
+        let mut pkg = self.open_received(src, code)?;
+        self.ensure_identity()?;
+        let mut out = Vec::new();
+        for (inv, r) in pkg.root.investigations.clone() {
+            let known = self.root.investigations.contains_key(&inv);
+            let copies = self.root.investigations.iter().filter(|(_, x)| x.copy_of.as_ref().is_some_and(|c| c.origins.first() == Some(&inv)));
+            let copies = copies.map(|(u, x)| OfferedCopy { investigation: *u, title: x.title.clone() }).collect();
+            out.push(Offer {
+                investigation: inv,
+                items: pkg.tree_at(inv, r.head)?.items.len(),
+                title: r.title,
+                member: self.is_mine(&mut pkg, inv)?,
+                known,
+                backup: pkg.root.places.contains_key(&inv),
+                copies,
+            });
+        }
+        out.sort_by_key(|o| o.title.to_lowercase());
+        Ok(out)
+    }
+
+    fn open_received(&self, src: &Path, code: &str) -> Result<Vault> {
         if let (Ok(a), Ok(b)) = (src.canonicalize(), self.path().canonicalize()) {
             if a == b {
                 return Err(Error::Invalid("c'est le coffre déjà ouvert".into()));
             }
         }
-        let mut pkg = match Vault::open(src, Unlock::Credentials(Credentials::password(code)), self.author.clone()) {
-            Err(Error::BadCredentials) => {
-                Vault::open(src, Unlock::Credentials(Credentials::password(normalize_code(code))), self.author.clone())?
+        match Vault::open(src, Unlock::Credentials(Credentials::password(code)), self.author.clone()) {
+            Err(Error::BadCredentials) => Vault::open(src, Unlock::Credentials(Credentials::password(normalize_code(code))), self.author.clone()),
+            other => other,
+        }
+    }
+
+    /// Whether this account is in an investigation of a file, by what both sides know: the file may
+    /// say that it was let in, or this vault that it was put out since.
+    fn is_mine(&mut self, pkg: &mut Vault, inv: Uuid) -> Result<bool> {
+        let mut keys = self.possible_keys(inv);
+        if let Some(k) = pkg.root.places.get(&inv) {
+            keys.push(super::sign::key_of_seed(&k.secret)?);
+        }
+        let g = if self.root.investigations.contains_key(&inv) {
+            let mut log = self.decisions(inv)?;
+            for d in pkg.decisions(inv)? {
+                if !log.contains(&d) {
+                    log.push(d);
+                }
             }
-            other => other?,
+            let first = if log.iter().any(|d| matches!(d.act, Act::Genesis { .. })) { vec![] } else { self.implicit(inv)? };
+            super::replay(inv, &log, &first, self.now())
+        } else {
+            pkg.governance(inv)?
         };
+        // from before signatures: nobody can tell who is in it
+        Ok(g.open || keys.iter().any(|k| g.role(k).is_some()))
+    }
+
+    /// The same, keeping only one investigation from the package. `hold`: in manual mode, what
+    /// comes waits to be taken in (sync does this; a file someone chose to open is taken in at once).
+    pub(super) fn receive_only(&mut self, src: &Path, code: &str, only: Option<Uuid>, hold: bool) -> Result<Vec<Received>> {
+        let picks = only.map(|investigation| vec![Pick { investigation, update: None }]);
+        self.take_from(src, code, picks.as_deref(), hold)
+    }
+
+    fn take_from(&mut self, src: &Path, code: &str, picks: Option<&[Pick]>, hold: bool) -> Result<Vec<Received>> {
+        let mut pkg = self.open_received(src, code)?;
         self.save()?;
+        self.ensure_identity()?;
         let mut out = Vec::new();
         let incoming: Vec<(Uuid, InvRef)> = pkg.root.investigations.iter().map(|(u, r)| (*u, r.clone())).collect();
         for (inv, r) in incoming {
-            if only.is_some_and(|o| o != inv) {
+            let pick = picks.map(|p| p.iter().find(|p| p.investigation == inv));
+            if pick == Some(None) {
+                continue;
+            }
+            // sync is between members: it never makes copies
+            if !hold && !self.is_mine(&mut pkg, inv)? {
+                out.push(match pick.flatten().and_then(|p| p.update) {
+                    Some(copy) => self.update_copy(&mut pkg, inv, r.head, copy)?,
+                    None => self.fork(&mut pkg, inv, r)?,
+                });
                 continue;
             }
             let known = self.root.investigations.contains_key(&inv);
@@ -217,16 +368,24 @@ impl Vault {
                 Some(id) => pkg.get_json(id, kind::LOG)?,
                 None => vec![],
             };
-            let map = self.import_history(&mut pkg, inv, r.head)?;
+            let map = self.import_history(&mut pkg, inv, inv, r.head)?;
             let theirs = map[&r.head];
             let tags: Vec<(String, Id)> = r.tags.iter().filter_map(|(n, id)| map.get(id).map(|m| (n.clone(), *m))).collect();
-            let received = if known {
+            // sync (`hold`) never gives a place: only a file someone chose to open does
+            let kept = pkg.root.places.get(&inv).filter(|_| !hold).cloned();
+            let mut restored = false;
+            let mut received = if known {
                 // the decisions first: a version is judged by who is in now
                 self.merge_log(inv, their_log)?;
+                if let Some(k) = &kept {
+                    restored = self.take_place(inv, k)?;
+                }
                 let ours = self.root.investigations[&inv].head;
                 self.check_incoming(inv, theirs, Some(ours))?;
                 match self.lines(inv) {
                     Some(_) if hold => self.hold(inv, theirs)?,
+                    // one's own work, drafts included: it stays a draft
+                    Some(_) if restored => self.merge_into(inv, theirs)?,
                     Some(_) => self.take_in(inv, theirs)?,
                     None => self.merge_into(inv, theirs)?,
                 }
@@ -234,7 +393,7 @@ impl Vault {
                 let tree = self.tree_at(inv, theirs)?;
                 self.root.investigations.insert(
                     inv,
-                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None, lines: None, extra: Default::default() },
+                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None, lines: None, copy_of: None, extra: Default::default() },
                 );
                 self.merge_log(inv, their_log)?;
                 if let Err(e) = self.check_incoming(inv, theirs, None) {
@@ -244,6 +403,12 @@ impl Vault {
                 }
                 self.work.remove(&inv);
                 self.root_dirty = true;
+                if let Some(k) = &kept {
+                    restored = self.take_place(inv, k)?;
+                }
+                if let Some(l) = r.lines.as_ref().filter(|_| restored).and_then(|l| moved_lines(l, &map)) {
+                    self.root.investigations.get_mut(&inv).unwrap().lines = Some(l);
+                }
                 Received {
                     investigation: inv,
                     title: tree.title,
@@ -251,8 +416,29 @@ impl Vault {
                     added: tree.items.len(),
                     changed: 0,
                     conflicts: tree.conflicts.len(),
+                    removed: 0,
+                    backup: false,
+                    restored: false,
+                    copy: false,
+                    role: None,
                 }
             };
+            if let Some(mut c) = r.copy_of {
+                c.merged = c.merged.into_iter().filter_map(|(u, t)| map.get(&t.version).map(|v| (u, Taken { version: *v, ..t }))).collect();
+                if let Some(ir) = self.root.investigations.get_mut(&inv) {
+                    ir.copy_of.get_or_insert(c);
+                }
+            }
+            // brought back by the account's key alone: it signs with it from now on
+            if self.my_role(inv)?.is_none() && self.persona(inv).is_none() {
+                let g = self.governance(inv)?;
+                if self.possible_keys(inv).iter().any(|k| g.role(k).is_some()) {
+                    self.ensure_persona(inv)?;
+                }
+            }
+            received.backup = kept.is_some();
+            received.restored = restored;
+            received.role = self.my_role(inv)?;
             if let Some(ir) = self.root.investigations.get_mut(&inv) {
                 for (n, id) in tags {
                     ir.tags.entry(n).or_insert(id);
@@ -299,9 +485,9 @@ impl Vault {
     /// Copies every version reachable from `head` (and all they point to) from `src`.
     /// Returns the old id → new id of each object. With the same investigation key on both
     /// sides the ids do not change and objects already here are not read again.
-    fn import_history(&mut self, src: &mut Vault, inv: Uuid, head: Id) -> Result<HashMap<Id, Id>> {
+    pub(super) fn import_history(&mut self, src: &mut Vault, inv: Uuid, to: Uuid, head: Id) -> Result<HashMap<Id, Id>> {
         let probe = b"hush: same key?";
-        let same = self.codec(Some(inv))?.id(0, probe) == src.codec(Some(inv))?.id(0, probe);
+        let same = self.codec(Some(to))?.id(0, probe) == src.codec(Some(inv))?.id(0, probe);
         let mut map = HashMap::new();
         // versions, parents before children, without recursion (histories can be long)
         let mut order = Vec::new();
@@ -315,12 +501,13 @@ impl Vault {
             if !seen.insert(id) {
                 continue;
             }
-            if same && self.has(id, inv) {
+            if same && self.has(id, to) {
                 map.insert(id, id);
                 continue;
             }
             let v: Version = src.get_json(id, kind::VERSION)?;
-            if v.investigation != inv {
+            // further back, a copy has the versions of its original
+            if id == head && v.investigation != inv {
                 return Err(Error::Corrupt("une version appartient à un autre projet".into()));
             }
             stack.push((id, true));
@@ -331,7 +518,7 @@ impl Vault {
             }
         }
         for id in order {
-            self.copy_object(src, inv, id, &mut map, same)?;
+            self.copy_object(Some(src), inv, to, id, &mut map, same)?;
         }
         Ok(map)
     }
@@ -340,15 +527,19 @@ impl Vault {
         self.table.get(&id).is_some_and(|l| l.scope == Some(inv))
     }
 
-    fn copy_object(&mut self, src: &mut Vault, inv: Uuid, id: Id, map: &mut HashMap<Id, Id>, same: bool) -> Result<Id> {
+    /// Copies an object and what it points to, from an investigation of `src` (none: of this vault).
+    pub(super) fn copy_object(&mut self, mut src: Option<&mut Vault>, inv: Uuid, to: Uuid, id: Id, map: &mut HashMap<Id, Id>, same: bool) -> Result<Id> {
         if let Some(n) = map.get(&id) {
             return Ok(*n);
         }
-        if same && self.has(id, inv) {
+        if same && self.has(id, to) {
             map.insert(id, id);
             return Ok(id);
         }
-        let (k, data) = src.get(id)?;
+        let (k, data) = match src.as_deref_mut() {
+            Some(s) => s.get(id)?,
+            None => self.get(id)?,
+        };
         // what it cannot do without
         let needed: Vec<Id> = match k {
             kind::CHUNK => vec![],
@@ -366,22 +557,22 @@ impl Vault {
             other => return Err(Error::Corrupt(format!("objet inattendu dans un projet ({other})"))),
         };
         for i in needed {
-            self.copy_object(src, inv, i, map, same)?;
+            self.copy_object(src.as_deref_mut(), inv, to, i, map, same)?;
         }
         let mut bytes = data;
         if k != kind::CHUNK {
             // and what fields unknown here point to: without it the copy would be incomplete
             for (at, i) in quoted_ids(&bytes) {
-                if !map.contains_key(&i) && !src.has(i, inv) {
+                if !map.contains_key(&i) && !src.as_deref().unwrap_or(self).has(i, inv) {
                     continue;
                 }
-                let new = self.copy_object(src, inv, i, map, same)?;
+                let new = self.copy_object(src.as_deref_mut(), inv, to, i, map, same)?;
                 // only the ids change: written again from the structs, an object from a newer version
                 // would get another order, so another id, and the copies would no longer share a history
                 bytes[at..at + 64].copy_from_slice(new.hex().as_bytes());
             }
         }
-        let new = self.put(Some(inv), k, &bytes)?;
+        let new = self.put(Some(to), k, &bytes)?;
         map.insert(id, new);
         Ok(new)
     }
@@ -400,7 +591,7 @@ impl Vault {
         Ok(seen)
     }
 
-    fn merge_into(&mut self, inv: Uuid, theirs: Id) -> Result<Received> {
+    pub(super) fn merge_into(&mut self, inv: Uuid, theirs: Id) -> Result<Received> {
         let ours = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.head;
         let j = self.join(inv, ours, theirs)?;
         match j.received.outcome {
@@ -441,12 +632,21 @@ impl Vault {
             added: t.items.keys().filter(|u| !o.items.contains_key(u)).count(),
             changed: t.items.iter().filter(|(u, id)| o.items.get(u).is_some_and(|x| x != *id)).count(),
             conflicts,
+            removed: o.items.keys().filter(|u| !t.items.contains_key(u)).count(),
+            backup: false,
+            restored: false,
+            copy: false,
+            role: None,
         };
         if mine.contains(&theirs) {
             return Ok(Join { received: report(Outcome::UpToDate, &o, &o, 0), tree: o, author });
         }
         let other = self.ancestors(theirs)?;
-        let t = self.tree_at(inv, theirs)?;
+        let mut t = self.tree_at(inv, theirs)?;
+        if t.uuid != inv {
+            // the original, taken into a copy: its members are not in the copy
+            t.members.clear();
+        }
         // a reader writes nothing: what only its copy has is its own merges, which add nothing
         let reader = self.my_role(inv)? == Some(Role::Reader) && !self.governance(inv)?.open;
         if other.contains(&ours) || reader {

@@ -1,20 +1,27 @@
 import SwiftUI
 
-// The Members page of one investigation: who is in and with which role, the invitation links,
+// The members of one investigation, beside the sidebar: who is in and with which role, the invitation links,
 // the waiting room, alerts, the rules (two admins, successor) and the history of decisions.
 // Every change is a decision signed with this vault's key for the investigation.
 
-struct MembersPage: View {
+struct MembersPanel: View {
     @EnvironmentObject var store: VaultStore
+    /// The height there is beside the sidebar.
+    let room: CGFloat
+    let close: () -> Void
     @State private var newLink = false
     @State private var confirm: Confirm?
     @State private var allDecisions = false
     @State private var oldLinks = false
 
+    static let width: CGFloat = 500
+
     var body: some View {
         let d = store.membersData
-        PageFrame(title: tr("Membres"), subtitle: subtitle(d), trailing: { trailing(d) }) {
-            ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+            PanelTitle(title: tr("Membres"), detail: subtitle(d)) { trailing(d) }
+            PanelLine()
+            PanelScroll(max: room - 50) {
                 if let d {
                     VStack(alignment: .leading, spacing: 18) {
                         banners(d)
@@ -24,13 +31,14 @@ struct MembersPage: View {
                         rulesSection(d)
                         decisionsSection(d)
                     }
-                    .padding(.bottom, 10)
+                    .padding(14)
                 } else {
                     EmptyState(title: "Aucun projet ouvert", detail: "Ouvre un projet pour voir ses membres.", symbol: "person.2")
                         .frame(height: 220)
                 }
             }
         }
+        .modifier(PanelFrame(width: Self.width, close: close))
         .sheet(isPresented: $newLink) { LinkSheet().environmentObject(store) }
         .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible, presenting: confirm) { c in
             Button(c.button, role: .destructive) { c.action() }
@@ -56,11 +64,12 @@ struct MembersPage: View {
                 Task { await store.sync(store.shownInvestigation) }
             } label: {
                 if store.syncing {
-                    HStack(spacing: 5) { ProgressView().controlSize(.mini); Text("Synchronisation…") }
+                    ProgressView().controlSize(.mini)
                 } else {
-                    Label("Synchroniser", systemImage: "arrow.triangle.2.circlepath")
+                    Image(systemName: "arrow.triangle.2.circlepath")
                 }
             }
+            .accessibilityLabel(store.syncing ? tr("Synchronisation…") : tr("Synchroniser"))
             .buttonStyle(HushButtonStyle())
             .disabled(store.syncing || store.tor?.enabled != true)
             .help(store.tor?.enabled == true ? "Récupère les changements des membres joignables par Tor, et leur donne les tiens" : "Active la synchronisation par Tor dans les réglages du coffre")
@@ -155,15 +164,15 @@ struct MembersPage: View {
     }
 
     private func banner<A: View>(color: Color, symbol: String, title: LocalizedStringKey, text: LocalizedStringKey, @ViewBuilder action: () -> A) -> some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol).font(.system(size: 16)).foregroundColor(color)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
                 Text(text).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                action()
             }
-            Spacer()
-            action()
+            Spacer(minLength: 0)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color.opacity(0.08)))
@@ -244,6 +253,8 @@ struct MembersPage: View {
                 }
                 Text(Fingerprint.long(m.key))
                     .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
+                    // never cut: it is there to be compared
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .textSelection(.enabled)
             }
             Spacer()
@@ -360,13 +371,16 @@ struct MembersPage: View {
                 .frame(width: 34, height: 34)
                 .background(Circle().fill((l.locked ? HushTheme.red : HushTheme.accent).opacity(0.14)))
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(l.name).font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
-                    if l.hasPassword { tag("mot de passe", "key.fill") }
-                    if l.waitingRoom { tag("salle d'attente", "person.crop.circle.badge.clock") }
-                }
+                Text(l.name).font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(1)
                 Text("\(l.role.label) · \(l.uses)/\(l.maxUses) utilisés · \(linkState(l))")
                     .font(.system(size: 11)).foregroundColor(l.locked ? HushTheme.red : HushTheme.muted)
+                if l.hasPassword || l.waitingRoom {
+                    HStack(spacing: 8) {
+                        if l.hasPassword { tag("mot de passe", "key.fill") }
+                        if l.waitingRoom { tag("salle d'attente", "person.crop.circle.badge.clock") }
+                    }
+                    .lineLimit(1)
+                }
             }
             Spacer()
             if isAdmin(d) || d.view.open {
@@ -487,15 +501,16 @@ struct MembersPage: View {
             VStack(spacing: 0) {
                 ForEach(shown) { x in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(x.date.formatted(.dateTime.day().month(.abbreviated).year(.twoDigits).hour().minute()))
-                            .font(.system(size: 11, design: .monospaced)).foregroundColor(HushTheme.muted)
-                            .lineLimit(1).fixedSize()
-                            .frame(width: 150, alignment: .leading)
                         Text("\(Text(verbatim: Pseudo.tagged(x.signerName, x.signer)).fontWeight(.semibold)) \(sentence(x.act, d))")
                             .font(.system(size: 12.5)).foregroundColor(x.state == "rejected" ? HushTheme.muted : HushTheme.text)
                             .strikethrough(x.state == "rejected")
-                        Spacer()
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
                         stateBadge(x.state)
+                        Text(x.date.formatted(.dateTime.day().month(.abbreviated).hour().minute()))
+                            .font(.system(size: 10.5)).monospacedDigit().foregroundColor(HushTheme.muted)
+                            .lineLimit(1).fixedSize()
+                            .help(x.date.formatted(date: .long, time: .shortened))
                     }
                     .padding(.vertical, 7)
                     .help("Décision \(String(x.id.prefix(12))), signée par \(Fingerprint.short(x.signer))")
@@ -737,8 +752,8 @@ struct LinkSheet: View {
                             l.waitingRoom ? tr("salle d'attente") : nil].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
             Text(l.hasPassword
-                 ? "Envoie-le par un canal sûr (Signal, en main propre), et le mot de passe par un autre. Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres."
-                 : "Envoie-le par un canal sûr (Signal, en main propre). Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis la page Membres.")
+                 ? "Envoie-le par un canal sûr (Signal, en main propre), et le mot de passe par un autre. Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis « Membres »."
+                 : "Envoie-le par un canal sûr (Signal, en main propre). Il ne marche que pendant que Hush est ouvert ici. Tu peux le révoquer à tout moment depuis « Membres ».")
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

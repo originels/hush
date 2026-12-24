@@ -223,17 +223,14 @@ enum FieldCatalog {
         return s.hasPrefix(Glyph.logo) || ["at", "person", "person.2", "envelope", "lock"].contains(s)
     }
 
-    /// A detail's name and icon. An address in a detail with no name of its own takes those of its service, « Xbox »,
-    /// or of its site, « forum.net ».
-    static func shown(_ name: String, value: String, web: WebLink?) -> (label: String, symbol: String) {
-        let plain = ["url", "link", "web", "site"].contains(name.lowercased())
-        if let web, addresses.contains(name) || plain { return (web.page == nil ? label(name) : web.name, web.symbol) }
-        return (label(name), kind(name) == nil ? web?.logo ?? symbol(name, value: value) : symbol(name, value: value))
+    /// A detail's name and icon: those of the name that was chosen, whatever address it holds.
+    static func shown(_ name: String, value: String) -> (label: String, symbol: String) {
+        (label(name), symbol(name, value: value))
     }
 
-    /// The name given to an address written without one: its service, else the first free name for a link, else its site.
+    /// The name given to an address written without one: the first free name for a link, else its site.
     static func name(for web: WebLink, used: Set<String>) -> String {
-        let names = [web.service].compactMap { $0 } + ["Site web", "Lien du profil", link, web.site]
+        let names = ["Site web", "Lien du profil", link, web.site]
         if let n = names.first(where: { !used.contains($0) }) { return n }
         var i = 2
         while used.contains("\(web.site) \(i)") { i += 1 }
@@ -535,7 +532,7 @@ struct DetailValues {
         for d in drafts {
             let value = d.value.trimmingCharacters(in: .whitespacesAndNewlines)
             var name = d.name.trimmingCharacters(in: .whitespaces)
-            // an address pasted without a name is kept, under the name of its service
+            // an address pasted without a name is kept, under a name for links
             if name.isEmpty, let w = WebLink(value, free: true) { name = FieldCatalog.name(for: w, used: used.union(fields.map(\.name))) }
             guard !value.isEmpty, !name.isEmpty else { continue }
             switch FieldCatalog.stored(name) {

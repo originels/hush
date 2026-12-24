@@ -363,12 +363,12 @@ struct GraphDetails: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     ForEach(item.known, id: \.name) { f in
-                        let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value, web: web)
+                        let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value)
                         line(shown.label, f.value, shown.symbol, web)
                     }
                     if let u = item.url, !u.isEmpty {
                         let web = WebLink(u, expected: true)
-                        let shown = FieldCatalog.shown(FieldCatalog.link, value: u, web: web)
+                        let shown = FieldCatalog.shown(FieldCatalog.link, value: u)
                         line(shown.label, u, shown.symbol, web)
                     }
                     if let s = item.source, !s.isEmpty { line(tr("Source"), s, "quote.bubble") }

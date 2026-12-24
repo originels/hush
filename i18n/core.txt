@@ -73,3 +73,9 @@ pas de compte sur cet appareil
 il y a déjà un compte sur cet appareil
 ce fichier n'est pas une sauvegarde de compte Hush
 cette clé n'ouvre pas cette sauvegarde
+une sauvegarde a besoin d'un mot de passe
+choisis un autre nom : c'est le fichier du coffre ouvert
+il n'y a aucun projet à sauvegarder
+sauvegarde incomplète
+choisis au moins un projet
+cette copie ne vient pas de ce projet

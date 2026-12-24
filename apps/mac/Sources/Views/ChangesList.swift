@@ -1,27 +1,20 @@
 import SwiftUI
 
-/// Manual mode, beside the sidebar: take in, validate, send.
-struct ChangesPanel: View {
+/// Manual mode, in the history panel: take in, validate, send.
+struct ChangesList: View {
     @EnvironmentObject var store: VaultStore
-    let close: () -> Void
-    @State private var message = ""
+    let status: ManualStatus
+    @Binding var message: String
     @FocusState private var writing: Bool
-
-    static let width: CGFloat = 320
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let m = store.manual, m.manual {
-                incoming(m).padding(14)
-                PanelLine()
-                drafts(m).padding(14)
-                PanelLine()
-                ready(m).padding(14)
-            }
+            incoming(status).padding(14)
+            PanelLine()
+            drafts(status).padding(14)
+            PanelLine()
+            ready(status).padding(14)
         }
-        .modifier(PanelFrame(width: Self.width, close: close))
-        // back to automatic: nothing left to show here
-        .onChange(of: store.manual?.manual) { _, on in if on != true { close() } }
     }
 
     // MARK: - Take in
@@ -158,7 +151,7 @@ struct ManualSwitch: View {
             }
             .pickerStyle(.segmented).labelsHidden()
             Text(verbatim: manual
-                 ? tr("Tu valides, tu envoies et tu récupères depuis « Changements ». Tes brouillons restent chez toi.")
+                 ? tr("Tu valides, tu envoies et tu récupères depuis « Historique ». Tes brouillons restent chez toi.")
                  : tr("Tes changements partent et arrivent tout seuls."))
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)

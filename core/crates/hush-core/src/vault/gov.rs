@@ -608,7 +608,7 @@ impl Vault {
     }
 
     /// The signer of the investigation's first version, and the members now.
-    fn implicit(&mut self, inv: Uuid) -> Result<Vec<Seat>> {
+    pub(super) fn implicit(&mut self, inv: Uuid) -> Result<Vec<Seat>> {
         let head = self.root.investigations.get(&inv).ok_or_else(|| Error::NotFound("projet".into()))?.head;
         let mut cur: Id = head;
         loop {
@@ -790,7 +790,11 @@ impl Vault {
         let seats = g.roles.iter().map(|(k, r)| (k.clone(), Some(*r), "in"));
         let gone = g.excluded.iter().map(|k| (k.clone(), None, "excluded")).chain(g.left.iter().map(|k| (k.clone(), None, "left")));
         for (key, role, status) in seats.chain(gone).collect::<Vec<_>>() {
-            let name = self.name_of(inv, &g, &key);
+            // one's own name is the profile's, even before a version says so to the others
+            let name = match self.signing_for(inv) {
+                Ok((name, _)) if Some(&key) == me.as_ref() => name,
+                _ => self.name_of(inv, &g, &key),
+            };
             members.push(MemberInfo { fingerprint: super::fingerprint(&key), me: Some(&key) == me.as_ref(), key, name, role, status });
         }
         // the owner first, then by role, then by name
@@ -937,8 +941,12 @@ impl Vault {
                 continue;
             }
             let v: Version = self.get_json(id, kind::VERSION)?;
+            // where a copy starts: before it, the versions of the original, which its owner signed for
+            if v.investigation != inv && id != theirs {
+                continue;
+            }
             let trust = self.verify(id)?;
-            let ok = match (trust, &v.signer) {
+            let ok = v.investigation == inv && match (trust, &v.signer) {
                 (super::Trust::Verified, Some(k)) => g.ever_writers.contains(k),
                 // versions from before signatures, in investigations from before roles
                 (super::Trust::Unsigned, None) => g.implicit,
@@ -992,7 +1000,8 @@ mod tests {
         let p = dir.path().join("p.hush");
         let code = a.share(inv, &p, KdfParams::insecure_fast()).unwrap();
         let mut x = vault(&dir.path().join("x.hush"), "intrus");
-        x.receive(&p, &code).unwrap();
+        // the original itself, as sync brings it: a file opened by hand would make a copy
+        x.receive_only(&p, &code, Some(inv), true).unwrap();
         // what `edit` would refuse
         let w = x.load(inv).unwrap();
         w.tree.title = "Autre chose".into();
@@ -1052,7 +1061,7 @@ mod legacy {
         };
         v.sign_version(&mut version, &tree).unwrap();
         let vid = v.put_json(Some(inv), kind::VERSION, &version).unwrap();
-        v.root.investigations.insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None, lines: None, extra: Default::default() });
+        v.root.investigations.insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags: Default::default(), copy_of: None, log: None, lines: None, extra: Default::default() });
         v.work.insert(inv, Work { tree, head: Some(vid), actions: vec![] });
         v.root_dirty = true;
         v.write_root().unwrap();

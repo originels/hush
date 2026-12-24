@@ -20,7 +20,10 @@ pub mod flags {
     pub const PLAIN: u16 = 2;
     pub const HARDWARE: u16 = 4;
     pub const DEVICE: u16 = 8;
-    pub const KNOWN: u16 = KEYFILE | PLAIN | HARDWARE | DEVICE;
+    /// What the file is for, when it is not a vault to work in: read before any password is asked.
+    pub const SHARE: u16 = 16;
+    pub const BACKUP: u16 = 32;
+    pub const KNOWN: u16 = KEYFILE | PLAIN | HARDWARE | DEVICE | SHARE | BACKUP;
 }
 
 #[derive(Clone)]
@@ -32,6 +35,8 @@ pub struct Header {
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct HeaderInfo {
     pub version: u16,
+    /// `vault`, `share` or `backup`.
+    pub purpose: &'static str,
     pub encrypted: bool,
     pub keyfile: bool,
     pub hardware_key: bool,
@@ -123,6 +128,11 @@ impl Header {
         let k = self.kdf();
         HeaderInfo {
             version: VERSION,
+            purpose: match f {
+                _ if f & flags::BACKUP != 0 => "backup",
+                _ if f & flags::SHARE != 0 => "share",
+                _ => "vault",
+            },
             encrypted: !self.is_plain(),
             keyfile: f & flags::KEYFILE != 0,
             hardware_key: f & flags::HARDWARE != 0,

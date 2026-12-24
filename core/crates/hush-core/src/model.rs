@@ -603,9 +603,32 @@ pub struct InvRef {
     /// For this vault only: never in a share.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lines: Option<Lines>,
+    /// Someone's own copy of an investigation they are not in: where it comes from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy_of: Option<CopyOf>,
     /// Fields of a newer version of Hush, kept as they are.
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// Where a copy comes from. Its first versions are those of the original, still signed there.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CopyOf {
+    /// The original, then what it was itself a copy of, and so on.
+    pub origins: Vec<Uuid>,
+    /// What each of them has already taken from this copy.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub merged: BTreeMap<Uuid, Taken>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Taken {
+    /// The version of the copy that was merged.
+    pub version: Id,
+    pub at: DateTime<Utc>,
 }
 
 /// The marks of manual mode. `head` is the draft; it holds `ready`, which holds `published`.
@@ -665,9 +688,31 @@ pub struct Root {
     /// The same for the Tor settings and the invitations.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync: Option<Id>,
+    /// In a backup only: the place its owner has in each investigation.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub places: BTreeMap<Uuid, KeptPlace>,
     /// Fields of a newer version of Hush, kept as they are.
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// The keys someone has in an investigation, as a backup keeps them.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct KeptPlace {
+    /// Ed25519 secret key, base64.
+    pub secret: String,
+    /// The seed of their Tor address there, base64, if they had one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub onion_secret: Option<String>,
+    /// Fields of a newer version of Hush, kept as they are.
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+impl std::fmt::Debug for KeptPlace {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KeptPlace(…)")
+    }
 }
 
 /// Where an account is in the file.

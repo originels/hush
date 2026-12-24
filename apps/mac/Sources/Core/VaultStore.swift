@@ -6,9 +6,7 @@ enum Page: Hashable {
     case home
     case investigation(UUID)
     case files
-    case history
     case trash
-    case members
 }
 
 /// The open vault and what the window shows. Every write goes through the core and is saved at once.
@@ -17,6 +15,10 @@ final class VaultStore: ObservableObject {
     @Published private(set) var handle: VaultHandle?
     @Published private(set) var meta: VaultMeta?
     @Published private(set) var investigations: [InvSummary] = []
+    /// The projects that are our own copy of someone else's.
+    @Published private(set) var copies: [CopyInfo] = []
+    /// A share or a backup to take projects from, once a vault is open.
+    @Published var arriving: URL?
     @Published private(set) var current: InvestigationData?
     @Published private(set) var history: [VersionInfo] = [] {
         didSet {
@@ -32,10 +34,8 @@ final class VaultStore: ObservableObject {
     @Published var needsAccount = false
     /// One's own picture, never sent.
     @Published var photo: NSImage?
-    /// « Mon compte », shown in a sheet.
-    @Published var showAccount = false
     /// A file opened before there was an account.
-    var waiting: URL?
+    @Published var waiting: URL?
     @Published var page: Page = .home
     @Published var selection: UUID? {
         didSet { if selection != nil { selectedLink = nil } }
@@ -47,7 +47,7 @@ final class VaultStore: ObservableObject {
     /// What is open in the modal: an item, or the selected arrow.
     @Published var opened: Opened?
     @Published var error: String?
-    /// The vault's settings, shown in a sheet.
+    /// « Réglages », shown in a sheet: the account, the open vault, the app.
     @Published var showSettings = false
     /// The Members page of the open investigation: roles, links, waiting room, decisions.
     @Published var membersData: MembersPageData?
@@ -80,12 +80,12 @@ final class VaultStore: ObservableObject {
 
     init() { loadAccount() }
 
-    /// The investigation that writes go to: the open one, also on its Files, History, Trash and Members pages.
+    /// The investigation that writes go to: the open one, also on its Files and Trash pages.
     var currentInvestigation: UUID? {
         switch page {
         case .home: nil
         case .investigation(let u): u
-        case .files, .history, .trash, .members: current?.tree.uuid
+        case .files, .trash: current?.tree.uuid
         }
     }
 
@@ -125,6 +125,7 @@ final class VaultStore: ObservableObject {
         handle = nil
         meta = nil
         investigations = []
+        copies = []
         membersData = nil
         current = nil
         manual = nil
@@ -364,6 +365,7 @@ final class VaultStore: ObservableObject {
         attempt {
             meta = try h.get("vault")
             investigations = try h.get("list")
+            copies = try h.get("copies")
             if let inv = currentInvestigation { try load(inv) } else { loadMembers() }
         }
     }
@@ -732,34 +734,72 @@ final class VaultStore: ObservableObject {
         }
     }
 
-    // MARK: - Sharing
+    // MARK: - Conflicts, name and password
 
-    /// Writes the investigation alone into `url`, locked by a one-time code which is returned.
-    func share(_ inv: UUID, to url: URL) -> String? {
-        guard let h = handle else { return nil }
-        if url.standardizedFileURL == h.url.standardizedFileURL {
-            error = tr("Choisis un autre nom : c'est le fichier du coffre ouvert.")
-            return nil
-        }
-        do {
-            // the save panel has already asked before replacing
-            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-            let fast = ProcessInfo.processInfo.environment["HUSH_INSECURE_FAST_KDF"] == "1"
-            let code: String = try h.get("share", ["inv": inv, "path": url.path, "fast_kdf": fast])
-            reload()
-            return code
-        } catch {
-            self.error = error.localizedDescription
-            return nil
-        }
+    // MARK: - Backups and received files
+
+    private var fastKDF: Bool { ProcessInfo.processInfo.environment["HUSH_INSECURE_FAST_KDF"] == "1" }
+
+    /// Writes projects, with our place in each, into a file `password` opens.
+    func backUp(_ invs: Set<UUID>, to url: URL, password: String) async throws {
+        guard let h = handle, !invs.isEmpty else { return }
+        let _: Int = try await h.getInBackground("backup", ["invs": invs.map(\.uuidString), "path": url.path, "password": password, "fast_kdf": fastKDF])
+        if handle === h { reload() }
     }
 
-    /// Brings in the investigations of a share. Throws so the sheet can say "wrong code" in place.
-    func receive(_ url: URL, code: String) throws -> [Received] {
+    /// Writes projects into one file for someone else. Returns the code that opens it, kept nowhere.
+    func share(_ invs: Set<UUID>, to url: URL) async throws -> String {
+        guard let h = handle else { return "" }
+        let code: String = try await h.getInBackground("share", ["invs": invs.map(\.uuidString), "path": url.path, "fast_kdf": fastKDF])
+        if handle === h { reload() }
+        return code
+    }
+
+    /// The projects in a file: a backup, with its password, or a share, with its code.
+    func lookInto(_ url: URL, secret: String) async throws -> [Offer] {
         guard let h = handle else { return [] }
-        let r: [Received] = try h.get("receive", ["path": url.path, "code": code])
-        reload()
+        return try await h.getInBackground("look_into", ["path": url.path, "code": secret])
+    }
+
+    /// Takes in projects of a file. `picks`: each one, with the copy of it to update, if any.
+    func receive(_ url: URL, secret: String, picks: [UUID: UUID?]) async throws -> [Received] {
+        guard let h = handle else { return [] }
+        let list = picks.map { inv, copy in ["investigation": inv.uuidString].merging(copy.map { ["update": $0.uuidString] } ?? [:]) { $1 } }
+        let r: [Received] = try await h.getInBackground("receive", ["path": url.path, "code": secret, "picks": list])
+        if handle === h { reload() }
         return r
+    }
+
+    /// What our copy would bring to the original, without changing anything.
+    func previewMerge(_ copy: UUID, into: UUID) async throws -> Received? {
+        try await handle?.getInBackground("preview_merge", ["inv": copy, "into": into])
+    }
+
+    func mergeCopy(_ copy: UUID, into: UUID) async throws -> Received? {
+        guard let h = handle else { return nil }
+        let r: Received = try await h.getInBackground("merge_copy", ["inv": copy, "into": into])
+        if handle === h { reload() }
+        return r
+    }
+
+    /// A file opened from the Finder, whatever it is and wherever we are.
+    func openFile(_ url: URL) {
+        let purpose = (try? HushCore.info(url))?.purpose
+        if purpose == .share || purpose == .backup {
+            showSettings = false
+            arriving = url
+        } else if !isOpen {
+            waiting = url
+        } else if url.standardizedFileURL.path != handle?.url.standardizedFileURL.path {
+            let a = NSAlert()
+            a.messageText = tr("Ouvrir « \(url.deletingPathExtension().lastPathComponent) » ?")
+            a.informativeText = tr("Le coffre ouvert sera enregistré et verrouillé.")
+            a.addButton(withTitle: tr("Ouvrir"))
+            a.addButton(withTitle: tr("Annuler"))
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+            close()
+            waiting = url
+        }
     }
 
     func resolveConflict(_ item: UUID, takeTheirs: Bool) {
@@ -780,14 +820,6 @@ final class VaultStore: ObservableObject {
         } catch {
             self.error = error.localizedDescription
             return false
-        }
-    }
-
-    func createRecovery() -> [String] {
-        guard let h = handle else { return [] }
-        do { return try h.get("create_recovery", ["threshold": 2, "pieces": 3]) } catch {
-            self.error = error.localizedDescription
-            return []
         }
     }
 }

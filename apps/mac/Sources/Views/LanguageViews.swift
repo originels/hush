@@ -26,7 +26,7 @@ enum LanguageSwitch {
     }
 }
 
-/// The language menu, in Hush's menu bar and in the vault settings.
+/// The language menu, in Hush's menu bar.
 struct LanguagePicker: View {
     @State private var chosen = AppLanguage.chosen
 
@@ -42,17 +42,29 @@ struct LanguagePicker: View {
     }
 }
 
-struct LanguageCard: View {
+/// The same choice in the settings, as one of Hush's buttons.
+struct LanguageButton: View {
+    @State private var chosen = AppLanguage.chosen
+
     var body: some View {
-        HushCard(padding: 16) {
-            HushLabel("Langue")
-            HStack {
-                LanguagePicker().labelsHidden().fixedSize()
-                Spacer()
+        Menu {
+            ForEach(AppLanguage.allCases) { l in
+                Toggle(isOn: Binding(get: { chosen == l }, set: { _ in
+                    chosen = l
+                    LanguageSwitch.choose(l)
+                })) { Text(verbatim: l.name) }
+                if l == .system { Divider() }
             }
-            Text("Hush suit la langue du Mac, sauf si tu en choisis une ici. Les projets, eux, restent dans la langue où ils ont été écrits.")
-                .font(.system(size: 11)).foregroundColor(HushTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+        } label: {
+            HStack(spacing: 7) {
+                Text(verbatim: chosen.name)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundColor(HushTheme.muted)
+            }
         }
+        .menuStyle(.button)
+        .buttonStyle(HushButtonStyle())
+        .menuIndicator(.hidden)
+        .accessibilityLabel(Text("Langue"))
+        .accessibilityValue(Text(verbatim: chosen.name))
     }
 }

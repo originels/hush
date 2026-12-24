@@ -55,21 +55,48 @@ Il y a deux étages, et c'est ce qui répond à « est-ce le même code pour dé
 
 ## 0 bis. Partager par fichier (fait)
 
-Le cœur de la synchronisation, sans réseau :
+Les rôles ne concernent **que la synchro**. Qui a un fichier et son code fait ce qu'il veut de ce qu'il
+contient, dans son coffre à lui (`vault/share.rs`, `vault/copy.rs`).
 
-- **Partager** (bouton dans l'enquête, ou clic droit sur sa carte, ou `hush share`) écrit l'enquête
-  seule, avec tout son historique, dans un nouveau fichier `.hush` fermé par un **code** de
-  20 caractères (`K7QF-2M9X-HD4R-PW8N-Z3TA`, 100 bits). Les autres enquêtes ne partent pas.
-- **Recevoir un partage** (accueil, ou `hush receive`) : une enquête inconnue est ajoutée ; une
-  enquête déjà là est **fusionnée** comme `git merge` : si une seule copie a changé, l'autre avance ;
-  si les deux ont changé, une version de fusion réunit les deux, champ par champ.
-- Un même champ changé des deux côtés devient un **conflit** : ta version reste en place, l'autre est
-  rangée à côté, et l'app les montre côte à côte (« Garder la mienne » / « Prendre la sienne »).
-  Deux ajouts à la fin d'une même note sont gardés tous les deux. Un élément mis à la corbeille d'un
-  côté et modifié de l'autre revient : rien n'est perdu.
-- L'enquête garde sa clé (EK) dans le partage : les objets sont identiques d'une copie à l'autre.
-  Entre un coffre chiffré et un coffre non chiffré, les objets sont recodés à la volée ; le partage,
-  lui, est toujours chiffré.
+- **Partager…** (menu « … » d'un projet, ou `hush share`) écrit **un ou plusieurs projets** dans un seul
+  `.hush`, fermé par **un code** de 20 caractères tiré au hasard et gardé nulle part. Ni le coffre, ni son
+  mot de passe, ni la place de celui qui partage n'y sont ; les projets non cochés non plus, même leur nom.
+- Un partage **ne se reprend pas** : la personne garde sa copie et peut la donner. Il contient tout le
+  passé : anciennes versions, corbeille, pseudos des membres. L'app le dit avant d'écrire le fichier.
+- **L'ouvrir** : double-clic, ou « Ajouter un projet » sur l'accueil (`hush receive`). Hush montre les
+  projets du fichier (`look_into`), on coche ceux qu'on veut. Sans coffre ouvert, le fichier attend.
+  - **Membre** (une clé du compte a un rôle dans le projet) : c'est le même projet, il reçoit ce qui lui
+    manque.
+  - **Pas membre**, ou exclu depuis : il devient **son propre projet**, avec un nouvel identifiant et une
+    nouvelle clé. Il en est propriétaire, seul membre, et il ne se synchronise jamais avec l'original.
+    Les anciennes versions gardent leurs auteurs et leurs signatures. Cette règle ne joue que pour un
+    fichier ouvert à la main : la synchro ne crée jamais de copie.
+- **Mettre à jour sa copie** : avec un partage plus récent, on ajoute les nouveautés à la copie, ou on en
+  crée une autre.
+- **Fusionner dans l'original** (`hush merge`) : qui a la copie et peut écrire dans l'original y met ses
+  changements, en **une seule version** signée par lui. Le point de départ est la dernière version commune,
+  ou la dernière fusion (`InvRef.copy_of`). Aperçu avant, conflits à trancher comme d'habitude, le titre et
+  les membres de l'original ne changent pas. La copie reste, à garder ou à supprimer.
+- **Le type du fichier se lit sans mot de passe** (drapeaux `SHARE` et `BACKUP` de l'en-tête) pour demander
+  le code ou le mot de passe. Qui trouve le fichier peut donc savoir ce que c'est, rien de son contenu.
+  Une version de Hush d'avant ces drapeaux refuse d'ouvrir ces fichiers.
+
+### Sauvegarder (fait)
+
+Un partage est pour quelqu'un d'autre, une **sauvegarde** est pour soi (`vault/backup.rs`).
+
+- **Sauvegarder…** (menu « … » d'un projet, Réglages › Ce coffre, ou `hush backup`) écrit les
+  projets cochés dans un `.hush` fermé par un **mot de passe choisi**. Il contient l'historique, les brouillons
+  du mode manuel, et la **place** : la clé qu'on a dans chaque projet (`Root.places`). Le fichier est
+  relu en entier avant de remplacer celui qui avait ce nom.
+- **Ajouter un projet** (accueil, double-clic, ou `hush receive`) la rouvre : l'appareil signe désormais avec la clé retrouvée : même rôle, versions d'avant toujours à
+  soi. **Le profil ne voyage pas** : on apparaît sous le pseudo de l'appareil.
+- La place n'est pas prise si l'appareil a déjà un rôle dans le projet, ou si cette clé n'en fait plus
+  partie. La synchro ne prend jamais de place : seul un fichier ouvert à la main le peut.
+- Un projet déjà là reçoit ce qui lui manque, rien n'est effacé.
+- **Limites** : qui a le fichier et son mot de passe peut prendre la place. La même place sur deux
+  appareils allumés à la fois donne deux fois la même adresse Tor. Une sauvegarde ne se met pas à jour.
+  Les liens d'invitation n'y sont pas.
 
 ## 1. Ce que voit l'utilisateur
 

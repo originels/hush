@@ -48,29 +48,6 @@ struct SidebarOptions: View {
     }
 }
 
-struct SidebarCard: View {
-    private let place = SidebarPlace()
-
-    var body: some View {
-        HushCard(padding: 16) {
-            HushLabel("Barre latérale")
-            HStack {
-                Picker("", selection: place.$side.animation(HushMotion.slide)) {
-                    ForEach(SidebarSide.allCases, id: \.self) { Text(verbatim: $0.label).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                Spacer()
-                Toggle("Garder la barre dépliée", isOn: place.$pinned.animation(HushMotion.slide))
-                    .toggleStyle(.switch).controlSize(.small)
-                    .font(.system(size: 12)).foregroundColor(HushTheme.text)
-            }
-            Text("Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus.")
-                .font(.system(size: 11)).foregroundColor(HushTheme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 /// A floating capsule: icons alone when folded, with their names when unfolded.
 struct Sidebar: View {
     @EnvironmentObject var store: VaultStore
@@ -78,11 +55,11 @@ struct Sidebar: View {
     /// The panel beside it; the window closes it on a click elsewhere.
     @Binding var panel: SidebarPanel?
     private let place = SidebarPlace()
-    @State private var joining = false
     @State private var hover = false
     @State private var hoverTask: Task<Void, Never>?
-    @State private var shared: ShareReady?
-    @State private var renaming: Renaming?
+    @State private var sheet: ProjectSheet?
+    /// The height a panel may take.
+    @State private var room: CGFloat = 500
 
     private var open: Bool { place.pinned || hover || panel != nil }
 
@@ -90,30 +67,24 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             separator
-            SidebarRow(title: tr("Retour"), symbol: "arrow.uturn.backward", open: open, action: goHome)
             SidebarRow(title: tr("Graphe"), symbol: "point.3.connected.trianglepath.dotted", open: open, selected: store.onBoard) {
                 if !store.onBoard, let inv = store.current?.tree.uuid { store.open(inv) }
             }
             SidebarRow(title: tr("Fichiers"), symbol: "folder", badge: store.items.filter { $0.file != nil }.count, open: open, selected: store.page == .files) { store.page = .files }
-            SidebarRow(title: tr("Historique"), symbol: "clock.arrow.circlepath", badge: store.history.count, open: open, selected: store.page == .history) { store.page = .history }
+            historyRow
             SidebarRow(title: tr("Corbeille"), symbol: "trash", badge: store.current?.trash.count ?? 0, open: open, selected: store.page == .trash) { store.page = .trash }
             SidebarRow(title: tr("Membres"), symbol: "person.2",
                        badge: store.membersData?.view.members.filter { $0.status == "in" }.count ?? store.current?.tree.members.count ?? 0,
-                       alert: membersWaiting, open: open, selected: store.page == .members) { store.page = .members }
-            if let data = store.current {
-                SidebarRow(title: tr("Partager"), symbol: "square.and.arrow.up", open: open) { share(data) }
-                    .help("Écrit ce projet seul dans un fichier fermé par un code, pour le donner à quelqu'un")
-            }
+                       alert: membersWaiting, open: open, lit: panel == .members) { toggle(.members) }
             separator
-            if let m = store.manual, m.manual { changesRow(m) }
-            Button { panel = panel == .tor ? nil : .tor } label: {
+            Button { toggle(.tor) } label: {
                 SidebarRowLabel(title: SyncLabel.title(store.syncPhase), note: SyncLabel.note(store), open: open, lit: panel == .tor) {
                     OnionMark(size: 16, color: SyncLabel.tint(store.syncPhase))
                 }
             }
             .buttonStyle(.plain)
             .accessibilityLabel([SyncLabel.title(store.syncPhase), SyncLabel.note(store)].compactMap { $0 }.joined(separator: ", "))
-            SidebarRow(title: tr("Réglages du coffre"), symbol: "gearshape", open: open, selected: store.showSettings) { store.showSettings = true }
+            SidebarRow(title: tr("Réglages"), symbol: "gearshape", open: open, selected: store.showSettings) { store.showSettings = true }
             accountRow
         }
         .padding(.vertical, 10)
@@ -124,14 +95,19 @@ struct Sidebar: View {
         .shadow(color: .black.opacity(0.5), radius: 18, y: 6)
         .onHover(perform: hovered)
         .contextMenu { SidebarOptions() }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { SidebarPlace.frame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            SidebarPlace.frame = $0
+            // the panels stand on its bottom edge, under the graph's toolbar
+            room = $0.maxY - 66
+        }
         .overlay(alignment: place.side.edge == .leading ? .bottomLeading : .bottomTrailing) {
             if let panel {
                 Group {
                     switch panel {
-                    case .account: AccountPanel(join: { joining = true }, share: store.current.map { data in { share(data) } }, close: close)
+                    case .account: AccountPanel(home: goHome, close: close)
                     case .tor: TorPanel(close: close)
-                    case .changes: ChangesPanel(close: close)
+                    case .history: HistoryPanel(room: room, close: close)
+                    case .members: MembersPanel(room: room, close: close)
                     }
                 }
                 .fixedSize()
@@ -142,27 +118,30 @@ struct Sidebar: View {
         .animation(HushMotion.slide, value: open)
         .animation(.easeOut(duration: 0.12), value: panel)
         .onChange(of: panel) { _, p in SidebarPlace.panelOpen = p != nil }
+        .onChange(of: store.page) { panel = nil }
         .onDisappear {
             SidebarPlace.panelOpen = false
             panel = nil
         }
-        .sheet(isPresented: $joining) { JoinSheet().environmentObject(store) }
-        .sheet(item: $shared) { ShareResultSheet(share: $0) }
-        .sheet(item: $renaming) { RenameSheet(renaming: $0).environmentObject(store) }
+        .projectSheets($sheet, store)
     }
 
-    /// Manual mode: drafts, what is ready to send, what waits to be taken in.
-    private func changesRow(_ m: ManualStatus) -> some View {
-        let note = [m.pending > 0 ? "\(m.pending)" : nil,
-                    m.toSend.isEmpty ? nil : "↑\(m.toSend.count)",
-                    m.received == 0 ? nil : "↓\(m.received)"].compactMap { $0 }.joined(separator: "  ")
-        return Button { panel = panel == .changes ? nil : .changes } label: {
-            SidebarRowLabel(title: tr("Changements"), note: note.isEmpty ? nil : note, alert: m.received > 0, open: open, lit: panel == .changes) {
-                Image(systemName: "arrow.up.arrow.down")
+    /// The number of versions; in manual mode, what waits instead: drafts, to send, to take in.
+    private var historyRow: some View {
+        let m = store.manual.flatMap { $0.manual ? $0 : nil }
+        let note = m.map { m in
+            [m.pending > 0 ? "\(m.pending)" : nil,
+             m.toSend.isEmpty ? nil : "↑\(m.toSend.count)",
+             m.received == 0 ? nil : "↓\(m.received)"].compactMap { $0 }.joined(separator: "  ")
+        } ?? ""
+        return Button { toggle(.history) } label: {
+            SidebarRowLabel(title: tr("Historique"), badge: note.isEmpty ? store.history.count : 0, note: note.isEmpty ? nil : note,
+                            alert: (m?.received ?? 0) > 0, open: open, lit: panel == .history) {
+                Image(systemName: "clock.arrow.circlepath")
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel([tr("Changements"), note].joined(separator: " "))
+        .accessibilityLabel(note.isEmpty ? tr("Historique") : [tr("Historique"), tr("Changements"), note].joined(separator: " "))
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: SidebarPlace.folded / 2, style: .continuous) }
@@ -194,11 +173,7 @@ struct Sidebar: View {
             .padding(.leading, 8)
             Spacer(minLength: 4)
             if let data = store.current {
-                InvestigationMenu(rename: { renaming = Renaming(id: data.tree.uuid, title: data.tree.title) },
-                                  share: { share(data) },
-                                  delete: {
-                                      if InvestigationActions.confirmDelete(data.tree.title) { store.deleteInvestigation(data.tree.uuid) }
-                                  })
+                InvestigationMenu(id: data.tree.uuid, title: data.tree.title, sheet: $sheet)
             }
         }
         .modifier(Unfolding(open: open, height: 38))
@@ -208,7 +183,7 @@ struct Sidebar: View {
     /// Who is writing, in which vault; opens the panel beside the sidebar.
     private var accountRow: some View {
         let encrypted = store.meta?.encrypted ?? true
-        return Button { panel = panel == .account ? nil : .account } label: {
+        return Button { toggle(.account) } label: {
             HStack(spacing: 0) {
                 ProfilePhoto(size: 28)
                     .frame(width: SidebarRowLabel<EmptyView>.height)
@@ -243,13 +218,8 @@ struct Sidebar: View {
         }
     }
 
-    private func share(_ data: InvestigationData) {
-        guard let url = SharePanels.askDestination(title: data.tree.title),
-              let code = store.share(data.tree.uuid, to: url) else { return }
-        shared = ShareReady(title: data.tree.title, file: url, code: code)
-    }
-
     private func close() { panel = nil }
+    private func toggle(_ p: SidebarPanel) { panel = panel == p ? nil : p }
 
     private func goHome() {
         withAnimation(HushMotion.slide) {
@@ -325,11 +295,12 @@ private struct SidebarRow: View {
     var alert = false
     let open: Bool
     var selected = false
+    var lit = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            SidebarRowLabel(title: title, badge: badge, alert: alert, open: open, selected: selected) { Image(systemName: symbol) }
+            SidebarRowLabel(title: title, badge: badge, alert: alert, open: open, selected: selected, lit: lit) { Image(systemName: symbol) }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)

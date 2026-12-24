@@ -132,17 +132,38 @@ enum Cmd {
         #[arg(long = "piece", required = true)]
         pieces: Vec<String>,
     },
-    /// Partage un projet : l'écrit seul, avec son historique, dans un fichier fermé par un code.
+    /// Partage des projets, avec leur historique, dans un fichier fermé par un code.
     Share {
         file: PathBuf,
-        investigation: String,
+        #[arg(required = true)]
+        investigations: Vec<String>,
         /// Le fichier de partage à créer.
         #[arg(short, long)]
         out: PathBuf,
         #[arg(long, hide = true)]
         insecure_fast_kdf: bool,
     },
-    /// Reçoit un partage : ajoute le projet, ou fusionne avec celui qui est déjà là.
+    /// Sauvegarde des projets pour toi : le fichier garde aussi ta place dans chacun.
+    Backup {
+        file: PathBuf,
+        /// Les projets à sauvegarder (aucun : tous).
+        investigations: Vec<String>,
+        /// Le fichier de sauvegarde à créer.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[arg(long, hide = true)]
+        insecure_fast_kdf: bool,
+    },
+    /// Fusionne ta copie d'un projet dans l'original, si tu peux y écrire.
+    Merge {
+        file: PathBuf,
+        copy: String,
+        into: String,
+        /// Montre seulement ce que ça changerait.
+        #[arg(long)]
+        preview: bool,
+    },
+    /// Reçoit un partage ou une sauvegarde. Un projet dont tu n'es pas membre devient ta copie.
     Receive {
         file: PathBuf,
         /// Le fichier de partage reçu.
@@ -366,20 +387,41 @@ fn run(cli: Cli) -> Result<()> {
             Vault::create_on(&file, CreateOptions { name, credentials, kdf, author }, Device::standard()?)?;
             println!("Coffre créé : {}", file.display());
         }
-        Cmd::Share { file, investigation, out, insecure_fast_kdf } => {
+        Cmd::Share { file, investigations, out, insecure_fast_kdf } => {
             let mut v = open(&file, keyfile, &author)?;
-            let inv = v.resolve_investigation(&investigation)?;
+            let invs = investigations.iter().map(|i| v.resolve_investigation(i)).collect::<Result<Vec<_>, _>>()?;
             let kdf = if insecure_fast_kdf { KdfParams::insecure_fast() } else { KdfParams::default() };
-            let code = v.share(inv, &out, kdf)?;
+            let code = v.share_many(&invs, &out, kdf)?;
             println!("Partage écrit : {}", out.display());
             println!("Code : {code}");
             println!("Donne le fichier et le code par deux chemins différents (le fichier par clé USB, le code de vive voix).");
+        }
+        Cmd::Backup { file, investigations, out, insecure_fast_kdf } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let invs = investigations.iter().map(|i| v.resolve_investigation(i)).collect::<Result<Vec<_>, _>>()?;
+            let kdf = if insecure_fast_kdf { KdfParams::insecure_fast() } else { KdfParams::default() };
+            let password = rpassword::prompt_password("Mot de passe de la sauvegarde : ")?;
+            if !hush_core::strength::estimate(&password).acceptable {
+                anyhow::bail!("ce mot de passe est trop faible");
+            }
+            if rpassword::prompt_password("Encore une fois : ")? != password {
+                anyhow::bail!("les deux mots de passe sont différents");
+            }
+            let n = v.back_up(&invs, &out, &password, kdf)?;
+            println!("{n} projet(s) sauvegardé(s) : {}", out.display());
+            println!("Sans ce mot de passe, la sauvegarde est perdue. Celui qui a le fichier et le mot de passe peut prendre ta place.");
+        }
+        Cmd::Merge { file, copy, into, preview } => {
+            let mut v = open(&file, keyfile, &author)?;
+            let (copy, into) = (v.resolve_investigation(&copy)?, v.resolve_investigation(&into)?);
+            let r = if preview { v.preview_merge(copy, into)? } else { v.merge_copy(copy, into)? };
+            println!("{} — {}, {} retiré(s)", r.title, outcome(&r), r.removed);
         }
         Cmd::Receive { file, share, code } => {
             let mut v = open(&file, keyfile, &author)?;
             let code = match code {
                 Some(c) => c,
-                None => rpassword::prompt_password("Code du partage : ")?,
+                None => rpassword::prompt_password("Code du partage, ou mot de passe de la sauvegarde : ")?,
             };
             for r in v.receive(&share, &code)? {
                 let what = match r.outcome {
@@ -391,6 +433,12 @@ fn run(cli: Cli) -> Result<()> {
                     Outcome::Held => "à récupérer".into(),
                 };
                 println!("{} — {what}", r.title);
+                if r.restored {
+                    println!("  Ta sauvegarde : tu reprends ta place.");
+                }
+                if r.copy {
+                    println!("  Ta copie, à part de l'original.");
+                }
                 if r.conflicts > 0 {
                     println!("  {} conflit(s) à trancher : hush conflicts {} \"{}\"", r.conflicts, file.display(), r.title);
                 }

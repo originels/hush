@@ -31,28 +31,4 @@ extension VaultStore {
     func createAccount(_ name: String) { change("create", ["name": name]) }
     func setIdentityName(_ name: String) { change("set_name", ["name": name]) }
     func setPhoto(_ data: Data?) { change("set_photo", ["data": data?.base64EncodedString()]) }
-    func noteAccountKey() { change("note_key") }
-    func saveAccountBackup(_ url: URL) { change("save_backup", ["path": url.path]) }
-
-    func accountKey() -> String? {
-        struct Out: Decodable { let key: String }
-        do {
-            let out: Out = try HushCore.decode(HushCore.account("key"))
-            return out.key
-        } catch {
-            self.error = error.localizedDescription
-            return nil
-        }
-    }
-
-    /// nil when it worked. A vault that was open closes: someone else is there now.
-    func restoreAccount(_ key: String, backup: URL?) -> String? {
-        do {
-            let s: AccountState = try HushCore.decode(HushCore.account("restore", ["key": key, "backup": backup?.path, "name": author]))
-            if isOpen { close() }
-            showAccount = false
-            take(s)
-            return nil
-        } catch { return error.localizedDescription }
-    }
 }

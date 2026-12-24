@@ -1,66 +1,11 @@
 import AppKit
 import SwiftUI
 
-// Syncing over Tor (docs/SYNC.md, step 3): the setting, invitations, joining, and the note
+// Syncing over Tor (docs/SYNC.md, step 3): joining, and the note
 // that says what a sync brought.
 
-/// Settings: Tor sync on or off, and where it stands.
-struct TorCard: View {
-    @EnvironmentObject var store: VaultStore
-
-    var body: some View {
-        let info = store.tor
-        let on = info?.enabled ?? false
-        HushCard(padding: 16) {
-            HStack {
-                HushLabel("Synchronisation par Tor")
-                Spacer()
-                Toggle("", isOn: Binding(get: { on }, set: { store.setTor($0) }))
-                    .toggleStyle(.switch).labelsHidden().controlSize(.small)
-            }
-            if on {
-                HStack(spacing: 7) {
-                    Circle().fill(color(info?.tor.state)).frame(width: 7, height: 7)
-                    Text(label(info?.tor))
-                        .font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text)
-                }
-                if let a = info?.address {
-                    Text(a)
-                        .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
-                        .textSelection(.enabled)
-                }
-            }
-            Text("Les membres de tes projets se synchronisent directement, de Mac à Mac, à travers Tor : personne ne voit qui parle à qui ni ce qui passe, et il n'y a aucun serveur. Les autres te joignent quand Hush est ouvert ; sinon, ils recevront tes changements à la prochaine occasion, par toi ou par un autre membre.")
-                .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if on {
-                Text("Rien de Tor n'est gardé sur ce Mac : la clé de l'adresse est dans ton compte, le reste est effacé à la fermeture.")
-                    .font(.system(size: 11)).foregroundColor(HushTheme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private func color(_ state: String?) -> Color {
-        switch state {
-        case "online": HushTheme.accent
-        case "starting": SyncLabel.tint(.connecting)
-        default: HushTheme.muted
-        }
-    }
-
-    private func label(_ s: TorInfo.Status?) -> String {
-        switch s?.state {
-        case "online": tr("En ligne")
-        case "starting": tr("Connexion au réseau Tor…")
-        case "failed": tr("Tor ne répond pas : \(s?.message ?? "")")
-        default: NetworkWatch.shared.onWifi ? tr("Arrêtée") : tr("En pause : pas de Wi‑Fi")
-        }
-    }
-}
-
-/// Joining an investigation with an invitation.
-struct JoinSheet: View {
+/// Adding a project from elsewhere: a file someone gave, one's own backup, or an invitation.
+struct AddProjectSheet: View {
     @EnvironmentObject var store: VaultStore
     @Environment(\.dismiss) private var dismiss
     @State private var code = ""
@@ -71,10 +16,42 @@ struct JoinSheet: View {
     @State private var working = false
     @State private var result: Received?
     @State private var failure: String?
+    @State private var file: URL?
+    @State private var hovering = false
 
     var body: some View {
+        if let file { ReceiveSheet(file: file) } else { choices }
+    }
+
+    private var fileBox: some View {
+        Button { file = HushFiles.askReceived() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "tray.and.arrow.down").font(.system(size: 18)).foregroundColor(HushTheme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Choisir un fichier…").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+                    Text("Un partage ou ta sauvegarde (.hush). Tu peux aussi le glisser ici.")
+                        .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(hovering ? 0.06 : 0.03)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(hovering ? HushTheme.accent : Color.white.opacity(0.14), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let u = urls.first(where: { $0.pathExtension == "hush" }) else { return false }
+            file = u
+            return true
+        } isTargeted: { hovering = $0 }
+    }
+
+    private var choices: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Rejoindre un projet").font(.system(size: 17, weight: .semibold)).foregroundColor(HushTheme.text)
+            Text("Ajouter un projet").font(.system(size: 17, weight: .bold)).foregroundColor(HushTheme.text)
             if let r = result {
                 Text("« \(r.title) » — \(r.sentence)")
                     .font(.system(size: 13)).foregroundColor(HushTheme.text)
@@ -87,6 +64,10 @@ struct JoinSheet: View {
                     .buttonStyle(HushButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
                 }
             } else {
+                if !working && waiting == nil {
+                    fileBox
+                    HushLabel("Ou avec une invitation").padding(.top, 4)
+                }
                 Text("Colle l'invitation qu'un membre t'a envoyée. Elle commence par « hush: ».")
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                 HushField(placeholder: "hush:…", text: $code)
@@ -124,11 +105,12 @@ struct JoinSheet: View {
                     Button(waiting == nil ? "Rejoindre" : "Réessayer") { go() }
                         .buttonStyle(HushButtonStyle(primary: true)).keyboardShortcut(.defaultAction)
                         .disabled(working || !code.lowercased().contains("hush:"))
+                        .opacity(working || !code.lowercased().contains("hush:") ? 0.5 : 1)
                 }
             }
         }
         .padding(22)
-        .frame(width: 460)
+        .frame(width: 480)
         .background(HushTheme.window)
     }
 

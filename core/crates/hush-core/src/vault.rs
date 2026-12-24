@@ -21,6 +21,8 @@ use crate::shamir;
 use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
 mod account;
+mod backup;
+mod copy;
 #[cfg(test)]
 mod forward;
 mod gov;
@@ -32,7 +34,8 @@ pub use account::{AccountInfo, AccountKey, Device};
 pub use gov::{decision_id, replay, Claim, DecisionInfo, Gov, MemberInfo, MembersView, Pending, PendingInfo, SuccessorInfo, CLAIM_DELAY_DAYS};
 pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use manual::{Incoming, ManualStatus, Stage};
-pub use share::{normalize_code, Outcome, Received};
+pub use copy::CopyInfo;
+pub use share::{normalize_code, Offer, OfferedCopy, Outcome, Pick, Received};
 pub use sign::{fingerprint, handle, onion_address, IdentityInfo, Trust};
 
 const CHUNK_SIZE: usize = 1 << 20;
@@ -243,15 +246,15 @@ impl Vault {
 
     /// The same, with the account of this device.
     pub fn create_on(path: &Path, opts: CreateOptions, device: Device) -> Result<Self> {
-        Self::create_inner(path, opts, Some(device))
+        Self::create_inner(path, opts, Some(device), 0)
     }
 
-    fn create_inner(path: &Path, opts: CreateOptions, device: Option<Device>) -> Result<Self> {
+    fn create_inner(path: &Path, opts: CreateOptions, device: Option<Device>, purpose: u16) -> Result<Self> {
         let vault_id = crypto::random_bytes::<16>();
         let (header, dek) = match &opts.credentials {
             Some(c) => {
                 let salt = crypto::random_bytes::<32>();
-                let mut h = Header::new_sealed(vault_id, c.flags(), opts.kdf, salt);
+                let mut h = Header::new_sealed(vault_id, c.flags() | purpose, opts.kdf, salt);
                 let kek = crypto::derive_kek(c, opts.kdf, &salt)?;
                 let dek = crypto::random_key();
                 h.seal_password_slot(&kek, &dek);
@@ -270,6 +273,7 @@ impl Vault {
             accounts: vec![],
             identity: None,
             sync: None,
+            places: Default::default(),
             extra: Default::default(),
         };
         let mut v = Self::assemble(store, header, dek, root, opts.author);
@@ -322,6 +326,7 @@ impl Vault {
             accounts: vec![],
             identity: None,
             sync: None,
+            places: Default::default(),
             extra: Default::default(),
         };
         let mut chain = Vec::new();
@@ -543,15 +548,7 @@ impl Vault {
 
     pub fn create_investigation(&mut self, title: impl Into<String>) -> Result<Uuid> {
         let title = title.into();
-        let uuid = Uuid::new_v4();
-        if self.is_plain() {
-            self.inv_codecs.insert(uuid, Codec::Plain);
-        } else {
-            let ek = crypto::random_key();
-            self.inv_codecs.insert(uuid, Codec::sealed(&ek, "enquete"));
-            self.keyring.insert(uuid, vec![KeyEntry { epoch: 0, key: B64.encode(ek.as_ref()), extra: Default::default() }]);
-            self.keyring_dirty = true;
-        }
+        let uuid = self.new_scope();
         let tree = Tree {
             uuid,
             title: title.clone(),
@@ -572,6 +569,20 @@ impl Vault {
         self.commit_inv(uuid, VersionKind::Auto, String::new(), None)?;
         self.genesis(uuid)?;
         Ok(uuid)
+    }
+
+    /// The number and the key of an investigation about to be made.
+    fn new_scope(&mut self) -> Uuid {
+        let uuid = Uuid::new_v4();
+        if self.is_plain() {
+            self.inv_codecs.insert(uuid, Codec::Plain);
+        } else {
+            let ek = crypto::random_key();
+            self.inv_codecs.insert(uuid, Codec::sealed(&ek, "enquete"));
+            self.keyring.insert(uuid, vec![KeyEntry { epoch: 0, key: B64.encode(ek.as_ref()), extra: Default::default() }]);
+            self.keyring_dirty = true;
+        }
+        uuid
     }
 
     /// The investigation as it is now, unsaved changes included.
@@ -989,7 +1000,8 @@ impl Vault {
 
     pub fn tree_at(&mut self, inv: Uuid, version: Id) -> Result<Tree> {
         let v: Version = self.get_json(version, kind::VERSION)?;
-        if v.investigation != inv {
+        // a copy keeps the versions of the original it comes from
+        if v.investigation != inv && !self.is_plain() && self.table.get(&version).is_none_or(|l| l.scope != Some(inv)) {
             return Err(Error::Invalid("cette version appartient à un autre projet".into()));
         }
         self.get_json(v.tree, kind::TREE)
@@ -1068,6 +1080,12 @@ impl Vault {
     pub fn restore(&mut self, inv: Uuid, version: Id) -> Result<Id> {
         let tree = self.tree_at(inv, version)?;
         let w = self.edit(inv)?;
+        // a version from before the copy was made names the original and its members
+        let mut tree = tree;
+        if tree.uuid != inv {
+            tree.uuid = inv;
+            tree.members = w.tree.members.clone();
+        }
         w.tree = tree;
         w.actions.push(act("restore", None, &version.short()));
         let id = self.commit_inv(inv, VersionKind::Restore, format!("restauration de {}", version.short()), None)?;
@@ -1138,15 +1156,15 @@ impl Vault {
         let w = self.work.get_mut(&inv).unwrap();
         w.head = Some(vid);
         w.actions.clear();
-        let (tags, log, lines, extra) = self
+        let (tags, log, lines, copy_of, extra) = self
             .root
             .investigations
             .get(&inv)
-            .map(|r| (r.tags.clone(), r.log, r.lines.clone(), r.extra.clone()))
+            .map(|r| (r.tags.clone(), r.log, r.lines.clone(), r.copy_of.clone(), r.extra.clone()))
             .unwrap_or_default();
         self.root
             .investigations
-            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags, log, lines, extra });
+            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags, log, lines, copy_of, extra });
         self.root_dirty = true;
         Ok(vid)
     }

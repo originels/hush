@@ -1623,8 +1623,8 @@ struct GraphCard: View {
         /// The page the value leads to, when it is a web address.
         var web: WebLink?
         var symbol = "link"
-        /// The value as the card writes it: an address without what the label already says.
-        var text: String { web.map { label == $0.name ? $0.page ?? $0.short : $0.short } ?? value }
+        /// The value as the card writes it: an address with its site, unless the label already names the service.
+        var text: String { web.map { label == $0.service ? $0.page : $0.short } ?? value }
         var id: String { name ?? "" }
         var height: CGFloat { face.style == "large" ? 34 : GraphCard.row }
     }
@@ -1634,13 +1634,13 @@ struct GraphCard: View {
         var out = item.known.map { f in
             let face = faces[f.name] ?? ValueFace()
             let web = face.masked == true ? nil : FieldCatalog.web(f)
-            let shown = FieldCatalog.shown(f.name, value: f.value, web: web)
+            let shown = FieldCatalog.shown(f.name, value: f.value)
             return Row(name: f.name, label: face.name ?? shown.label, value: f.value, face: face, web: web, symbol: shown.symbol)
         }
         if let c = item.caption {
             let face = faces[""] ?? ValueFace()
             let web = face.masked == true ? nil : item.url.flatMap { WebLink($0, expected: true) }
-            let shown = FieldCatalog.shown(FieldCatalog.link, value: c, web: web)
+            let shown = FieldCatalog.shown(FieldCatalog.link, value: c)
             out.append(Row(name: nil, label: face.name ?? shown.label, value: c, face: face, web: web, symbol: shown.symbol))
         }
         out.removeAll { $0.face.hidden == true }
@@ -1828,9 +1828,7 @@ struct GraphCard: View {
                    .foregroundColor(item.tint).frame(width: 11)
             }
             Text(verbatim: r.label).font(.system(size: 9.5)).foregroundColor(HushTheme.secondary).layoutPriority(1)
-                // the end of a site's name tells whose it is
-                .truncationMode(r.label == r.web?.site ? .head : .tail)
-            Spacer(minLength: 5)
+            Spacer(minLength: 0)
             CardValue(value: r.text, face: r.face, tint: item.tint, least: r.web == nil ? 117 : 60) { editValue(r.name) }
                 .padding(.trailing, r.web == nil ? -1 : -4)
             if let w = r.web { OpenLink(link: w, tint: item.tint, size: 8.5).padding(.trailing, -3) }
@@ -1921,8 +1919,8 @@ struct GraphCard: View {
             }
             if let w = item.url.flatMap({ WebLink($0, expected: true) }) {
                 HStack(spacing: 5) {
-                    Glyph(w.logo ?? "link", size: 9.5, weight: .semibold)
-                    Text(verbatim: w.service.map { "\($0)  \(w.short)" } ?? w.short).lineLimit(1).truncationMode(.middle)
+                    Glyph("link", size: 9.5, weight: .semibold)
+                    Text(verbatim: w.short).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
                     OpenLink(link: w, tint: tint, size: 9.5)
                 }

@@ -29,11 +29,9 @@ struct HushApp: App {
                     .disabled(!store.isOpen)
             }
             CommandGroup(replacing: .appSettings) {
-                Button("Mon compte") { store.showAccount = true }
-                    .disabled(store.account == nil)
-                Button("Réglages du coffre") { store.showSettings = true }
+                Button("Réglages") { store.showSettings = true }
                     .keyboardShortcut(",")
-                    .disabled(!store.isOpen)
+                    .disabled(store.account == nil)
                 LanguagePicker()
             }
         }
@@ -43,11 +41,17 @@ struct HushApp: App {
 extension Notification.Name {
     static let hushNewVault = Notification.Name("hush.newVault")
     static let hushOpenVault = Notification.Name("hush.openVault")
-    static let hushOpenURL = Notification.Name("hush.openURL")
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    weak var store: VaultStore?
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+    weak var store: VaultStore? {
+        didSet {
+            if let u = early { store?.openFile(u) }
+            early = nil
+        }
+    }
+    /// The file whose double-click started the app, before there is a window.
+    private var early: URL?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -55,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         if let u = urls.first(where: { $0.pathExtension == "hush" }) {
-            NotificationCenter.default.post(name: .hushOpenURL, object: u)
+            if let store { store.openFile(u) } else { early = u }
         }
     }
 

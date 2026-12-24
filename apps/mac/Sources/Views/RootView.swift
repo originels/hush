@@ -14,11 +14,7 @@ struct RootView: View {
                 WelcomeView()
             }
         }
-        .sheet(isPresented: $store.showAccount) { AccountPage().environmentObject(store) }
-        // a file opened from the Finder waits for the account
-        .onReceive(NotificationCenter.default.publisher(for: .hushOpenURL)) { n in
-            if store.needsAccount { store.waiting = n.object as? URL }
-        }
+        .sheet(isPresented: $store.showSettings) { SettingsPage().environmentObject(store) }
         .alert("Hush", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("OK") { store.error = nil }
         } message: {
@@ -40,9 +36,7 @@ struct MainWindow: View {
                 case .home: HomePage()
                 case .investigation: InvestigationPage()
                 case .files: FilesPage()
-                case .history: HistoryPage()
                 case .trash: TrashPage()
-                case .members: MembersPage()
                 }
             }
             // the graph goes on behind the sidebar
@@ -66,7 +60,7 @@ struct MainWindow: View {
         }
         .ignoresSafeArea(edges: .top)
         .overlay(alignment: .bottom) { SyncToast() }
-        .sheet(isPresented: $store.showSettings) { SettingsPage().environmentObject(store) }
+        .sheet(item: $store.arriving) { ReceiveSheet(file: $0).environmentObject(store) }
         .sheet(item: $store.opened) { OpenedSheet(target: $0).environmentObject(store) }
         .animation(.easeOut(duration: 0.2), value: store.syncNote)
     }

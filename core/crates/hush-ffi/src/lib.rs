@@ -679,9 +679,37 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             } else {
                 KdfParams::default()
             };
-            json!(v.share(u(r, "inv")?, Path::new(s(r, "path")?), kdf)?)
+            let invs: Vec<Uuid> = match r.get("invs") {
+                Some(l) => serde_json::from_value(l.clone())?,
+                None => vec![u(r, "inv")?],
+            };
+            json!(v.share_many(&invs, Path::new(s(r, "path")?), kdf)?)
         }
-        "receive" => serde_json::to_value(v.receive(Path::new(s(r, "path")?), s(r, "code")?)?)?,
+        // one's own copy, with one's place in each project: { invs (none: all), path, password }
+        "backup" => {
+            let kdf = if r.get("fast_kdf").and_then(Value::as_bool).unwrap_or(false) {
+                KdfParams::insecure_fast()
+            } else {
+                KdfParams::default()
+            };
+            let invs: Vec<Uuid> = r.get("invs").cloned().map(serde_json::from_value).transpose()?.unwrap_or_default();
+            json!(v.back_up(&invs, Path::new(s(r, "path")?), s(r, "password")?, kdf)?)
+        }
+        "is_backup" => json!(v.is_backup()),
+        // what a file holds and what would become of it here, before taking anything
+        "look_into" => serde_json::to_value(v.look_into(Path::new(s(r, "path")?), s(r, "code")?)?)?,
+        // { path, code, picks: [{ investigation, update (a copy to update) }] (none: all) }
+        "receive" => {
+            let (path, code) = (Path::new(s(r, "path")?), s(r, "code")?);
+            serde_json::to_value(match r.get("picks") {
+                Some(p) => v.receive_picked(path, code, &serde_json::from_value::<Vec<hush_core::Pick>>(p.clone())?)?,
+                None => v.receive(path, code)?,
+            })?
+        }
+        // one's own copies, and the original each could go into
+        "copies" => serde_json::to_value(v.copies()?)?,
+        "preview_merge" => serde_json::to_value(v.preview_merge(u(r, "inv")?, u(r, "into")?)?)?,
+        "merge_copy" => serde_json::to_value(v.merge_copy(u(r, "inv")?, u(r, "into")?)?)?,
         "resolve_conflict" => {
             let take = match s(r, "take")? {
                 "theirs" => true,

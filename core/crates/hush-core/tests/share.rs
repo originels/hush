@@ -17,7 +17,7 @@ fn vault(path: &Path, password: Option<&str>, author: &str) -> Vault {
     .unwrap()
 }
 
-/// A copy by file is for reading: renard lets hibou in as a writer, and sends the decision.
+/// A copy by file is apart from the original: renard lets hibou in as a writer, and sends the decision.
 fn let_in(a: &mut Vault, b: &mut Vault, inv: uuid::Uuid, dir: &Path) {
     let key = b.identity_for(inv).unwrap().key;
     a.admit_member(inv, &key, "hibou", Role::Writer).unwrap();
@@ -63,19 +63,20 @@ fn a_share_brings_one_investigation_and_its_history() {
     assert_eq!(got[0].outcome, Outcome::New);
     assert_eq!(got[0].added, 4);
     assert_eq!(b.investigations().len(), 1);
-    assert_eq!(title(&mut b, inv, d), "exemple.com");
-    assert_eq!(b.investigation(inv).unwrap().links.len(), 1);
-    let file = b.items(inv).unwrap().into_iter().find(|i| i.file.is_some()).unwrap();
+    let copy = got[0].investigation;
+    assert_eq!(title(&mut b, copy, d), "exemple.com");
+    assert_eq!(b.investigation(copy).unwrap().links.len(), 1);
+    let file = b.items(copy).unwrap().into_iter().find(|i| i.file.is_some()).unwrap();
     let mut out = Vec::new();
-    b.read_file(inv, file.uuid, &mut out).unwrap();
+    b.read_file(copy, file.uuid, &mut out).unwrap();
     assert_eq!(out, b"Registrar: Exemple SARL");
-    assert_eq!(b.history(inv).unwrap().len(), a.history(inv).unwrap().len(), "the whole history came");
+    assert_eq!(b.history(copy).unwrap().len(), a.history(inv).unwrap().len() + 1, "the whole history came");
 
     // still there after closing
     let path = b.path().to_path_buf();
     drop(b);
     let mut b = Vault::open(&path, Unlock::Credentials(Credentials::password("mot de passe de hibou")), "hibou").unwrap();
-    assert_eq!(title(&mut b, inv, d), "exemple.com");
+    assert_eq!(title(&mut b, copy, d), "exemple.com");
 }
 
 #[test]
@@ -233,8 +234,8 @@ fn free_details_merge_name_by_name() {
     let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
     let mut b = vault(&dir.path().join("hibou.hush"), None, "hibou");
     b.receive(&p1, &code).unwrap();
-    assert_eq!(b.item(inv, d).unwrap().field("registrar"), Some("OVH"), "names are found whatever the case");
     let_in(&mut a, &mut b, inv, dir.path());
+    assert_eq!(b.item(inv, d).unwrap().field("registrar"), Some("OVH"), "names are found whatever the case");
 
     // renard adds one detail and removes another; hibou adds a different one: no conflict
     a.update_item(inv, d, |i| i.fields = vec![Field::new("Registrar", "OVH"), Field::new("Hébergeur", "Hetzner")]).unwrap();

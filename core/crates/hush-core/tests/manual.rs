@@ -193,9 +193,9 @@ fn a_shared_file_and_a_new_member_get_no_draft() {
     let p = dir.path().join("p.hush");
     let code = a.lock().unwrap().share(inv, &p, KdfParams::insecure_fast()).unwrap();
     let c = vault(dir.path(), "loutre", true);
-    c.lock().unwrap().receive(&p, &code).unwrap();
-    assert_eq!(titles(&c, inv), ["validé"]);
-    assert!(!holds(&c, inv, "SECRET"));
+    let copy = c.lock().unwrap().receive(&p, &code).unwrap()[0].investigation;
+    assert_eq!(titles(&c, copy), ["validé"]);
+    assert!(!holds(&c, copy, "SECRET"));
 
     let d = vault(dir.path(), "martre", true);
     let token = parse_invite(&a.lock().unwrap().invite_for_tests(inv)).unwrap().1;

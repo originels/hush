@@ -30,15 +30,12 @@ struct WelcomeView: View {
         .animation(HushMotion.slide, value: mode)
         .onReceive(NotificationCenter.default.publisher(for: .hushNewVault)) { _ in newVault() }
         .onReceive(NotificationCenter.default.publisher(for: .hushOpenVault)) { _ in openVault() }
-        .onReceive(NotificationCenter.default.publisher(for: .hushOpenURL)) { n in
-            if let u = n.object as? URL { choose(u) }
-        }
-        .onAppear {
-            recent = RecentVaults.list()
-            if let u = store.waiting {
-                store.waiting = nil
-                choose(u)
-            }
+        .onAppear { recent = RecentVaults.list() }
+        // a file opened from the Finder
+        .onChange(of: store.waiting, initial: true) { _, u in
+            guard let u else { return }
+            store.waiting = nil
+            choose(u)
         }
     }
 
@@ -51,6 +48,7 @@ struct WelcomeView: View {
                     .font(.system(size: 13))
                     .foregroundColor(HushTheme.secondary)
             }
+            if let u = store.arriving { ArrivingFile(url: u) { store.arriving = nil } }
             HStack(spacing: 8) {
                 Button("Ouvrir un coffre…", action: openVault).buttonStyle(HushButtonStyle(primary: true))
                 Button("Nouveau coffre…", action: newVault).buttonStyle(HushButtonStyle())
@@ -65,14 +63,14 @@ struct WelcomeView: View {
                 .padding(.top, 10)
             }
             if let me = store.identity {
-                Button { store.showAccount = true } label: {
+                Button { store.showSettings = true } label: {
                     HStack(spacing: 8) {
                         ProfilePhoto(size: 22)
                         Pseudo.text(me.handle)
                     }
                 }
                 .buttonStyle(HushButtonStyle())
-                .help("Mon compte")
+                .help("Réglages")
                 .padding(.top, 6)
             }
         }
@@ -81,6 +79,12 @@ struct WelcomeView: View {
     private func choose(_ u: URL) {
         do {
             let info = try HushCore.info(u)
+            guard info.purpose == .vault else {
+                // it brings projects into a vault: it waits for one
+                store.arriving = u
+                mode = .start
+                return
+            }
             if info.encrypted {
                 mode = .unlock(u)
             } else {
@@ -108,6 +112,28 @@ struct WelcomeView: View {
             try? FileManager.default.removeItem(at: u)
             mode = .create(u)
         }
+    }
+}
+
+/// A share or a backup was opened, but there is no vault yet to put its projects in.
+private struct ArrivingFile: View {
+    let url: URL
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "tray.and.arrow.down").font(.system(size: 15)).foregroundColor(HushTheme.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: url.lastPathComponent).font(.system(size: 12.5, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(1)
+                Text("Ouvre ou crée ton coffre : ce fichier s'ouvrira juste après, pour y ajouter ses projets.")
+                    .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button("Annuler", action: cancel).buttonStyle(HushButtonStyle())
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(HushTheme.accent.opacity(0.4), lineWidth: 0.75))
     }
 }
 
@@ -224,7 +250,14 @@ struct UnlockView: View {
                     ? try VaultHandle.open(at: url, recovery: pieces.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }, author: author)
                     : try VaultHandle.open(at: url, password: password, keyfile: keyfile, author: author)
                 password = ""
-                store.adopt(h)
+                if (try? h.get("is_backup")) == true {
+                    // working in it would leave the only copy open to changes
+                    try? h.close()
+                    store.arriving = url
+                    back()
+                } else {
+                    store.adopt(h)
+                }
             } catch let e as HushError {
                 failure = e.localizedDescription
                 if e.code == "factor_required" { needsKeyfile = true }
@@ -291,7 +324,7 @@ struct CreateVaultView: View {
                     .toggleStyle(.checkbox)
                     .font(.system(size: 11.5))
                     .foregroundColor(HushTheme.secondary)
-                Text("Il n'existe aucun moyen de récupérer un mot de passe oublié. Après la création, crée un code de secours dans Réglages.")
+                Text("Il n'existe aucun moyen de récupérer un mot de passe oublié. Garde aussi une sauvegarde de tes projets.")
                     .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -3,19 +3,14 @@ import Foundation
 /// A web address found in a detail, on any site: whose page it is, and how to show it in a small space.
 struct WebLink: Hashable {
     let url: URL
-    /// The service, when it is a known one: its name and its logo.
+    /// The service, when it is a known one. It never changes a detail's name or icon.
     let service: String?
-    let logo: String?
     /// The part of the host someone owns: « evil.ru » for « xbox.com.evil.ru ».
     let site: String
-    /// « /user/FinalSky2854 » on a known service, « example.com/page » elsewhere.
+    /// « twitch.tv/finalsky », « forum.net/u/finalsky ».
     let short: String
-    /// What is left to show beside `name`: « /page » on any site; nothing when the address is only the site's.
-    let page: String?
-
-    /// Whose page it is: the service, or the site itself.
-    var name: String { service ?? site }
-    var symbol: String { logo ?? "globe" }
+    /// « /finalsky »: enough beside a detail named after the service.
+    let page: String
 
     /// Only http and https are ever opened. A bare address (« alexm.com ») counts when `expected`: the detail is
     /// one that holds addresses. When `free` (a detail that may hold anything), it needs a real ending, so that neither
@@ -35,7 +30,6 @@ struct WebLink: Hashable {
         if host.hasPrefix("www.") { host.removeFirst(4) }
         url = u
         service = brand?.name
-        logo = brand.map { Glyph.logo + $0.logo }
         var rest = u.path
         while rest.hasSuffix("/") { rest.removeLast() }
         if let q = u.query(percentEncoded: false), !q.isEmpty { rest += "?" + q }
@@ -45,8 +39,8 @@ struct WebLink: Hashable {
         // a port or an anchor may be all that tells two pages of a small site apart
         if brand == nil, let f = u.fragment(percentEncoded: true), !f.isEmpty { rest += "#" + f }
         let shown = host + (brand == nil ? u.port.map { ":\($0)" } ?? "" : "")
-        short = brand != nil && !rest.isEmpty ? rest : shown + rest
-        page = brand != nil ? short : shown != site ? short : rest.isEmpty ? nil : rest
+        short = shown + rest
+        page = rest.isEmpty ? short : rest
     }
 
     /// « bbc.co.uk » for « news.bbc.co.uk », « forum.net » for « www2.forum.net ».
@@ -119,6 +113,8 @@ struct WebLink: Hashable {
         "bilibili": "bilibili.com b23.tv", "peertube": "joinpeertube.org", "caffeine": "caffeine.tv", "obsstudio": "obsproject.com",
         "plex": "plex.tv", "trakt": "trakt.tv", "letterboxd": "letterboxd.com boxd.it", "anilist": "anilist.co", "kofi": "ko-fi.com",
         "boosty": "boosty.to", "afdian": "afdian.com afdian.net", "applemusic": "music.apple.com", "lastdotfm": "last.fm",
+        // the players' pages are on sites of their own: PlayStation has no public ones
+        "playstation": "playstation.com psntools.com psnprofiles.com",
         "steam": "steamcommunity.com steampowered.com s.team", "nintendoswitch": "", "battledotnet": "battle.net blizzard.com",
         "minecraft": "minecraft.net", "valorant": "playvalorant.com", "counterstrike": "counter-strike.net", "osu": "osu.ppy.sh",
         "squareenix": "square-enix.com", "gogdotcom": "gog.com", "itchdotio": "itch.io", "retroachievements": "retroachievements.org",

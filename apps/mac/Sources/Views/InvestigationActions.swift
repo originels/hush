@@ -66,18 +66,66 @@ enum InvestigationActions {
     }
 }
 
-/// The "…" button: rename, share, delete.
+/// What a project's menu opens.
+enum ProjectSheet: Identifiable {
+    case rename(Renaming), share(UUID), backUp(UUID), merge(CopyInfo)
+
+    var id: String {
+        switch self {
+        case .rename(let r): "rename-\(r.id)"
+        case .share(let u): "share-\(u)"
+        case .backUp(let u): "backup-\(u)"
+        case .merge(let c): "merge-\(c.id)"
+        }
+    }
+}
+
+extension View {
+    func projectSheets(_ sheet: Binding<ProjectSheet?>, _ store: VaultStore) -> some View {
+        self.sheet(item: sheet) { s in
+            Group {
+                switch s {
+                case .rename(let r): RenameSheet(renaming: r)
+                case .share(let u): ShareSheet(first: [u])
+                case .backUp(let u): BackupSheet(first: [u])
+                case .merge(let c): MergeSheet(copy: c)
+                }
+            }
+            .environmentObject(store)
+        }
+    }
+}
+
+/// A project's menu, under its "…" button or a right click.
+struct ProjectMenuItems: View {
+    @EnvironmentObject var store: VaultStore
+    let id: UUID
+    let title: String
+    @Binding var sheet: ProjectSheet?
+
+    var body: some View {
+        Button { sheet = .rename(Renaming(id: id, title: title)) } label: { Label("Renommer…", systemImage: "pencil") }
+        Button { sheet = .share(id) } label: { Label("Partager…", systemImage: "square.and.arrow.up") }
+        Button { sheet = .backUp(id) } label: { Label("Sauvegarder…", systemImage: "externaldrive") }
+        if let c = store.copies.first(where: { $0.investigation == id }), c.into != nil {
+            Button { sheet = .merge(c) } label: { Label("Fusionner dans l'original…", systemImage: "arrow.triangle.merge") }
+        }
+        Divider()
+        Button(role: .destructive) {
+            if InvestigationActions.confirmDelete(title) { store.deleteInvestigation(id) }
+        } label: { Label("Supprimer le projet…", systemImage: "trash") }
+    }
+}
+
+/// The "…" button.
 struct InvestigationMenu: View {
-    let rename: () -> Void
-    let share: () -> Void
-    let delete: () -> Void
+    let id: UUID
+    let title: String
+    @Binding var sheet: ProjectSheet?
 
     var body: some View {
         Menu {
-            Button { rename() } label: { Label("Renommer…", systemImage: "pencil") }
-            Button { share() } label: { Label("Partager…", systemImage: "square.and.arrow.up") }
-            Divider()
-            Button(role: .destructive) { delete() } label: { Label("Supprimer le projet…", systemImage: "trash") }
+            ProjectMenuItems(id: id, title: title, sheet: $sheet)
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .semibold))
@@ -88,6 +136,6 @@ struct InvestigationMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Renommer, partager ou supprimer le projet")
+        .help("Renommer, partager, sauvegarder ou supprimer le projet")
     }
 }

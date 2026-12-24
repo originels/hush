@@ -2,10 +2,10 @@ import SwiftUI
 
 /// What is open beside the sidebar.
 enum SidebarPanel {
-    case account, tor, changes
+    case account, tor, history, members
 }
 
-/// The frame of both panels.
+/// The frame of the panels.
 struct PanelFrame: ViewModifier {
     var width = AccountPanel.width
     let close: () -> Void
@@ -26,6 +26,44 @@ struct PanelFrame: ViewModifier {
 
 struct PanelLine: View {
     var body: some View { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1) }
+}
+
+/// The name of a panel, and a few words about what it holds.
+struct PanelTitle<Trailing: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: title).font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            Text(verbatim: detail).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary).lineLimit(1)
+            Spacer(minLength: 4)
+            trailing()
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 49)
+    }
+}
+
+extension PanelTitle where Trailing == EmptyView {
+    init(title: String, detail: String) { self.init(title: title, detail: detail) { EmptyView() } }
+}
+
+/// As tall as what it holds, up to `max`, then it scrolls.
+struct PanelScroll<Content: View>: View {
+    let max: CGFloat
+    @ViewBuilder let content: () -> Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .frame(height: min(height == 0 ? max : height, max))
+    }
 }
 
 /// Where sync stands, the button that turns Tor off or on, and the path it takes.

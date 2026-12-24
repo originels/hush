@@ -5,7 +5,10 @@ import SwiftUI
 // Swift mirrors of hush-core's JSON (keys are snake_case, decoded with convertFromSnakeCase).
 
 struct HeaderInfo: Decodable {
+    /// What a file is, told before any password: a vault to work in, or one that only brings projects.
+    enum Purpose: String, Decodable { case vault, share, backup }
     let version: Int
+    let purpose: Purpose
     let encrypted: Bool
     let keyfile: Bool
     let hardwareKey: Bool
@@ -169,20 +172,8 @@ enum Trust: String, Decodable, Hashable {
 /// This Mac's account, whatever vault is open.
 struct AccountInfo: Decodable {
     let identity: IdentityInfo
-    let keyNoted: Bool
-    /// Some keys come from older versions: the recovery key alone does not bring them back.
-    let needsBackup: Bool
-    let saved: Bool
 
-    private enum CodingKeys: String, CodingKey { case keyNoted, needsBackup, saved }
-
-    init(from decoder: Decoder) throws {
-        identity = try IdentityInfo(from: decoder)
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        keyNoted = try c.decode(Bool.self, forKey: .keyNoted)
-        needsBackup = try c.decode(Bool.self, forKey: .needsBackup)
-        saved = try c.decode(Bool.self, forKey: .saved)
-    }
+    init(from decoder: Decoder) throws { identity = try IdentityInfo(from: decoder) }
 }
 
 struct AccountState: Decodable {
@@ -330,7 +321,25 @@ struct Received: Decodable, Identifiable, Sendable {
     let added: Int
     let changed: Int
     let conflicts: Int
+    /// Items that are not there anymore.
+    let removed: Int
+    /// Our own copy, apart from the original.
+    let copy: Bool
+    /// The file was a backup.
+    let backup: Bool
+    /// The place it held is ours.
+    let restored: Bool
+    /// Our role in the project now; none: we only read it.
+    let role: Role?
     var id: UUID { investigation }
+
+    /// What the file made of us in the project.
+    var place: String? {
+        if copy { return tr("Ta copie : tu en fais ce que tu veux, l'original ne change pas.") }
+        if restored, let role { return tr("Ta sauvegarde : tu reprends ta place (\(role.label)), avec le profil de cet appareil.") }
+        if backup, let role { return tr("Une sauvegarde, mais tu as déjà une place ici : tu la gardes (\(role.label)).") }
+        return nil
+    }
 
     var sentence: String {
         let counts = [added > 0 ? tr("\(added) ajoutés") : nil,
@@ -344,6 +353,45 @@ struct Received: Decodable, Identifiable, Sendable {
         case .merged: return counts.isEmpty ? tr("Fusionnée avec ta version") : tr("Fusionnée avec ta version : \(counts)")
         }
     }
+}
+
+/// A project in a file someone opened, before it is taken in.
+struct Offer: Decodable, Identifiable, Sendable {
+    struct Copy: Decodable, Identifiable, Hashable, Sendable {
+        let investigation: UUID
+        let title: String
+        var id: UUID { investigation }
+    }
+    let investigation: UUID
+    let title: String
+    let items: Int
+    /// We are in it: it comes as it is. Otherwise it becomes our own copy.
+    let member: Bool
+    /// Already in this vault.
+    let known: Bool
+    let backup: Bool
+    /// The copies of it made here before.
+    let copies: [Copy]
+    var id: UUID { investigation }
+
+    var sentence: String {
+        if member && known { return tr("Déjà dans ton coffre : il reçoit ce qui lui manque.") }
+        if member && backup { return tr("Tu reprends ta place dans ce projet.") }
+        if member { return tr("Tu en es membre : il s'ajoute à ton coffre.") }
+        if !copies.isEmpty { return tr("Tu en as déjà une copie.") }
+        return tr("Tu n'en es pas membre : il devient ton projet à toi, à part de l'original.")
+    }
+}
+
+/// Our own copy of a project, and the original it could go into.
+struct CopyInfo: Decodable, Identifiable, Hashable, Sendable {
+    let investigation: UUID
+    /// The original, when it is here and we may write in it.
+    let into: UUID?
+    let intoTitle: String?
+    /// The copy has changes the original did not take.
+    let ahead: Bool
+    var id: UUID { investigation }
 }
 
 /// How the fields of an item are called on screen.
@@ -441,6 +489,8 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
             case "reverse": tr("Flèche inversée")
             case "rename": tr("Renommage")
             case "merge": tr("Fusion")
+            case "fork": tr("Copie créée")
+            case "merge_copy": tr("Fusion de la copie")
             case "resolve": tr("Conflit tranché")
             default: a.op.capitalized
             }

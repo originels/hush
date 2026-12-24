@@ -188,6 +188,15 @@ impl Vault {
         })
     }
 
+    /// Every key (hex) this account may be known by in an investigation it is not acting in yet.
+    pub(super) fn possible_keys(&self, inv: Uuid) -> Vec<String> {
+        let mut keys: Vec<String> = self.key_for(inv).into_iter().collect();
+        if let (Some(me), None) = (&self.me, self.persona(inv)) {
+            keys.extend(key_of_seed(&derived_persona(&me.account, inv).secret));
+        }
+        keys
+    }
+
     /// This vault's public key (hex) in an investigation.
     pub fn key_for(&self, inv: Uuid) -> Option<String> {
         self.signing_for(inv).ok().map(|(_, k)| hex(k.verifying_key().as_bytes()))
@@ -442,6 +451,18 @@ fn derived_persona(account: &AccountKey, inv: Uuid) -> Persona {
         created: Utc::now(),
         extra: Extra::new(),
     }
+}
+
+/// The public key (hex) of a secret one.
+pub(super) fn key_of_seed(secret: &str) -> Result<String> {
+    Ok(hex(persona_key(secret)?.verifying_key().as_bytes()))
+}
+
+/// A face that comes from a backup. Its Tor address too, so that the others still find it.
+pub(super) fn persona_of(account: &AccountKey, inv: Uuid, kept: &KeptPlace) -> Persona {
+    let computed = derived_persona(account, inv);
+    let onion_secret = kept.onion_secret.clone().filter(|s| decode_seed(s).is_ok()).unwrap_or(computed.onion_secret.clone());
+    Persona { secret: kept.secret.clone(), onion_secret, derived: false, ..computed }
 }
 
 fn persona_key(secret: &str) -> Result<SigningKey> {
