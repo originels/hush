@@ -40,7 +40,7 @@ mkdir -p "$STAGING/.background"
 cp -R "$APP" "$STAGING/Hush.app"
 ln -s /Applications "$STAGING/Applications"
 # The window that opens with the disk: Hush on the left, Applications on the right,
-# a blue link between them on black (scripts/dmg/background.tiff, drawn by make_background.swift).
+# a link of the graph between them on black (scripts/dmg/background.tiff, drawn by make_background.swift).
 cp "$ROOT/scripts/dmg/background.tiff" "$STAGING/.background/background.tiff"
 
 RW="$DIST/Hush-rw.dmg"

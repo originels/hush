@@ -17,7 +17,7 @@ NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
 func hex(_ v: UInt32) -> NSColor {
     NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
 }
-let text = hex(0xF5F6F8), secondary = hex(0x8E939C), muted = hex(0x6B7079), accent = hex(0x4C9BFF)
+let text = hex(0xF5F6F8), secondary = hex(0x8E939C), muted = hex(0x6B7079)
 let center = NSMutableParagraphStyle(); center.alignment = .center
 
 NSColor.black.setFill(); NSRect(x: 0, y: 0, width: W, height: H).fill()
@@ -73,23 +73,23 @@ let title: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 24,
                                             .paragraphStyle: center, .kern: -0.3]
 ("Drag Hush to Applications" as NSString).draw(in: NSRect(x: 0, y: H - 100, width: W, height: 34), withAttributes: title)
 
-// The arrow between the two icons is a link of the graph: it starts at a blue point,
-// curves over in dots and ends in an arrowhead.
-let y = H - 215
-let a = NSBezierPath()
-a.move(to: NSPoint(x: 262, y: y + 10))
-a.curve(to: NSPoint(x: 376, y: y + 6), controlPoint1: NSPoint(x: 292, y: y + 48), controlPoint2: NSPoint(x: 346, y: y + 46))
-a.lineWidth = 3; a.lineCapStyle = .round
-a.setLineDash([0.5, 9], count: 2, phase: 0)
-accent.setStroke(); a.stroke()
-accent.setFill(); NSBezierPath(ovalIn: NSRect(x: 256, y: y + 4, width: 12, height: 12)).fill()
-let head = NSBezierPath()
-head.move(to: NSPoint(x: 374, y: y + 21)); head.line(to: NSPoint(x: 379, y: y + 4)); head.line(to: NSPoint(x: 362, y: y + 5))
-head.lineWidth = 3; head.lineCapStyle = .round; head.lineJoinStyle = .round; head.stroke()
+// Between the two icons, a link of the graph (drawEdge in apps/mac/Sources/Views/GraphView.swift):
+// dark where it leaves Hush, brighter all the way to a small plug on Applications. Drawn larger than on the graph, and touching both icons.
+let y = H - 215, start: CGFloat = 214, end: CGFloat = 418
+NSGradient(starting: NSColor(white: 1, alpha: 0.17), ending: NSColor(white: 1, alpha: 0.95))!
+    .draw(in: NSRect(x: start, y: y - 1.25, width: end - start, height: 2.5), angle: 0)
+NSColor(white: 1, alpha: 0.95).setFill()
+// the plug: the half of a pill that stands out of the card, as in the logo
+let plug = NSBezierPath()
+plug.move(to: NSPoint(x: end + 1, y: y - 10))
+plug.line(to: NSPoint(x: end + 1, y: y + 10))
+plug.appendArc(from: NSPoint(x: end - 6, y: y + 10), to: NSPoint(x: end - 6, y: y), radius: 6)
+plug.appendArc(from: NSPoint(x: end - 6, y: y - 10), to: NSPoint(x: end + 1, y: y - 10), radius: 6)
+plug.close(); plug.fill()
 
 // Footer.
 let sub: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12.5), .foregroundColor: secondary, .paragraphStyle: center]
-("Then open Hush from Applications. Encrypted investigations, shared over Tor." as NSString).draw(in: NSRect(x: 0, y: 66, width: W, height: 18), withAttributes: sub)
+("Then open Hush from Applications. Encrypted projects, shared over Tor." as NSString).draw(in: NSRect(x: 0, y: 66, width: W, height: 18), withAttributes: sub)
 let tag: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedSystemFont(ofSize: 11, weight: .medium), .foregroundColor: muted,
                                           .paragraphStyle: center]
 ("github.com/originels/hush" as NSString).draw(in: NSRect(x: 0, y: 28, width: W, height: 16), withAttributes: tag)
