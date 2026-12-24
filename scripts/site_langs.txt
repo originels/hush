@@ -1,20 +1,15 @@
 # The texts of the site, one line each: English | French | Spanish | German. Read by site_langs.py.
 # A line starting with "=" is a raw piece of the page source, replaced as is.
 en|fr|es|de
-Free, open-source research app: one encrypted .hush file holds your files, notes, links and graph, versioned like Git and shared over Tor. No account, no server.|Logiciel de recherche libre : un fichier .hush chiffré garde tes fichiers, notes, liens et graphe, versionné comme Git et partagé par Tor. Sans compte ni serveur.|App de investigación libre: un archivo .hush cifrado guarda tus archivos, notas, enlaces y grafo, versionado como Git y compartido por Tor. Sin cuenta ni servidor.|Freie Recherche-App: Eine verschlüsselte .hush-Datei hält deine Dateien, Notizen, Links und deinen Graphen, versioniert wie Git und über Tor geteilt. Ohne Konto, ohne Server.
 Your projects, sealed in one file.|Tes projets, scellés dans un seul fichier.|Tus proyectos, sellados en un solo archivo.|Deine Projekte, versiegelt in einer Datei.
-=Your projects, <em>sealed</em> in one file.|Tes projets, <em>scellés</em> dans un seul fichier.|Tus proyectos, <em>sellados</em> en un solo archivo.|Deine Projekte, <em>versiegelt</em> in einer Datei.
 Main|Principal|Principal|Hauptmenü
 Language|Langue|Idioma|Sprache
 How it works|Comment ça marche|Cómo funciona|So funktioniert’s
 Sharing|Partage|Compartir|Teilen
 Security|Sécurité|Seguridad|Sicherheit
 Download|Télécharger|Descargar|Laden
-Early release · not audited yet|Version précoce · pas encore auditée|Versión temprana · aún sin auditar|Frühe Version · noch nicht geprüft
-Hush is a free, open-source app for open-source research. One .hush file keeps your files, notes, links and graph, encrypted, versioned like Git and shared over Tor. No account, no server.|Hush est un logiciel libre de recherche en sources ouvertes. Un fichier .hush garde tes fichiers, notes, liens et graphe, chiffrés, versionnés comme Git et partagés par Tor. Sans compte ni serveur.|Hush es una app libre para la investigación en fuentes abiertas. Un archivo .hush guarda tus archivos, notas, enlaces y grafo, cifrados, versionados como Git y compartidos por Tor. Sin cuenta ni servidor.|Hush ist eine freie App für Open-Source-Recherche. Eine .hush-Datei hält deine Dateien, Notizen, Links und deinen Graphen, verschlüsselt, versioniert wie Git und über Tor geteilt. Ohne Konto, ohne Server.
 Download for Mac|Télécharger pour Mac|Descargar para Mac|Für Mac laden
 View on GitHub|Voir sur GitHub|Ver en GitHub|Auf GitHub ansehen
-macOS 15 or later · Windows and Linux coming · Apache-2.0|macOS 15 ou plus récent · Windows et Linux bientôt · Apache-2.0|macOS 15 o posterior · Windows y Linux pronto · Apache-2.0|macOS 15 oder neuer · Windows und Linux folgen · Apache-2.0
 Domain|Domaine|Dominio|Domain
 Alias|Pseudo|Alias|Pseudonym
 Custom node|Nœud personnalisé|Nodo personalizado|Eigener Knoten
@@ -23,10 +18,7 @@ Custom|Personnalisé|Personalizado|Benutzerdefiniert
 created|a créé|creó|hat erstellt
 drew|a dessiné|dibujó|hat gezeichnet
 A project graph: the alias originels linked to Nook, Tumble and Hush, a logo and a domain|Le graphe d’un projet : le pseudo originels relié à Nook, Tumble et Hush, à un logo et à un domaine|El grafo de un proyecto: el alias originels enlazado a Nook, Tumble y Hush, a un logo y a un dominio|Der Graph eines Projekts: das Pseudonym originels, verknüpft mit Nook, Tumble und Hush, einem Logo und einer Domain
-Available in ten languages|Disponible en dix langues|Disponible en diez idiomas|In zehn Sprachen verfügbar
-Inside a .hush file|Dans un fichier .hush|Dentro de un archivo .hush|In einer .hush-Datei
 It doesn't search for you. It keeps, links, tracks and protects.|Il ne cherche pas à ta place. Il range, relie, suit et protège.|No busca por ti. Guarda, enlaza, sigue y protege.|Es sucht nicht für dich. Es ordnet, verknüpft, verfolgt und schützt.
-One file per project|Un fichier par projet|Un archivo por proyecto|Eine Datei pro Projekt
 Move it, back it up, send it like any other file.|Déplace-le, sauvegarde-le, envoie-le comme n’importe quel fichier.|Muévelo, haz copia, envíalo como cualquier otro archivo.|Verschieben, sichern, verschicken wie jede andere Datei.
 Everything inside|Tout dedans|Todo dentro|Alles darin
 Files, folders, images, notes, links and entities, joined in one graph.|Fichiers, dossiers, images, notes, liens et entités, reliés dans un seul graphe.|Archivos, carpetas, imágenes, notas, enlaces y entidades, unidos en un solo grafo.|Dateien, Ordner, Bilder, Notizen, Links und Entitäten, verbunden in einem Graphen.
@@ -43,8 +35,6 @@ NOTE lead|NOTE piste|NOTA pista|NOTIZ Spur
 LINK url|LIEN url|ENLACE url|LINK URL
 marked version|version marquée|versión marcada|markierte Version
 one key per project|une clé par projet|clave por proyecto|Schlüssel je Projekt
-Sharing over Tor|Partager par Tor|Compartir por Tor|Teilen über Tor
-Work together, with no one in the middle.|Travaillez ensemble, sans personne au milieu.|Trabajen juntos, sin nadie en medio.|Zusammenarbeiten, ohne jemanden dazwischen.
 Changes travel from you to a teammate through three Tor relays|Les changements vont de toi à un coéquipier en passant par trois relais Tor|Los cambios viajan de ti a un compañero a través de tres relés de Tor|Änderungen reisen über drei Tor-Relays von dir zu einem Teammitglied
 You|Toi|Tú|Du
 Teammate|Coéquipier|Compañero|Teammitglied
@@ -53,24 +43,10 @@ one onion address per shared project|une adresse onion par projet partagé|una d
 Share one project|Partage un projet|Comparte un proyecto|Teile ein Projekt
 Only that project leaves your Mac, never the rest of your vault.|Seul ce projet quitte ton Mac, jamais le reste de ton coffre.|Solo ese proyecto sale de tu Mac, nunca el resto de tu bóveda.|Nur dieses Projekt verlässt deinen Mac, nie der Rest deines Tresors.
 Invite, then let in|Invite, puis fais entrer|Invita y deja entrar|Einladen, dann einlassen
-An invitation link puts people in a waiting room until an admin lets them in, as reader, editor or admin.|Un lien d’invitation place les gens dans une salle d’attente jusqu’à ce qu’un admin les fasse entrer, comme lecteur, rédacteur ou admin.|Un enlace de invitación deja a la gente en una sala de espera hasta que un admin la deja entrar, como lector, editor o admin.|Ein Einladungslink bringt Leute in einen Warteraum, bis ein Admin sie einlässt, als Leser, Redakteur oder Admin.
+An invitation link puts people in a waiting room until an admin lets them in, as reader, editor or admin.|Un lien d’invitation place les gens dans une salle d’attente jusqu’à ce qu’un admin les fasse entrer, comme lecteur, rédacteur ou admin.|Un enlace de invitación deja a la gente en una sala de espera hasta que un admin la deja entrar, como lector, editor o admin.|Ein Einladungslink bringt Leute in einen Warteraum, bis ein Admin sie einlässt, als Leser, Bearbeiter oder Admin.
 Off when you want|Coupé quand tu veux|Apagado cuando quieras|Aus, wann du willst
 Turn Tor off and keep working offline. Changes catch up when you turn it back on.|Coupe Tor et continue hors ligne. Les changements rattrapent leur retard quand tu le rallumes.|Apaga Tor y sigue trabajando sin conexión. Los cambios se ponen al día cuando lo vuelves a encender.|Schalte Tor aus und arbeite offline weiter. Änderungen holen auf, sobald du es wieder einschaltest.
-Built for teams that can't afford mistakes.|Fait pour les équipes qui ne peuvent pas se tromper.|Hecho para equipos que no pueden permitirse errores.|Gebaut für Teams, die sich keine Fehler leisten können.
-Everything on one graph|Tout sur un seul graphe|Todo en un solo grafo|Alles auf einem Graphen
-People, domains, places and documents are cards. Pull a link from one to another, and give it a name.|Personnes, domaines, lieux et documents sont des cartes. Tire un lien de l’une à l’autre et donne-lui un nom.|Personas, dominios, lugares y documentos son tarjetas. Tira un enlace de una a otra y ponle un nombre.|Personen, Domains, Orte und Dokumente sind Karten. Zieh eine Verbindung von einer zur anderen und gib ihr einen Namen.
-Roles and signed decisions|Rôles et décisions signées|Roles y decisiones firmadas|Rollen und signierte Entscheidungen
-Reader, editor, admin, owner. Removing someone takes two admins, and every decision is signed.|Lecteur, rédacteur, admin, propriétaire. Exclure quelqu’un demande deux admins, et chaque décision est signée.|Lector, editor, admin, propietario. Expulsar a alguien requiere dos admins, y cada decisión va firmada.|Leser, Redakteur, Admin, Eigentümer. Jemanden zu entfernen braucht zwei Admins, und jede Entscheidung ist signiert.
-A successor|Un successeur|Un sucesor|Ein Nachfolger
-If the owner goes silent for a set number of days, the project can pass to the person they named.|Si le propriétaire ne donne plus signe de vie pendant un nombre de jours choisi, le projet peut passer à la personne qu’il a désignée.|Si el propietario no da señales durante un número de días fijado, el proyecto puede pasar a la persona que nombró.|Meldet sich der Eigentümer eine festgelegte Zahl von Tagen nicht, kann das Projekt an die benannte Person übergehen.
-Three ways to unlock|Trois façons de déverrouiller|Tres formas de desbloquear|Drei Wege zum Entsperren
-A password, a key file kept on a drive, or a recovery code shared with people you trust.|Un mot de passe, un fichier clé gardé sur une clé USB, ou un code de secours partagé avec des gens de confiance.|Una contraseña, un archivo de clave guardado en una memoria, o un código de recuperación compartido con gente de confianza.|Ein Passwort, eine Schlüsseldatei auf einem Laufwerk oder ein Wiederherstellungscode, geteilt mit Menschen, denen du vertraust.
-A trash, not oblivion|Une corbeille, pas l’oubli|Una papelera, no el olvido|Ein Papierkorb, kein Vergessen
-Deleted items wait in the trash. Restore them, or empty it when you're sure.|Les éléments supprimés attendent dans la corbeille. Restaure-les, ou vide-la quand tu es sûr.|Los elementos borrados esperan en la papelera. Restáuralos, o vacíala cuando estés seguro.|Gelöschtes wartet im Papierkorb. Stelle es wieder her oder leere ihn, wenn du sicher bist.
 Ten languages|Dix langues|Diez idiomas|Zehn Sprachen
-Arabic and Persian read from right to left, and Hush mirrors itself to match.|L’arabe et le persan se lisent de droite à gauche, et Hush s’inverse pour suivre.|El árabe y el persa se leen de derecha a izquierda, y Hush se refleja para seguirlos.|Arabisch und Persisch liest man von rechts nach links, und Hush spiegelt sich passend dazu.
-Also a command line|Aussi en ligne de commande|También en línea de comandos|Auch als Kommandozeile
-Script your projects.|Automatise tes projets.|Automatiza tus proyectos.|Automatisiere deine Projekte.
 =The hush command reads and writes the same files as the app. <code>hush --help</code> lists every command.|La commande hush lit et écrit les mêmes fichiers que l’app. <code>hush --help</code> liste toutes les commandes.|El comando hush lee y escribe los mismos archivos que la app. <code>hush --help</code> lista todos los comandos.|Der Befehl hush liest und schreibt dieselben Dateien wie die App. <code>hush --help</code> listet alle Befehle.
 Before you trust it|Avant de t’y fier|Antes de confiar en él|Bevor du ihm vertraust
 Hush is young, and its cryptography has not been checked by an external audit yet. Don't give it data whose leak could put someone in danger. The file format is documented so anyone can review it.|Hush est jeune, et sa cryptographie n’a pas encore été vérifiée par un audit externe. Ne lui confie pas de données dont la fuite mettrait quelqu’un en danger. Le format du fichier est documenté pour que chacun puisse le vérifier.|Hush es joven y su criptografía aún no ha pasado una auditoría externa. No le confíes datos cuya filtración pueda poner a alguien en peligro. El formato del archivo está documentado para que cualquiera pueda revisarlo.|Hush ist jung, und seine Kryptografie wurde noch nicht extern geprüft. Gib ihm keine Daten, deren Leck jemanden in Gefahr bringen könnte. Das Dateiformat ist dokumentiert, damit jeder es prüfen kann.
@@ -81,8 +57,132 @@ Hush is for open-source research: journalism, academic work, fact-checking and h
 Get Hush|Obtenir Hush|Consigue Hush|Hush holen
 Free and open source.|Libre et gratuit.|Libre y gratuito.|Frei und quelloffen.
 Apple silicon · macOS 15+|Puce Apple · macOS 15+|Apple silicon · macOS 15+|Apple Silicon · macOS 15+
-Installer in progress|Installeur en préparation|Instalador en preparación|Installer in Arbeit
-Coming soon|Bientôt|Próximamente|Bald verfügbar
-.deb and AppImage|.deb et AppImage|.deb y AppImage|.deb und AppImage
 Or build it yourself:|Ou construis-le toi-même :|O compílalo tú mismo:|Oder bau es selbst:
 License|Licence|Licencia|Lizenz
+Hush is a free app for open-source research. Your files, notes and leads sit on one graph, in an encrypted file that remembers every version. Share it by file or over Tor.|Hush est un logiciel libre de recherche en sources ouvertes. Tes fichiers, tes notes et tes pistes tiennent sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. Partage-le par fichier ou par Tor.|Hush es una app libre para investigar en fuentes abiertas. Tus archivos, notas y pistas están en un solo grafo, dentro de un archivo cifrado que recuerda cada versión. Compártelo por archivo o por Tor.|Hush ist eine freie App für Open-Source-Recherche. Deine Dateien, Notizen und Spuren liegen auf einem Graphen, in einer verschlüsselten Datei, die sich jede Version merkt. Teile sie als Datei oder über Tor.
+Free, open-source research app: one encrypted .hush file holds your files, notes, links and graph, versioned like Git and shared over Tor. No sign-up, no server.|Logiciel de recherche libre : un fichier .hush chiffré garde tes fichiers, notes, liens et graphe, versionné comme Git et partagé par Tor. Sans inscription ni serveur.|App de investigación libre: un archivo .hush cifrado guarda tus archivos, notas, enlaces y grafo, versionado como Git y compartido por Tor. Sin registro ni servidor.|Freie Recherche-App: Eine verschlüsselte .hush-Datei hält deine Dateien, Notizen, Links und deinen Graphen, versioniert wie Git und über Tor geteilt. Ohne Anmeldung, ohne Server.
+Early release, not audited yet|Version précoce, pas encore auditée|Versión temprana, aún sin auditar|Frühe Version, noch nicht geprüft
+Try it: drag a card, then open History, Members or Tor from the sidebar.|Essaie : déplace une carte, puis ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: mueve una tarjeta y abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Zieh eine Karte und öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
+That part is waiting in the real app.|Cette partie t’attend dans la vraie app.|Esa parte te espera en la app de verdad.|Dieser Teil wartet in der echten App.
+Merged into the original.|Fusionné dans l’original.|Fusionado en el original.|Ins Original zusammengeführt.
+The app's sidebar|La barre latérale de l’app|La barra lateral de la app|Die Seitenleiste der App
+6 items · 5 links|6 éléments · 5 liens|6 elementos · 5 vínculos|6 Einträge · 5 Verbindungen
+Graph|Graphe|Grafo|Graph
+Files|Fichiers|Archivos|Dateien
+History|Historique|Historial|Verlauf
+Trash|Corbeille|Papelera|Papierkorb
+Members|Membres|Miembros|Mitglieder
+Synced|Synchronisé|Sincronizado|Synchronisiert
+Offline|Hors ligne|Sin conexión|Offline
+Research|Recherches|Investigación|Recherche
+5 versions|5 versions|5 versiones|5 Versionen
+Moved 2 cards|2 cartes déplacées|2 tarjetas movidas|2 Karten verschoben
+First draft ready|Premier brouillon prêt|Primer borrador listo|Erster Entwurf fertig
+Linked Hush to originels|Hush relié à originels|Hush vinculado a originels|Hush mit originels verbunden
+Added hush-logo.svg|Ajout de hush-logo.svg|Añadido hush-logo.svg|hush-logo.svg hinzugefügt
+New project|Nouveau projet|Nuevo proyecto|Neues Projekt
+current|actuelle|actual|aktuell
+Everything can be recovered|Tout reste récupérable|Todo se puede recuperar|Alles lässt sich wiederherstellen
+Ideas for later|Idées pour plus tard|Ideas para más tarde|Ideen für später
+Note|Note|Nota|Notiz
+Recover|Récupérer|Recuperar|Wiederherstellen
+The Trash is empty|La corbeille est vide|La papelera está vacía|Der Papierkorb ist leer
+You are owner|Tu es propriétaire|Eres propietario|Du bist Eigentümer
+Invitations|Invitations|Invitaciones|Einladungen
+Rules|Règles|Reglas|Regeln
+Decisions|Décisions|Decisiones|Entscheidungen
+Waiting room|Salle d’attente|Sala de espera|Warteraum
+Came with the link “Fact-checkers”|Par le lien « Vérificateurs »|Con el enlace «Verificadores»|Über den Link „Faktenchecker“
+Fact-checkers|Vérificateurs|Verificadores|Faktenchecker
+Refuse|Refuser|Rechazar|Ablehnen
+Let in|Laisser entrer|Dejar entrar|Hereinlassen
+you|toi|tú|du
+Tor address known · successor|Adresse Tor connue · successeur|Dirección Tor conocida · sucesor|Tor-Adresse bekannt · Nachfolger
+Tor address known|Adresse Tor connue|Dirección Tor conocida|Tor-Adresse bekannt
+Owner|Propriétaire|Propietario|Eigentümer
+Editor|Rédacteur|Editor|Bearbeiter
+Reader|Lecteur|Lector|Leser
+Reader · 1/5 used · waiting room|Lecteur · 1/5 utilisés · salle d’attente|Lector · 1/5 usados · sala de espera|Leser · 1/5 genutzt · Warteraum
+6 days left|encore 6 jours|quedan 6 días|noch 6 Tage
+Two admins to remove someone|Deux admins pour exclure|Dos admins para expulsar|Zwei Admins zum Ausschließen
+A single admin can no longer remove an editor: a second admin, or the owner, has to agree.|Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d’accord.|Un admin solo ya no puede expulsar a un editor: un segundo admin, o el propietario, debe estar de acuerdo.|Ein einzelner Admin kann keinen Bearbeiter mehr ausschließen: Ein zweiter Admin oder der Eigentümer muss zustimmen.
+Successor|Successeur|Sucesor|Nachfolger
+mika#A41C can claim the project after 90 days without word from the owner.|mika#A41C pourra réclamer le projet après 90 jours sans nouvelles du propriétaire.|mika#A41C podrá reclamar el proyecto tras 90 días sin noticias del propietario.|mika#A41C kann das Projekt beanspruchen, wenn sich der Eigentümer 90 Tage lang nicht meldet.
+lets noor in as reader|fait entrer noor comme lecteur|deja entrar a noor como lector|lässt noor als Leser herein
+names mika as successor|désigne mika comme successeur|designa a mika como sucesor|bestimmt mika als Nachfolger
+requires two admins to remove someone|exige deux admins pour exclure|exige dos admins para expulsar|verlangt zwei Admins zum Ausschließen
+lets sol in as editor|fait entrer sol comme rédacteur|deja entrar a sol como editor|lässt sol als Bearbeiter herein
+creates the project|crée le projet|crea el proyecto|erstellt das Projekt
+Up to date, 2 minutes ago.|À jour, il y a 2 minutes.|Al día, hace 2 minutos.|Aktuell, vor 2 Minuten.
+Nothing is shared with the other members.|Rien n’est partagé avec les autres membres.|No se comparte nada con los demás miembros.|Mit den anderen Mitgliedern wird nichts geteilt.
+Tor is not connected.|Tor n’est pas connecté.|Tor no está conectado.|Tor ist nicht verbunden.
+Turn off|Désactiver|Desactivar|Ausschalten
+Turn on|Activer|Activar|Einschalten
+The route over Tor|Le chemin par Tor|La ruta por Tor|Der Weg über Tor
+this Mac|ce Mac|este Mac|dieser Mac
+Finland|Finlande|Finlandia|Finnland
+Iceland|Islande|Islandia|Island
+Canada|Canada|Canadá|Kanada
+the way into Tor|l’entrée dans Tor|la entrada a Tor|der Eingang zu Tor
+rendezvous point|point de rendez-vous|punto de encuentro|Treffpunkt
+3 hidden relays|3 relais cachés|3 repetidores ocultos|3 verborgene Relais
+chosen by the other member|choisis par l’autre membre|elegidos por el otro miembro|vom anderen Mitglied gewählt
+their .onion vault|son coffre .onion|su bóveda .onion|sein .onion-Tresor
+Account|Compte|Cuenta|Konto
+Research · Encrypted|Recherches · Chiffré|Investigación · Cifrada|Recherche · Verschlüsselt
+Settings|Réglages|Ajustes|Einstellungen
+Lock|Verrouiller|Bloquear|Sperren
+Close the project|Sortir du projet|Cerrar el proyecto|Projekt schließen
+1 file · 1 KB · Space to preview|1 fichier · 1 ko · Espace pour un aperçu|1 archivo · 1 kB · Espacio para la vista previa|1 Datei · 1 kB · Leertaste für Vorschau
+1 KB|1 ko|1 kB|1 kB
+Add files|Ajouter des fichiers|Añadir archivos|Dateien hinzufügen
+Projects|Projets|Proyectos|Projekte
+Hello originels|Bonjour originels|Hola, originels|Hallo originels
+Research (encrypted) · 3 projects.|Recherches (chiffré) · 3 projets.|Investigación (cifrada) · 3 proyectos.|Recherche (verschlüsselt) · 3 Projekte.
+Add a project|Ajouter un projet|Añadir un proyecto|Projekt hinzufügen
+Your copy “Mary Celeste” has changes the original does not have.|Ta copie « Mary Celeste » a des changements que l’original n’a pas.|Tu copia «Mary Celeste» tiene cambios que el original no tiene.|Deine Kopie „Mary Celeste“ hat Änderungen, die das Original nicht hat.
+Your copy “originels” has changes the original does not have.|Ta copie « originels » a des changements que l’original n’a pas.|Tu copia «originels» tiene cambios que el original no tiene.|Deine Kopie „originels“ hat Änderungen, die das Original nicht hat.
+Merge…|Fusionner…|Fusionar…|Zusammenführen…
+My copy|Ma copie|Mi copia|Meine Kopie
+Voynich manuscript|Manuscrit de Voynich|Manuscrito Voynich|Voynich-Manuskript
+6 items · 5 links · 3 members|6 éléments · 5 liens · 3 membres|6 elementos · 5 vínculos · 3 miembros|6 Einträge · 5 Verbindungen · 3 Mitglieder
+6 items · 6 links|6 éléments · 6 liens|6 elementos · 6 vínculos|6 Einträge · 6 Verbindungen
+3 items · 2 links|3 éléments · 2 liens|3 elementos · 2 vínculos|3 Einträge · 2 Verbindungen
+Edited 2 minutes ago|Modifié il y a 2 minutes|Modificado hace 2 minutos|Geändert vor 2 Minuten
+Edited yesterday|Modifié hier|Modificado ayer|Gestern geändert
+Edited last week|Modifié la semaine dernière|Modificado la semana pasada|Letzte Woche geändert
+One file, all your projects|Un fichier, tous tes projets|Un archivo, todos tus proyectos|Eine Datei, alle deine Projekte
+Share a file, or work together live.|Partage un fichier, ou travaillez ensemble en direct.|Comparte un archivo o trabajen juntos en directo.|Teile eine Datei oder arbeitet live zusammen.
+With a file|Avec un fichier|Con un archivo|Mit einer Datei
+Pick a project and Hush writes one file with one code. Send them by two different routes.|Choisis un projet : Hush écrit un seul fichier, ouvert par un seul code. Envoie-les par deux chemins différents.|Elige un proyecto y Hush crea un solo archivo con un solo código. Envíalos por dos vías distintas.|Wähle ein Projekt, und Hush schreibt eine Datei mit einem Code. Schick beides auf zwei verschiedenen Wegen.
+The other person gets their own copy, with its history. They can change anything without touching yours.|L’autre personne reçoit sa propre copie, avec son historique. Elle peut tout changer sans toucher à la tienne.|La otra persona recibe su propia copia, con su historial. Puede cambiarlo todo sin tocar la tuya.|Die andere Person bekommt ihre eigene Kopie samt Verlauf. Sie kann alles ändern, ohne deine zu berühren.
+If they are allowed to write in the original, they merge their work back in a click.|Si elle a le droit d’écrire dans l’original, elle y fusionne son travail en un clic.|Si puede escribir en el original, fusiona su trabajo con un clic.|Darf sie ins Original schreiben, führt sie ihre Arbeit mit einem Klick wieder zusammen.
+Share saved|Partage enregistré|Archivo compartido guardado|Freigabe gespeichert
+Code|Code|Código|Code
+Hush does not keep this code. Once this window is closed, you will not see it again.|Hush ne garde pas ce code. Une fois cette fenêtre fermée, tu ne le reverras plus.|Hush no guarda este código. Cuando cierres esta ventana, no volverás a verlo.|Hush bewahrt diesen Code nicht auf. Sobald dieses Fenster zu ist, siehst du ihn nicht mehr.
+Over Tor|Par Tor|Por Tor|Über Tor
+Everyone works on the same project. Changes go straight from one Mac to the other, with no server in the middle.|Tout le monde travaille sur le même projet. Les changements passent d’un Mac à l’autre, sans serveur au milieu.|Todos trabajan en el mismo proyecto. Los cambios pasan de un Mac a otro, sin servidor en medio.|Alle arbeiten am selben Projekt. Änderungen gehen von einem Mac zum anderen, ohne Server dazwischen.
+What you find once inside.|Ce que tu trouves une fois dedans.|Lo que encuentras al entrar.|Was dich drinnen erwartet.
+Your account|Ton compte|Tu cuenta|Dein Konto
+A username and a picture, kept on this Mac. No email, no password, no server.|Un pseudo et une photo, gardés sur ce Mac. Ni e-mail, ni mot de passe, ni serveur.|Un alias y una foto, guardados en este Mac. Sin correo, sin contraseña, sin servidor.|Ein Pseudonym und ein Bild, auf diesem Mac gespeichert. Keine E-Mail, kein Passwort, kein Server.
+Backups|Sauvegardes|Copias de seguridad|Sicherungen
+Save your projects to one file. On a new Mac, it gives you back your place in each of them.|Enregistre tes projets dans un seul fichier. Sur un nouveau Mac, il te rend ta place dans chacun.|Guarda tus proyectos en un solo archivo. En un Mac nuevo, te devuelve tu lugar en cada uno.|Sichere deine Projekte in einer Datei. Auf einem neuen Mac gibt sie dir deinen Platz in jedem zurück.
+Roles|Rôles|Roles|Rollen
+Reader, editor, admin, owner. A switch makes two admins agree before an editor is removed.|Lecteur, rédacteur, admin, propriétaire. Un réglage impose l’accord de deux admins pour exclure un rédacteur.|Lector, editor, admin, propietario. Un ajuste exige el acuerdo de dos admins para expulsar a un editor.|Leser, Bearbeiter, Admin, Eigentümer. Auf Wunsch müssen zwei Admins zustimmen, bevor ein Bearbeiter ausgeschlossen wird.
+Letting someone in, changing a role, removing someone: each decision is signed and stays in the list.|Faire entrer quelqu’un, changer un rôle, exclure : chaque décision est signée et reste dans la liste.|Dejar entrar a alguien, cambiar un rol, expulsar: cada decisión va firmada y queda en la lista.|Jemanden hereinlassen, eine Rolle ändern, jemanden ausschließen: Jede Entscheidung ist signiert und bleibt in der Liste.
+If the owner goes silent for as long as they chose, the person they named can claim the project.|Si le propriétaire ne donne plus de nouvelles pendant la durée qu’il a choisie, la personne désignée peut réclamer le projet.|Si el propietario no da noticias durante el plazo que eligió, la persona designada puede reclamar el proyecto.|Meldet sich der Eigentümer so lange nicht, wie er festgelegt hat, kann die benannte Person das Projekt beanspruchen.
+A deleted card waits in the trash. One click puts it back.|Une carte supprimée attend dans la corbeille. Un clic la remet en place.|Una tarjeta borrada espera en la papelera. Un clic la devuelve a su sitio.|Eine gelöschte Karte wartet im Papierkorb. Ein Klick bringt sie zurück.
+Unlocking|Déverrouillage|Desbloqueo|Entsperren
+A password. The command line can add a key file, or a recovery code in three pieces where two are enough.|Un mot de passe. La ligne de commande peut ajouter un fichier clé, ou un code de secours en trois morceaux dont deux suffisent.|Una contraseña. La línea de comandos puede añadir un archivo de clave, o un código de recuperación en tres partes de las que bastan dos.|Ein Passwort. Die Kommandozeile kann eine Schlüsseldatei hinzufügen oder einen Wiederherstellungscode aus drei Teilen, von denen zwei genügen.
+English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. The window turns around for Arabic and Persian.|English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. La fenêtre s’inverse pour l’arabe et le persan.|English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. La ventana se invierte para el árabe y el persa.|English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. Für Arabisch und Persisch spiegelt sich das Fenster.
+Also from the command line.|Aussi en ligne de commande.|También desde la línea de comandos.|Auch über die Kommandozeile.
+After the Mac version|Après la version Mac|Después de la versión para Mac|Nach der Mac-Version
+Not yet|Pas encore|Todavía no|Noch nicht
+Try it: open History, Members or Tor from the sidebar.|Essaie : ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
+macOS 15 or later|macOS 15 ou plus récent|macOS 15 o posterior|macOS 15 oder neuer
+Windows later|Windows plus tard|Windows más adelante|Windows später
+Linux later|Linux plus tard|Linux más adelante|Linux später
+Copy|Copier|Copiar|Kopieren
+Copied|Copié|Copiado|Kopiert
+=data-one="download" data-many="downloads"|data-one="téléchargement" data-many="téléchargements"|data-one="descarga" data-many="descargas"|data-one="Download" data-many="Downloads"
+=data-one="star" data-many="stars"|data-one="étoile" data-many="étoiles"|data-one="estrella" data-many="estrellas"|data-one="Stern" data-many="Sterne"
