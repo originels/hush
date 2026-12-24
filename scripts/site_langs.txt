@@ -129,7 +129,9 @@ After the Mac version|Après la version Mac|Después de la versión para Mac|Nac
 Not yet|Pas encore|Todavía no|Noch nicht
 Try it: open History, Members or Tor from the sidebar.|Essaie : ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
 macOS 15 or later|macOS 15 ou plus récent|macOS 15 o posterior|macOS 15 oder neuer
-Windows later|Windows plus tard|Windows más adelante|Windows später
+Windows in testing|Windows en test|Windows en pruebas|Windows im Test
+Opens and edits, no Tor yet|Ouvre et modifie, pas encore Tor|Abre y modifica, aún sin Tor|Öffnet und bearbeitet, ohne Tor
+In testing, no download yet|En test, pas encore à télécharger|En pruebas, aún sin descarga|Im Test, noch kein Download
 Linux later|Linux plus tard|Linux más adelante|Linux später
 Copy|Copier|Copiar|Kopieren
 Copied|Copié|Copiado|Kopiert
