@@ -6,7 +6,7 @@
 mod frame;
 mod system;
 
-use hush_view::{copies, web_address, Device, Fail, KdfParams, Pick, Session, Step};
+use hush_view::{copies, web_address, Decision, Device, Fail, KdfParams, LinkOptions, Manual, Pick, Session, Step, Tor};
 use serde_json::Value;
 use tauri::{ipc::Response, AppHandle, DragDropEvent, Manager, RunEvent, State, WebviewEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -223,6 +223,58 @@ fn change(session: State<'_, Session>, inv: Uuid, steps: Vec<Step>) -> Result<Va
 }
 
 #[tauri::command(async)]
+fn members(session: State<'_, Session>, inv: Uuid) -> Result<Value, Fail> {
+    session.members(inv)
+}
+
+#[tauri::command(async)]
+fn decide(session: State<'_, Session>, inv: Uuid, what: Decision) -> Result<Value, Fail> {
+    session.decide(inv, what)
+}
+
+#[tauri::command(async)]
+fn member_photo(session: State<'_, Session>, inv: Uuid, key: String) -> Result<Response, Fail> {
+    session.member_photo(inv, &key).map(Response::new)
+}
+
+#[tauri::command(async)]
+fn create_link(session: State<'_, Session>, inv: Uuid, options: LinkOptions) -> Result<Value, Fail> {
+    session.create_link(inv, options)
+}
+
+#[tauri::command(async)]
+fn manual(session: State<'_, Session>, inv: Uuid, what: Manual) -> Result<Value, Fail> {
+    session.manual(inv, what)
+}
+
+#[tauri::command(async)]
+fn sync_info(session: State<'_, Session>, inv: Option<Uuid>) -> Result<Value, Fail> {
+    session.sync_info(inv)
+}
+
+#[tauri::command(async)]
+fn tor(session: State<'_, Session>, way: Tor) -> Result<(), Fail> {
+    session.tor(way)
+}
+
+/// For what waits on other members through Tor, up to a minute: on a thread made for that. Tor runs its
+/// own tasks, which cannot be waited for from the app's.
+async fn waiting(app: AppHandle, f: impl FnOnce(&Session) -> Result<Value, Fail> + Send + 'static) -> Result<Value, Fail> {
+    let r = tauri::async_runtime::spawn_blocking(move || f(&app.state::<Session>())).await;
+    r.unwrap_or_else(|_| Err(Fail { code: "network", message: "hors ligne pour l'instant".into() }))
+}
+
+#[tauri::command]
+async fn sync(app: AppHandle, inv: Uuid) -> Result<Value, Fail> {
+    waiting(app, move |s| s.sync(inv)).await
+}
+
+#[tauri::command]
+async fn join(app: AppHandle, code: String, password: Option<String>) -> Result<Value, Fail> {
+    waiting(app, move |s| s.join(&code, password)).await
+}
+
+#[tauri::command(async)]
 fn unsaved(session: State<'_, Session>) -> bool {
     session.unsaved()
 }
@@ -239,7 +291,8 @@ fn main() {
         .manage(Session::new(Device::standard().expect("no folder for this user")))
         .invoke_handler(tauri::generate_handler![
             pick, pick_files, place, given, info, open, project, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
-            rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, unsaved, close, frame::frame, frame::maximize_at
+            rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, members, decide, member_photo, create_link, manual, sync_info, tor,
+            sync, join, unsaved, close, frame::frame, frame::maximize_at
         ])
         .setup(|app| Ok(frame::open(app)?))
         // files dropped on the window: the page says where they go

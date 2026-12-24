@@ -104,6 +104,15 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "diff" => s.diff(id("inv"), &text("from").unwrap_or_default())?,
         "item_history" => s.item_history(id("inv"), id("item"))?,
         "value_history" => s.value_history(id("inv"), id("item"), text("name"))?,
+        "members" => s.members(id("inv"))?,
+        "decide" => s.decide(id("inv"), serde_json::from_value(a["what"].clone())?)?,
+        "member_photo" => return Ok((s.member_photo(id("inv"), &text("key").unwrap_or_default())?, "application/octet-stream")),
+        "create_link" => s.create_link(id("inv"), serde_json::from_value(a["options"].clone())?)?,
+        "manual" => s.manual(id("inv"), serde_json::from_value(a["what"].clone())?)?,
+        "sync_info" => s.sync_info(serde_json::from_value(a["inv"].clone())?)?,
+        "tor" => json!(s.tor(serde_json::from_value(a["way"].clone())?)?),
+        "sync" => s.sync(id("inv"))?,
+        "join" => s.join(&text("code").unwrap_or_default(), text("password"))?,
         "picture" => return Ok((s.picture(id("inv"), id("item"))?, "application/octet-stream")),
         _ => {
             s.close();
@@ -167,16 +176,21 @@ fn listen(port: u16, owner: bool) {
     first.open(path.to_str().unwrap(), Some(demo::PASSWORD.into()), None, None).unwrap();
     demo::clash(&first, &path, &made);
     first.close();
+    if owner {
+        demo::people(&path, device.clone(), made.project);
+    }
     let vault = path.to_str().unwrap().to_string();
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
     let s = Session::new(device);
     let l = TcpListener::bind(("127.0.0.1", port)).unwrap();
     println!("http://127.0.0.1:{port}  ·  {}  ·  Sauvegarde.hush: {}  ·  Partage.hush: {code}", demo::PASSWORD, demo::BACKUP);
-    for c in l.incoming().flatten() {
-        if let Err(e) = answer(c, &s, &vault, &ui) {
-            eprintln!("{e}");
+    // some answers wait on Tor for a minute: the others do not wait for them
+    std::thread::scope(|t| {
+        for c in l.incoming().flatten() {
+            let (s, vault, ui) = (&s, &vault, &ui);
+            t.spawn(move || answer(c, s, vault, ui).unwrap_or_else(|e| eprintln!("{e}")));
         }
-    }
+    });
 }
 
 fn main() {

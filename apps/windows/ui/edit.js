@@ -39,6 +39,8 @@ async function signed() {
   if (!d.writable) toast(NOT_YOURS);
   return d.writable;
 }
+/** Something came from a member: undoing one's own changes would take theirs away. */
+function forgetSteps() { undos = []; redos = []; }
 /** Does the steps as one version. Gives the new cards, or null when it did not work.
  *  `steps` may be a function, asked once the changes before this one are done. */
 async function change(steps, way = "new") {
@@ -49,16 +51,17 @@ async function change(steps, way = "new") {
   const run = pending.then(async () => {
     let d = null;
     try {
-      const before = head;
+      let before = head;
       d = await invoke("change", { inv, steps: typeof steps === "function" ? steps() : steps });
       if (current !== inv) return null;
+      if (d.before !== before) { forgetSteps(); before = d.before; way = d.failed ? "" : "new"; }
       if (d.head !== before) {
         if (way === "new") { undos = [...undos.slice(-99), before]; redos = []; }
         if (way === "undo") { undos.pop(); redos.push(before); }
         if (way === "redo") { redos.pop(); undos.push(before); }
       }
       taken(d);
-      if (d.failed) toast(wrong(d.failed));
+      if (d.failed) toast(d.failed.code === "moved" ? tr("Un membre vient de modifier ce projet.") : wrong(d.failed));
       return d.failed ? null : d.added;
     } catch (e) {
       if (current === inv) toast(e?.code === "refused" ? NOT_YOURS : wrong(e));
@@ -81,14 +84,16 @@ async function refresh(inv, state) {
   try {
     const d = await invoke("project", { inv });
     if (current !== inv || waiting) return;
+    if (d.head !== head) forgetSteps();
     taken(d);
     settle(d);
+    readCrew();
     status(!d.writable ? "reading" : await invoke("unsaved") ? "failed" : "saved");
   } catch { if (current === inv && state) status(state); }
 }
 const step = way => change(() => {
   const to = (way === "undo" ? undos : redos).at(-1);
-  return to ? [{ op: "restore", version: to }] : [];
+  return to ? [{ op: "restore", version: to, from: head }] : [];
 }, way);
 
 // ── Windows ──

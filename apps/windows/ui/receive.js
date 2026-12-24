@@ -11,6 +11,7 @@ function came(r) {
   if (r.outcome === "new") return tr("Nouveau projet, %lld éléments", r.added);
   if (r.outcome === "up_to_date") return tr("Déjà à jour : rien de nouveau");
   if (r.outcome === "merged") return counts ? tr("Fusionnée avec ta version : %@", counts) : tr("Fusionnée avec ta version");
+  if (r.outcome === "held") return counts ? tr("À récupérer : %@", counts) : tr("Des changements à récupérer");
   return counts ? tr("Mise à jour : %@", counts) : tr("Mise à jour");
 }
 function placed(r) {

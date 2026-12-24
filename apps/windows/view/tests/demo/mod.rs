@@ -1,8 +1,10 @@
 //! A vault to try the app with, on public things only. Used by the tests and by `examples/serve`.
 
+use std::net::{TcpListener, TcpStream};
 use std::path::Path;
+use std::sync::Mutex;
 
-use hush_core::{Credentials, CreateOptions, Device, Field, KdfParams, NewItem, Unlock, Vault};
+use hush_core::{parse_invite, serve_peer_at, sync_with, Ask, Credentials, CreateOptions, Device, Door, Field, KdfParams, LinkOptions, NewItem, Received, Role, Unlock, Vault};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -125,6 +127,53 @@ pub fn clash(here: &hush_view::Session, vault: &Path, demo: &Demo) {
     change(here, "À vérifier encore", "La date reste à trouver.", "Paris");
     let got = here.receive(other.to_str().unwrap(), BACKUP_LONG, serde_json::from_value(json!([{ "investigation": p, "update": p }])).unwrap()).unwrap();
     assert_eq!(got[0]["conflicts"], 1, "{got}");
+}
+
+/// Two vaults meet as they would through Tor, over this computer's own network.
+#[allow(dead_code)]
+pub fn meet(client: &Mutex<Vault>, server: &Mutex<Vault>, ask: Ask, door: Door) -> hush_core::Result<Option<Received>> {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let c = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+    let (s, _) = l.accept().unwrap();
+    std::thread::scope(|t| {
+        t.spawn(move || drop(serve_peer_at(server, s, door)));
+        sync_with(client, c, ask)
+    })
+}
+
+#[allow(dead_code)]
+pub fn visitor(path: &Path, name: &str) -> Mutex<Vault> {
+    let device = Device::memory();
+    device.create_account(name).unwrap();
+    let o = CreateOptions { name: name.into(), credentials: None, kdf: KdfParams::insecure_fast(), author: name.into() };
+    let mut v = Vault::create_on(path, o, device).unwrap();
+    v.set_sync_enabled(true).unwrap();
+    Mutex::new(v)
+}
+
+/// The token of an invitation, made without Tor.
+#[allow(dead_code)]
+pub fn invitation(v: &Mutex<Vault>, inv: Uuid, o: LinkOptions) -> Ask {
+    let mut v = v.lock().unwrap();
+    let id = v.create_link(inv, o).unwrap();
+    let code = v.links(inv).into_iter().find(|l| l.id == id).unwrap().code.unwrap();
+    Ask::Join(parse_invite(&code).unwrap().1)
+}
+
+/// « hibou » writes in the project, « loutre » reads it, « sol » waits to be let in.
+#[allow(dead_code)]
+pub fn people(vault: &Path, device: Device, inv: Uuid) {
+    let mut v = Vault::open_on(vault, Unlock::Credentials(Credentials::password(PASSWORD)), "", device).unwrap();
+    v.set_sync_enabled(true).unwrap();
+    let v = Mutex::new(v);
+    let link = |name: &str, role, waiting_room| LinkOptions { name: name.into(), role, waiting_room, ..Default::default() };
+    let door = Door::Investigation(inv);
+    for (name, o) in [("hibou", link("Pour hibou", Role::Writer, false)), ("loutre", link("Relecture", Role::Reader, false)), ("sol", link("Sur le salon", Role::Writer, true))] {
+        let ask = invitation(&v, inv, o);
+        let got = meet(&visitor(&vault.with_file_name(format!("{name}.hush")), name), &v, ask, door);
+        assert_eq!(got.is_ok(), name != "sol", "{name}: {:?}", got.err());
+    }
+    v.lock().unwrap().save().unwrap();
 }
 
 #[allow(dead_code)]

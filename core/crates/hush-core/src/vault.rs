@@ -37,7 +37,7 @@ pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_wi
 pub use manual::{Incoming, ManualStatus, Stage};
 pub use copy::CopyInfo;
 pub use share::{normalize_code, Offer, OfferedCopy, Outcome, Pick, Received};
-pub use sign::{fingerprint, handle, onion_address, IdentityInfo, Trust};
+pub use sign::{fingerprint, handle, long_fingerprint, onion_address, IdentityInfo, Trust};
 
 const CHUNK_SIZE: usize = 1 << 20;
 const PAD: usize = 4096;

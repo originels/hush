@@ -116,6 +116,7 @@ function settings(first) {
       row(vault.encrypted ? "lock" : "unlock", vault.encrypted ? tr("Chiffré") : tr("Non chiffré"),
         vault.encrypted ? tr("XChaCha20-Poly1305 · Argon2id %lld Mio, %lld passes · fichier clé : %@", h.kdf_mem_kib / 1024 | 0, h.kdf_passes, h.keyfile ? tr("oui") : tr("non")) : tr("Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire."),
         vault.encrypted ? open : "", changed ? el("small", "green", tr("Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak.")) : "", f),
+      row("sync", tr("Synchronisation par Tor"), tr("Entre les membres de tes projets, d'ordinateur à ordinateur et sans serveur."), switched(!!net?.enabled, tr("Synchronisation par Tor"), async on => { await setTor(on); if (d.isConnected) draw(); })),
       row("disk", tr("Sauvegarde"), tr("Tous les projets du coffre dans un fichier, avec ta place dans chacun."), shelf.length ? action(tr("Sauvegarder…"), "", () => pending.then(() => pack("backup", null))) : ""))];
   }
 

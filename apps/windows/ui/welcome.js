@@ -97,7 +97,9 @@ function entered(v) {
   const i = arriving;
   arriving = null;
   starting = false;
+  forgetNet();
   home(v);
+  tick();
   // no password stays in the page
   $("welcome").replaceChildren();
   if (i) receive(i);
@@ -183,6 +185,7 @@ async function lock() {
   await pending;
   if (await invoke("unsaved") && !await ask(tr("Des changements ne sont pas enregistrés"), tr("Ils seront perdus si tu continues."), tr("Verrouiller"))) return;
   if (current) leave();
+  forgetNet();
   await invoke("close");
   $("home").replaceChildren();
   $("side").replaceChildren();

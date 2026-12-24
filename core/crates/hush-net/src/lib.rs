@@ -109,6 +109,8 @@ struct Inner {
     routes: Mutex<Vec<Route>>,
     /// The last round trip through three relays; none when it could not be timed.
     latency: Mutex<Option<Duration>>,
+    /// True once Tor is being left: calls under way give up.
+    stopped: tokio::sync::watch::Sender<bool>,
 }
 
 /// Tor for one open vault. Dropping it leaves the network.
@@ -137,6 +139,7 @@ impl Net {
             events: Mutex::new(vec![]),
             routes: Mutex::new(vec![]),
             latency: Mutex::new(None),
+            stopped: tokio::sync::watch::Sender::new(false),
         });
         let (i, state, cache) = (inner.clone(), dir.path().join("state"), dir.path().join("cache"));
         rt.spawn(async move {
@@ -162,6 +165,15 @@ impl Net {
                 Status::Starting => std::thread::sleep(Duration::from_millis(200)),
             }
         }
+    }
+
+    /// Leaves the network now: a call waiting on another member gives up, without waiting for its time
+    /// limit. Needed before dropping when another thread may still be in [`Net::sync`] or [`Net::join_with`].
+    pub fn stop(&self) {
+        self.inner.stopped.send_replace(true);
+        *self.inner.status.lock().unwrap() = Status::Failed { message: OFFLINE.into() };
+        self.inner.services.lock().unwrap().clear();
+        self.inner.client.lock().unwrap().take();
     }
 
     /// What other members did while connected to us, since the last call.
@@ -218,6 +230,9 @@ impl Net {
         let peers = self.inner.vault.lock().map_err(|_| "coffre indisponible")?.peers(inv).map_err(|e| e.to_string())?;
         let mut out = Vec::new();
         for (name, address) in peers {
+            if *self.inner.stopped.borrow() {
+                return Err(OFFLINE.into());
+            }
             let r = self.block_on(session(self.inner.clone(), Some(name.clone()), address, Ask::Investigation(inv), None))
                 .map_err(Fault::message);
             out.push(match r {
@@ -228,8 +243,16 @@ impl Net {
         Ok(out)
     }
 
-    fn block_on<T>(&self, f: impl std::future::Future<Output = T>) -> T {
-        self.rt.as_ref().unwrap().block_on(f)
+    /// Runs a session with another vault, until it ends or [`Net::stop`].
+    fn block_on<T>(&self, f: impl std::future::Future<Output = Result<T, Fault>>) -> Result<T, Fault> {
+        let mut stopped = self.inner.stopped.subscribe();
+        self.rt.as_ref().unwrap().block_on(async {
+            let stop = std::pin::pin!(async { drop(stopped.wait_for(|s| *s).await) });
+            match futures::future::select(std::pin::pin!(f), stop).await {
+                futures::future::Either::Left((r, _)) => r,
+                futures::future::Either::Right(_) => Err(Fault::Other(OFFLINE.into())),
+            }
+        })
     }
 }
 

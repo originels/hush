@@ -16,7 +16,7 @@ function home(now, stay = false) {
   const n = shelf.length, kind = now.encrypted ? tr("chiffré") : tr("non chiffré");
   const gear = tool("gear", tr("Réglages"), () => settings()), lock_ = tool("lock", tr("Verrouiller"), lock);
   const add = push("plus", tr("Ajouter un projet"), "main", () => {
-    const r = add.getBoundingClientRect(), m = menu(r.right, r.bottom + 6, [[["pencil", tr("Nouveau projet"), startProject], ["folder.plus", tr("Avec un fichier…"), addFromFile]]]);
+    const r = add.getBoundingClientRect(), m = menu(r.right, r.bottom + 6, [[["pencil", tr("Nouveau projet"), startProject], ["folder.plus", tr("Avec un fichier ou une invitation…"), addFromFile]]]);
     m.style.left = r.right - m.offsetWidth + "px";
   });
   gear.classList.add("button");
@@ -77,7 +77,7 @@ function projectTile(p) {
 function addFromFile() {
   const box = el("button", "drop", icon("folder.plus", 22), el("strong", "", tr("Choisir un fichier…")), el("small", "soft", tr("Un partage ou ta sauvegarde (.hush). Tu peux aussi le glisser ici.")));
   box.onclick = async () => { const p = await invoke("pick", { keyfile: false }); if (p) { d.close(); fromFile(p); } };
-  const d = sheet("small from-file", () => {}, el("header", "", el("h2", "", tr("Ajouter un projet")), closer(() => d.close())), box);
+  const d = sheet("small from-file", () => {}, el("header", "", el("h2", "", tr("Ajouter un projet")), closer(() => d.close())), box, invitation(() => d, on => { box.hidden = on; }));
 }
 /** Projects from a backup or a share, into the open vault. */
 async function fromFile(p) {

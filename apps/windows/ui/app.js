@@ -25,7 +25,7 @@ const lang = (() => {
 const texts = DATA.lang[lang] || {}, plural = new Intl.PluralRules(lang);
 function tr(key, ...args) {
   let t = texts[key] ?? key;
-  if (typeof t === "object") t = t[plural.select(args[0])] ?? t.other;
+  if (typeof t === "object") t = t[plural.select(args.find(a => typeof a === "number") ?? 0)] ?? t.other;
   let i = 0;
   return t.replace(/%(?:(\d)\$)?(?:lld|@)/g, (_, n) => { const a = args[n ? n - 1 : i++]; return typeof a === "number" ? a.toLocaleString(lang) : a; });
 }
@@ -384,6 +384,7 @@ async function project(p) {
     turn("graph");
     begin(d);
     paint(d);
+    readCrew();
     board.focus();
     fit();
   } catch (e) {
@@ -399,6 +400,7 @@ function paint(d) {
   versions = d.versions;
   marks_ = d.tags ?? {};
   clashes = d.conflicts;
+  hand = d.manual;
   tree = read(d.tree);
   // the file keeps the arrows of a card in the trash, for when it comes back
   tree.links = tree.links.filter(l => byId(l.from) && byId(l.to));
@@ -427,6 +429,7 @@ function leave() {
   picked.clear();
   pickedMarks.clear();
   forgetAround();
+  forgetCrew();
   items = []; cards = []; trash = [];
   for (const id of ["cards", "behind", "front", "names", "links", "details"]) $(id).replaceChildren();
 }

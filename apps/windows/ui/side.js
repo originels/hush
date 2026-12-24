@@ -52,8 +52,9 @@ function drawSide() {
   page_.style.setProperty("--r", r + "px");
   side.dataset.side = sideNow();
   side.classList.toggle("open", memory.get("sidebarPinned", false) || !!panel || side.matches(".hover"));
-  const row = (symbol, text, act, on, count) => {
-    const b = el("button", on ? "on" : "", icon(symbol, 16), el("span", "", text), count ? el("small", "", count.toLocaleString(lang)) : "");
+  /** `count`: a number, or a few words. `alert`: something there waits for an answer. */
+  const row = (symbol, text, act, on, count, alert) => {
+    const b = el("button", on ? "on" : "", typeof symbol === "string" ? icon(symbol, 16) : symbol, alert ? el("i", "dot") : "", el("span", "", text), count ? el("small", "", count.toLocaleString(lang)) : "");
     b.title = text;
     b.setAttribute("aria-current", !!on);
     b.onclick = act;
@@ -65,11 +66,17 @@ function drawSide() {
   who.onclick = () => openPanel("account");
   const bin = row("trash", tr("Corbeille"), () => openPanel("trash"), false, trash.length);
   bin.classList.toggle("lit", panel === "trash");
-  const before = row("clock", tr("Historique"), () => openPanel("history"), false, versions);
+  // by hand, what waits is said instead: drafts, to send, to take in
+  const m = byHandNow(), comes = m ? sum(m.incoming, i => i.versions.length) : 0, waits_ = m ? [m.pending && m.pending.toLocaleString(lang), m.to_send.length && "↑" + m.to_send.length, comes && "↓" + comes].filter(Boolean).join("  ") : "";
+  const before = row("clock", tr("Historique"), () => openPanel("history"), false, waits_ || versions, comes > 0);
   before.classList.toggle("lit", panel === "history");
+  const crew_ = row("person.2", tr("Membres"), () => openPanel("members"), false, crew?.view.members.filter(isIn).length ?? 0, crewWaits());
+  crew_.classList.toggle("lit", panel === "members");
+  const phase = netPhase(), tor = row(onion(16, phase), netTitle(phase), () => openPanel("tor"), false, netNote(phase));
+  tor.classList.toggle("lit", panel === "tor");
   const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
-    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, el("hr"), who);
+    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, crew_, el("hr"), tor, who);
   if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
 }
 // opens under the pointer, not when it only goes by
@@ -108,17 +115,27 @@ function closePanel() {
   return true;
 }
 function drawPanel() {
-  const box = $("panel");
+  const box = $("panel"), again = !box.hidden && box.classList.contains(panel), at = document.activeElement;
+  // drawn again: the same button keeps the focus, a box being written its text and its cursor, a list its place
+  const spots = "button, input, select", held = again && box.contains(at) ? { keep: at.dataset.keep, n: [...box.querySelectorAll(spots)].indexOf(at), from: at.selectionStart, to: at.selectionEnd } : null, down = again ? box.querySelector(".list")?.scrollTop : 0;
   box.className = `float ${panel}`;
-  box.replaceChildren(...{ account: accountPanel, history: historyPanel, trash: trashPanel }[panel]());
+  box.replaceChildren(...{ account: accountPanel, history: historyPanel, trash: trashPanel, members: membersPanel, tor: torPanel }[panel]());
   box.dataset.side = sideNow();
   box.hidden = false;
+  if (down) box.querySelector(".list").scrollTop = down;
+  if (held) {
+    const e = held.keep ? box.querySelector(`[data-keep="${held.keep}"]`) : box.querySelectorAll(spots)[held.n];
+    e?.focus({ preventScroll: true, focusVisible: false });
+    if (held.keep) e?.setSelectionRange(held.from, held.to);
+  }
   // its foot is level with the bar's
   placePanel();
 }
 /** Level with the bottom of the sidebar, or lower when the panel is too tall to stand there. */
 function placePanel() {
-  const box = $("panel"), under = innerHeight - side.getBoundingClientRect().bottom;
+  const box = $("panel"), foot = side.getBoundingClientRect().bottom, under = innerHeight - foot;
+  // always as tall, its tabs stay under the pointer; below the graph's tools when there is room
+  box.style.height = panel === "members" ? Math.max(380, Math.min(500, foot - 66)) + "px" : "";
   box.style.bottom = Math.max(10, Math.min(under, innerHeight - 44 - box.offsetHeight)) + "px";
 }
 addEventListener("pointerdown", e => { if (panel && !e.target.closest("#panel, #side, #menu, dialog, #toast")) closePanel(); }, true);

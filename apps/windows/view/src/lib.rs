@@ -2,15 +2,19 @@
 //! at once, signed with this device's account, like on the Mac.
 
 pub mod copies;
+mod members;
+mod net;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use copies::Copies;
 use hush_core::strength::{estimate, Strength};
 use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, Field, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
-pub use hush_core::{Device, KdfParams, Pick};
+pub use hush_core::{Device, KdfParams, LinkOptions, Pick};
+pub use members::{Decision, Manual};
+pub use net::Tor;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -153,7 +157,12 @@ pub enum Step {
     BoardPut { elements: Vec<Value> },
     BoardRemove { ids: Vec<String> },
     /// Back to an earlier version, as a new one: how undoing works.
-    Restore { version: String },
+    /// `from`: the version seen when asking; refused if a member sent something since, which this would undo.
+    Restore {
+        version: String,
+        #[serde(default)]
+        from: Option<String>,
+    },
     /// A name on a version, to find it again.
     Tag { name: String, version: String },
     /// Two people changed the same thing: keep what is here, or take the other one.
@@ -163,13 +172,16 @@ pub enum Step {
 /// The vault on screen, one at a time, and the account that signs what is changed.
 pub struct Session {
     device: Device,
-    vault: Mutex<Option<Vault>>,
+    /// Tor answers members with the same vault, hence its own lock.
+    vault: Mutex<Option<Arc<Mutex<Vault>>>>,
+    /// Tor, while it runs. Always locked before `vault`.
+    net: Mutex<Option<Arc<hush_net::Net>>>,
     copies: Mutex<Option<Copies>>,
 }
 
 impl Session {
     pub fn new(device: Device) -> Self {
-        Self { device, vault: Mutex::default(), copies: Mutex::default() }
+        Self { device, vault: Mutex::default(), net: Mutex::default(), copies: Mutex::default() }
     }
 
     /// The account of this device. None: nothing can be changed before one is made.
@@ -195,9 +207,10 @@ impl Session {
 
     /// `pieces`: of the recovery code, in the place of the password.
     pub fn open(&self, path: &str, password: Option<String>, keyfile: Option<String>, pieces: Option<Vec<String>>) -> R<Value> {
+        let mut net = self.net();
         let mut held = self.held();
         // the file of the vault on screen is let go first: it may be the same one
-        *held = None;
+        let_go(&mut net, &mut held);
         // a share or a backup is not opened like a vault: its projects are added to one
         if header(Path::new(path))?.purpose != "vault" {
             return Err(Fail::new("not_a_vault", "ce fichier n'est pas un coffre"));
@@ -212,7 +225,8 @@ impl Session {
             // working in it would leave the only copy open to changes
             return Err(Fail::new("not_a_vault", "ce fichier n'est pas un coffre"));
         }
-        Ok(list(held.insert(v)))
+        let mut v = lock(held.insert(Arc::new(Mutex::new(v))))?;
+        Ok(list(&mut v))
     }
 
     /// A new vault, opened at once. No password: compressed and versioned, but anyone can read it.
@@ -221,11 +235,12 @@ impl Session {
         if password.as_ref().is_some_and(|p| p.is_empty()) {
             return Err(Error::Invalid("mot de passe vide".into()).into());
         }
+        let mut net = self.net();
         let mut held = self.held();
-        *held = None;
+        let_go(&mut net, &mut held);
         let o = CreateOptions { name: name.into(), credentials: password.map(|p| credentials(p, None)).transpose()?, kdf, author: me.identity.name };
-        let v = held.insert(Vault::create_on(Path::new(path), o, self.device.clone())?);
-        Ok(list(v))
+        let mut v = lock(held.insert(Arc::new(Mutex::new(Vault::create_on(Path::new(path), o, self.device.clone())?))))?;
+        Ok(list(&mut v))
     }
 
     /// One's name, the same key and past.
@@ -253,8 +268,8 @@ impl Session {
     }
 
     fn account_changed(&self) -> R<Value> {
-        if let Some(v) = self.held().as_mut() {
-            v.reload_account()?;
+        if self.held().is_some() {
+            self.with(|v| Ok(v.reload_account()?))?;
         }
         self.account()
     }
@@ -409,6 +424,7 @@ impl Session {
             if !writable(v, inv)? {
                 return Err(Fail::new("refused", "tu ne peux pas modifier ce projet"));
             }
+            let before = v.history(inv)?.first().map(|h| h.id);
             let mut added = Vec::new();
             let mut done = Ok(());
             for s in steps {
@@ -420,6 +436,8 @@ impl Session {
             let saved = v.save().map_err(Fail::from);
             let mut out = state(v, inv, true)?;
             out["added"] = json!(added);
+            // what a member sent meanwhile is in it
+            out["before"] = json!(before);
             out["unsaved"] = json!(saved.is_err() || v.is_dirty());
             out["failed"] = json!(done.and(saved).err());
             Ok(out)
@@ -428,7 +446,7 @@ impl Session {
 
     /// Whether something is still only in memory, after a save that failed.
     pub fn unsaved(&self) -> bool {
-        self.held().as_ref().is_some_and(|v| v.is_dirty())
+        self.with(|v| Ok(v.is_dirty())).unwrap_or(false)
     }
 
     /// The bytes of an image, for its card. Kept in memory only.
@@ -503,17 +521,16 @@ impl Session {
     }
 
     pub fn close(&self) {
-        *self.held() = None;
+        let_go(&mut self.net(), &mut self.held());
         *self.copies.lock().unwrap_or_else(|p| p.into_inner()) = None;
     }
 
-    fn held(&self) -> std::sync::MutexGuard<'_, Option<Vault>> {
-        // after a panic the vault may be half changed: it is dropped, the file keeps its last saved state
-        self.vault.lock().unwrap_or_else(|p| {
-            let mut g = p.into_inner();
-            *g = None;
-            g
-        })
+    fn held(&self) -> MutexGuard<'_, Option<Arc<Mutex<Vault>>>> {
+        self.vault.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    fn net(&self) -> MutexGuard<'_, Option<Arc<hush_net::Net>>> {
+        self.net.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     fn signed(&self) -> R<()> {
@@ -521,7 +538,31 @@ impl Session {
     }
 
     fn with<T>(&self, f: impl FnOnce(&mut Vault) -> R<T>) -> R<T> {
-        f(self.held().as_mut().ok_or_else(|| Fail::new("closed", "coffre indisponible"))?)
+        // not held while the vault works: Tor may be busy with it, and the screen can still close it
+        let v = self.held().clone().ok_or_else(closed)?;
+        let mut v = lock(&v)?;
+        f(&mut v)
+    }
+}
+
+fn closed() -> Fail {
+    Fail::new("closed", "coffre indisponible")
+}
+
+/// After a panic the vault may be half changed: it is not used again, the file keeps its last saved state.
+fn lock(v: &Mutex<Vault>) -> R<MutexGuard<'_, Vault>> {
+    v.lock().map_err(|_| closed())
+}
+
+/// Leaves Tor and the vault, and waits a moment for its file to be free: a member may be connected.
+fn let_go(net: &mut Option<Arc<hush_net::Net>>, held: &mut Option<Arc<Mutex<Vault>>>) {
+    if let Some(n) = net.take() {
+        n.stop();
+    }
+    let Some(v) = held.take() else { return };
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(4);
+    while Arc::strong_count(&v) > 1 && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }
 
@@ -606,7 +647,7 @@ fn state(v: &mut Vault, inv: Uuid, someone: bool) -> R<Value> {
         conflicts.push(json!({ "item": c.item, "fields": c.fields, "author": c.theirs_author, "ours": ours, "theirs": theirs }));
     }
     let tags = v.investigations().into_iter().find(|i| i.uuid == inv).map(|i| i.tags);
-    Ok(json!({ "tree": tree, "versions": history.len(), "tags": tags, "conflicts": conflicts, "items": v.items(inv)?, "trash": v.trash(inv)?, "head": history.first().map(|h| h.id), "edits": edits, "me": me,
+    Ok(json!({ "tree": tree, "versions": history.len(), "tags": tags, "conflicts": conflicts, "items": v.items(inv)?, "trash": v.trash(inv)?, "head": history.first().map(|h| h.id), "edits": edits, "me": me, "manual": v.manual_status(inv)?,
         "writable": !someone || writable(v, inv)? }))
 }
 
@@ -659,7 +700,11 @@ fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
         }
         Step::BoardPut { elements } => v.board_put(inv, elements)?,
         Step::BoardRemove { ids } => v.board_remove(inv, &ids)?,
-        Step::Restore { version } => {
+        Step::Restore { version, from } => {
+            let head = v.history(inv)?.first().map(|h| h.id.to_string());
+            if from.is_some() && from != head {
+                return Err(Fail::new("moved", "un membre vient de modifier ce projet"));
+            }
             v.restore(inv, self::version(&version)?)?;
         }
         Step::Tag { name, version } => {

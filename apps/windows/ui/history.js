@@ -3,7 +3,7 @@
 
 let versions = 0, marks_ = {}, clashes = [];
 /** The versions as last read; `at`: the state of the project they go up to. */
-let past = { at: null, inv: null, list: [] }, unfolded = null, compared = new Map();
+let past = { at: null, inv: null, list: [] }, unfolded = null, compared = new Map(), pastTab = "changes";
 const day = (d, dateStyle = "medium") => new Intl.DateTimeFormat(lang, { dateStyle, timeStyle: "short" }).format(new Date(d));
 const signer = v => v.fingerprint ? handle({ name: v.author, fingerprint: v.fingerprint }) : el("bdi", "", v.author);
 
@@ -58,7 +58,10 @@ function historyPanel() {
   list.onscroll = () => { past.top = list.scrollTop; };
   const top = past.top;
   queueMicrotask(() => { if (top) list.scrollTop = top; });
-  return [el("header", "title", el("strong", "", tr("Historique")), el("small", "", tr("%lld versions", versions))), el("hr"), list];
+  const top_ = el("header", "title", el("strong", "", tr("Historique")), el("small", "", tr("%lld versions", versions)));
+  if (!byHandNow()) return [top_, el("hr"), list];
+  const both = el("div", "pair", ...[["changes", tr("Changements")], ["versions", tr("Versions")]].map(([k, t]) => { const b = action(t, pastTab === k ? "on" : "", () => { pastTab = k; drawPanel(); }); b.setAttribute("aria-pressed", pastTab === k); return b; }));
+  return [top_, both, el("hr"), pastTab === "changes" ? el("div", "list hands", ...changesList()) : list];
 }
 function versionRow(v, n) {
   const open = unfolded === v.id, what = el("span", "what", whatWasDone(v)), names_ = Object.keys(marks_).filter(k => marks_[k] === v.id).sort();

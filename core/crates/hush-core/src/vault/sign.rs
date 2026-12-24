@@ -100,7 +100,8 @@ pub(super) fn checked_name(name: &str) -> Result<String> {
     Ok(name.to_string())
 }
 
-fn long_fingerprint(key_hex: &str) -> String {
+/// The long form of [`fingerprint`]: 8 groups of 4.
+pub fn long_fingerprint(key_hex: &str) -> String {
     let h = hex(&crypto::sha256(key_hex.as_bytes())).to_uppercase();
     h.as_bytes()[..32].chunks(4).map(|c| std::str::from_utf8(c).unwrap()).collect::<Vec<_>>().join(" ")
 }
