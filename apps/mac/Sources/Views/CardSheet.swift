@@ -622,7 +622,7 @@ private struct TypeMenu: View {
         for g in EntityTypes.groups {
             for k in g.kinds {
                 let name = EntityTypes.label(k.key)
-                if has(name, .anchored) { starts.append(k) } else if has(name) { inside.append(k) } else if has(g.label) || has(k.hint) { family.append(k) }
+                if has(name, .anchored) || k.hint == Brands.tickers[k.key] && has(k.hint, .anchored) { starts.append(k) } else if has(name) { inside.append(k) } else if has(g.label) || has(k.hint) { family.append(k) }
             }
         }
         return [Section(id: "found", title: nil, rows: rows(starts + inside + family))]
@@ -712,6 +712,9 @@ private struct TypeMenu: View {
                     .foregroundColor(on ? HushTheme.accent : HushTheme.secondary).frame(width: 20)
                 Text(verbatim: own ? tr("Personnalisé / autre") : EntityTypes.label(r.kind.key))
                     .font(.system(size: 13)).foregroundColor(HushTheme.text).lineLimit(1)
+                if let t = Brands.tickers[r.kind.key] {
+                    Text(verbatim: t).font(.system(size: 11)).foregroundColor(HushTheme.muted).lineLimit(1)
+                }
                 Spacer(minLength: 4)
                 if r.kind.key == current {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.accent)

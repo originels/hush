@@ -101,7 +101,7 @@ private struct FileTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            FileThumbnail(item: item)
+            FileThumbnail(item: item, play: look)
             Text(item.title).font(.system(size: 12, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1)
             Text(item.file?.size.humanSize ?? "").font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
         }
@@ -117,9 +117,22 @@ private struct FileTile: View {
         .simultaneousGesture(TapGesture(count: 2).onEnded { store.openItem(item.uuid) })
         .contextMenu {
             Button("Aperçu") { look() }
+            SpoilerItems(item: item)
             Divider()
             CardMenu(item: item)
         }
+    }
+}
+
+/// Blurs a file, or stops.
+struct SpoilerItems: View {
+    @EnvironmentObject var store: VaultStore
+    let item: Item
+
+    var body: some View {
+        let on = store.isSpoiler(item.uuid)
+        if on, !store.isCovered(item.uuid) { Button("Flouter à nouveau") { store.revealed.remove(item.uuid) } }
+        Button(on ? "Retirer le spoiler" : "Mettre en spoiler") { store.setSpoiler(item.uuid, !on) }
     }
 }
 

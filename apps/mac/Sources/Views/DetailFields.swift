@@ -348,7 +348,8 @@ enum FieldCatalog {
     /// The chips offered for a type of entity: its own details; source, link and tags stay under « Autre champ… ».
     static func suggestions(type: String) -> [String] {
         // a card for a network or a service is an account there
-        switch EntityTypes.symbol(type).hasPrefix(Glyph.logo) ? "compte" : EntityTypes.kind(type)?.key {
+        let kind = EntityTypes.kind(type)?.key
+        return switch Brands.wallets.contains(kind ?? "") ? "crypto" : EntityTypes.symbol(type).hasPrefix(Glyph.logo) ? "compte" : kind {
         case "e-mail": ["Fournisseur", "Délivrable", "Jetable", "Inscrit sur", "Fuites de données", source]
         case "téléphone": ["Opérateur", "Type de ligne", "Pays", "Valide", "Inscrit sur", "Fuites de données"]
         case "pseudo": ["Comptes trouvés", "Lien du profil", "E-mail", "Fuites de données", "Instagram", "Discord", "Telegram", "X (Twitter)", "TikTok", "GitHub", "Steam"]
@@ -383,7 +384,7 @@ enum FieldCatalog {
         let pool = all.filter { !excluding.contains($0.key) }
         guard !q.isEmpty else { return pool }
         let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        let starts = pool.filter { $0.label.range(of: q, options: opts.union(.anchored)) != nil }
+        let starts = pool.filter { k in [k.label, Brands.tickers[k.key] ?? ""].contains { $0.range(of: q, options: opts.union(.anchored)) != nil } }
         let inside = pool.filter { !starts.contains($0) && $0.label.range(of: q, options: opts) != nil }
         return starts + inside
     }

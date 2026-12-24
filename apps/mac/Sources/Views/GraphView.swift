@@ -52,6 +52,8 @@ struct GraphView: View {
     @State private var focusOn: UUID?
     /// The card whose details are beside the graph.
     @State private var details: Details?
+    /// The file shown large.
+    @State private var looking: UUID?
     /// The card a link is being drawn from; the next click gives the other end.
     @State private var connecting: UUID?
     @State private var picking: Picking?
@@ -330,6 +332,8 @@ struct GraphView: View {
             .onChange(of: geo.frame(in: .global), initial: true) { _, f in frame = f }
             .onChange(of: store.currentInvestigation) { _, _ in
                 unpick()
+                looking = nil
+                store.revealed = []
                 menu = nil; focusOn = nil; details = nil; connecting = nil; linking = nil; picking = nil; notice = nil
                 framed = false
                 fit(pos: positions(for: visibleItems), nodes: visibleItems, animated: false)
@@ -337,6 +341,12 @@ struct GraphView: View {
             }
         }
         .background(Color.black)
+        .overlay {
+            if looking != nil {
+                QuickLookOverlay(files: visibleItems.filter { $0.file != nil }, current: $looking, beside: (side.left, side.right))
+                    .background(PreviewKeys(handle: previewKey))
+            }
+        }
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -441,7 +451,8 @@ struct GraphView: View {
                           store.setFace(item.uuid, name, f)
                       }
                   },
-                  commitRename: { commitRename(item) })
+                  commitRename: { commitRename(item) },
+                  play: { look(large: item.uuid) })
             .scaleEffect(zoom, anchor: .center)
             .frame(width: r.width, height: r.height)
             .opacity(isLit(item.uuid) ? 1 : 0.14)
@@ -1364,6 +1375,7 @@ struct GraphView: View {
         let u = item.uuid, locked = isLocked(u)
         var first = [GraphMenuEntry(title: tr("Modifier"), symbol: "pencil") { store.openItem(u) }]
         if item.file != nil {
+            first.append(GraphMenuEntry(title: tr("Aperçu"), symbol: "eye") { look(large: u) })
             first.append(GraphMenuEntry(title: tr("Ouvrir le fichier"), symbol: "doc") { store.preview(item) })
             first.append(GraphMenuEntry(title: tr("Exporter…"), symbol: "square.and.arrow.up") { store.export(item) })
         }
@@ -1394,7 +1406,17 @@ struct GraphView: View {
         first += [
             GraphMenuEntry(title: tr("Taille d'origine"), symbol: "arrow.down.left.square", disabled: locked || store.current?.tree.cardSizes[u] == nil) { resetSize(item, pos: pos) },
         ]
-        return [first, [
+        var spoiler: [GraphMenuEntry] = []
+        if item.file != nil {
+            let on = store.isSpoiler(u)
+            if on, !store.isCovered(u) {
+                spoiler.append(GraphMenuEntry(title: tr("Flouter à nouveau"), symbol: "drop") { store.revealed.remove(u) })
+            }
+            spoiler.append(GraphMenuEntry(title: on ? tr("Retirer le spoiler") : tr("Mettre en spoiler"), symbol: on ? "drop.fill" : "drop") {
+                store.setSpoiler(u, !on, at: pos[u].map { [u: $0] } ?? [:])
+            })
+        }
+        return [first, spoiler + [
             GraphMenuEntry(title: tr("Ajouter au rapport"), symbol: "doc.badge.plus", disabled: store.current?.tree.report == u) {
                 if let r = store.addToReport(item, at: freePlace(pos: pos, nodes: nodes)) { notice = Notice(text: tr("Ajouté au rapport"), item: r) }
             },
@@ -1455,7 +1477,7 @@ struct GraphView: View {
 
     /// Opens our menu for a right-click; false where the usual one, or none, belongs.
     private func rightClick(_ e: NSEvent) -> Bool {
-        guard let s = place(of: e), tool == .select, renaming == nil else { return false }
+        guard let s = place(of: e), tool == .select, renaming == nil, looking == nil else { return false }
         // the tools, the panels and what is written keep the click
         if s.y < 66 && abs(s.x - viewSize.width / 2) < 175 { return false }
         if picking == .board && s.y < 116 && abs(s.x - viewSize.width / 2) < 225 { return false }
@@ -1480,10 +1502,39 @@ struct GraphView: View {
         return true
     }
 
+    private func look(large u: UUID?) {
+        withAnimation(HushMotion.snap) { looking = u }
+        if u == nil { focused = true }
+    }
+
+    /// The keys of the large preview: Space or Escape closes it, the arrows go to the next file.
+    private func previewKey(_ key: UInt16) -> Bool {
+        let files = visibleItems.filter { $0.file != nil }
+        switch key {
+        case KeyCode.space, KeyCode.escape: look(large: nil)
+        case KeyCode.left, KeyCode.right, KeyCode.up, KeyCode.down:
+            guard let i = files.firstIndex(where: { $0.uuid == looking }) else { return false }
+            let j = i + (key == KeyCode.left || key == KeyCode.up ? -1 : 1)
+            if files.indices.contains(j) {
+                store.selection = files[j].uuid
+                looking = files[j].uuid
+            }
+        default: return false
+        }
+        return true
+    }
+
     /// The shortcuts with ⌘; false when they are not for the graph.
     private func shortcut(_ e: NSEvent) -> Bool {
-        guard let w = e.window, w.isKeyWindow, w.sheetParent == nil, w.attachedSheet == nil, !(w is NSPanel), !(w.firstResponder is NSText), menu == nil else { return false }
+        guard let w = e.window, w.isKeyWindow, w.sheetParent == nil, w.attachedSheet == nil, !(w is NSPanel), !(w.firstResponder is NSText), menu == nil, looking == nil else { return false }
         let nodes = visibleItems
+        // Space shows the selected file large, as on the page of files
+        if e.keyCode == KeyCode.space, e.modifierFlags.isDisjoint(with: [.command, .option, .shift, .control]),
+           focused, renaming == nil, valueEdit == nil, editingMark == nil, quickAdd == nil, picking == nil,
+           let u = store.selection, store.item(u)?.file != nil {
+            look(large: u)
+            return true
+        }
         switch (e.modifierFlags.intersection([.command, .option, .shift, .control]), e.charactersIgnoringModifiers?.lowercased()) {
         case (.command, "a"): pickAll(nodes)
         case (.command, "f"): picking = .board
@@ -1531,7 +1582,7 @@ struct GraphView: View {
             default: break
             }
             // lists scroll by themselves
-            guard inside, place(of: e) != nil, quickAdd == nil, menu == nil, picking == nil || picking == .board else { return e }
+            guard inside, looking == nil, place(of: e) != nil, quickAdd == nil, menu == nil, picking == nil || picking == .board else { return e }
             if details != nil, let s = place(of: e), s.x > viewSize.width - side.right - GraphDetails.width - 10 { return e }
             let mul: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 12
             if e.modifierFlags.contains(.command) {
@@ -1577,6 +1628,8 @@ struct GraphCard: View {
     let editValue: (String?) -> Void
     let showAll: () -> Void
     let commitRename: () -> Void
+    /// Opens the large preview, for a video.
+    let play: () -> Void
     @FocusState private var editing: Bool
 
     static let width: CGFloat = 216
@@ -1826,7 +1879,7 @@ struct GraphCard: View {
         let low = size.height < 112
         let layout = low ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return layout {
-            FilePicture(item: item, face: face)
+            FilePicture(item: item, face: face, play: play)
                 .frame(width: low ? size.height - 12 : size.width - 12, height: low ? size.height - 12 : size.height - 6 - 48)
                 .clipShape(inner)
                 .overlay(inner.strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))

@@ -66,6 +66,8 @@ struct CardFlags: Codable, Hashable {
     var locked: Bool?
     /// Shown on the graph although it is in a folder.
     var shown: Bool?
+    /// Its picture is blurred until someone asks to see it. Only for the eyes: the file is not protected further.
+    var spoiler: Bool?
 }
 
 /// How one value looks on its card. Only for the graph: the detail itself is untouched.

@@ -260,7 +260,7 @@ function typeMenu(host, under, current, choose) {
   find.setAttribute("aria-label", tr("Rechercher"));
   const draw = () => {
     const q = plainText(find.value.trim()), line = k => {
-      const b = el("button", k === current ? "on" : "", icon(typeIcon(k), 13), el("span", "", k === "autre" ? tr("Personnalisé / autre") : typeLabel(k)));
+      const b = el("button", k === current ? "on" : "", icon(typeIcon(k), 13), el("span", "", k === "autre" ? tr("Personnalisé / autre") : typeLabel(k)), DATA.tickers[k] ? el("small", "soft", DATA.tickers[k]) : "");
       b.type = "button";
       b.title = tr(DATA.about[k]?.[0] || "");
       b.onclick = () => { pop.remove(); choose(k); under.focus(); };
@@ -268,7 +268,7 @@ function typeMenu(host, under, current, choose) {
     };
     if (!q) return list.replaceChildren(line("autre"), ...DATA.groups.flatMap(([g, l]) => [el("h4", "", tr(g)), ...l.map(line)]));
     const all = DATA.groups.flatMap(([g, l]) => l.map(k => ({ k, name: plainText(typeLabel(k)), more: plainText(tr(g) + " " + tr(DATA.about[k]?.[0] || "")) })));
-    const rank = x => x.name.startsWith(q) ? 0 : x.name.includes(q) ? 1 : x.more.includes(q) ? 2 : 3;
+    const rank = x => x.name.startsWith(q) || plainText(DATA.tickers[x.k] ?? "").startsWith(q) ? 0 : x.name.includes(q) ? 1 : x.more.includes(q) ? 2 : 3;
     const found = all.filter(x => rank(x) < 3).sort((a, b) => rank(a) - rank(b));
     list.replaceChildren(...found.length ? found.map(x => line(x.k)) : [el("p", "soft", tr("Rien trouvé"))]);
   };
@@ -348,7 +348,7 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
   const suggestions = () => {
     if (kind !== "entity") return ["Source", "Étiquettes", "Auteur", "Date", "Lieu"];
     const t = type.toLowerCase();
-    return DATA.suggest[brands.has(t) ? "compte" : t] ?? DATA.suggest[""];
+    return DATA.suggest[DATA.wallets.some(k => k.toLowerCase() === t) ? "crypto" : brands.has(t) ? "compte" : t] ?? DATA.suggest[""];
   };
   const fixed = x => ["Source", "Étiquettes"].includes(stored(x.name));
   function drawLines(focus, which = 1) {
@@ -366,7 +366,8 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
         const q = plainText(name.value.trim()), used = drafts.filter(o => o !== x).map(o => stored(o.name)).filter(o => SINGLE.includes(o));
         if (kind === "link") used.push("Lien");
         const pool = everyField.filter(k => !used.includes(k)).map(k => [k, plainText(tr(k))]);
-        const found = q ? [...pool.filter(([, l]) => l.startsWith(q)), ...pool.filter(([, l]) => !l.startsWith(q) && l.includes(q))] : pool;
+        const first = ([k, l]) => l.startsWith(q) || plainText(DATA.tickers[k] ?? "").startsWith(q);
+        const found = q ? [...pool.filter(first), ...pool.filter(x => !first(x) && x[1].includes(q))] : pool;
         d.querySelector(".popup")?.remove();
         // nothing to suggest once the name is exactly a known one
         if (!found.length || found.length === 1 && found[0][1] === q) return;

@@ -55,6 +55,12 @@ for part in entities.split('EntityKind(key: "')[1:]:
     key, rest = part.split('"', 1)
     text = {k: m[1] for k in ("hint", "example") if (m := re.search(k + r": (?:tr\()?" + STR, rest))}
     about[key] = [text.get("hint", ""), text.get("example", "")]
+# the coins, wallets and exchanges: an address rather than a name, and the short names of the coins
+swift = read(design, "Brands.swift")
+wallets = [n for f in re.findall(r'BrandFamily\(id: "(?:crypto|wallets)".*?\n        \]\)', swift, re.S) for n, _ in re.findall(r'\("([^"]+)", "([a-z0-9]+)"\)', f)]
+tickers = dict(re.findall(r'"([^"]+)": "([^"]+)"', re.search(r"tickers: \[String: String\] = \[(.*?)\n    \]", swift, re.S)[1]))
+assert len(wallets) > 100 and set(tickers) <= set(wallets), "Brands.swift has changed"
+about |= {n: [tickers.get(n, ""), "Adresse du portefeuille"] for n in wallets}
 assert about["personne"][0] and about["ip"][1], "EntityTypes.swift has changed"
 suggest = {k: re.findall(STR, l.replace("source", '"Source"').replace("link", '"Lien"'))
            for k, l in re.findall(r'case "([^"]+)":\s*\[([^\]]+)\]', fields[fields.index("static func suggestions"):])}
@@ -73,6 +79,8 @@ data = {
     "groups": groups,
     "about": about,
     "suggest": suggest,
+    "wallets": wallets,
+    "tickers": tickers,
     "types": pairs(entities, "EntityKind", 20),
     "fields": pairs(fields.replace("key: source,", 'key: "Source",').replace("key: link,", 'key: "Lien",').replace("key: tags,", 'key: "Étiquettes",'), "FieldKind", 40),
     "hints": hints,

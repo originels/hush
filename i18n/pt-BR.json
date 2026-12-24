@@ -892,7 +892,6 @@
   "Musique": "Música",
   "Jeux vidéo": "Videogames",
   "Développement": "Desenvolvimento",
-  "Argent et crypto": "Dinheiro e cripto",
   "Achats et voyages": "Compras e viagens",
   "Travail et outils": "Trabalho e ferramentas",
   "Création et loisirs": "Criação e lazer",
@@ -1045,5 +1044,14 @@
   "Une copie du projet dans un fichier, à donner à quelqu'un.": "Uma cópia do projeto em um arquivo, para dar a alguém.",
   "Retour à la version %@": "Volta à versão %@",
   "Fusion avec %@": "Fusão com %@",
-  "Ce nom est déjà sur une autre version.": "Este nome já está em outra versão."
+  "Ce nom est déjà sur une autre version.": "Este nome já está em outra versão.",
+  "Banque et paiement": "Bancos e pagamentos",
+  "Cryptomonnaies": "Criptomoedas",
+  "Portefeuilles et plateformes crypto": "Carteiras e corretoras de cripto",
+  "Mettre en spoiler": "Marcar como spoiler",
+  "Retirer le spoiler": "Remover spoiler",
+  "Spoiler": "Spoiler",
+  "Clique pour voir": "Clique para ver",
+  "Flouter à nouveau": "Desfocar de novo",
+  "Lire la vidéo": "Reproduzir vídeo"
 }

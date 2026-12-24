@@ -892,7 +892,6 @@
   "Musique": "Müzik",
   "Jeux vidéo": "Video oyunları",
   "Développement": "Yazılım geliştirme",
-  "Argent et crypto": "Para ve kripto",
   "Achats et voyages": "Alışveriş ve seyahat",
   "Travail et outils": "İş ve araçlar",
   "Création et loisirs": "Yaratıcılık ve hobi",
@@ -1045,5 +1044,14 @@
   "Une copie du projet dans un fichier, à donner à quelqu'un.": "Birine vermek için projenin dosya halinde bir kopyası.",
   "Retour à la version %@": "%@ sürümüne dönüş",
   "Fusion avec %@": "%@ ile birleştirme",
-  "Ce nom est déjà sur une autre version.": "Bu ad zaten başka bir sürümde."
+  "Ce nom est déjà sur une autre version.": "Bu ad zaten başka bir sürümde.",
+  "Banque et paiement": "Banka ve ödeme",
+  "Cryptomonnaies": "Kripto paralar",
+  "Portefeuilles et plateformes crypto": "Kripto cüzdanları ve borsalar",
+  "Mettre en spoiler": "Spoiler olarak işaretle",
+  "Retirer le spoiler": "Spoiler işaretini kaldır",
+  "Spoiler": "Spoiler",
+  "Clique pour voir": "Görmek için tıkla",
+  "Flouter à nouveau": "Yeniden bulanıklaştır",
+  "Lire la vidéo": "Videoyu oynat"
 }

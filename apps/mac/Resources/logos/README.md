@@ -6,6 +6,9 @@ like its other icons.
 - Most come from [Simple Icons](https://simpleicons.org), published under CC0 1.0.
 - Arte, Canal+, Disney+, France.tv, HIDIVE, Leboncoin, Qobuz and SensCritique: listed as public domain on
   Wikimedia Commons (SensCritique: its symbol without the name).
+- Most cryptocurrencies, wallets and exchanges: [web3icons](https://github.com/0xa3k5/web3icons), MIT (MetaMask,
+  Pepe and Shiba Inu: turned into one colour), and
+  [Cryptocurrency Icons](https://github.com/spothq/cryptocurrency-icons), CC0 1.0.
 - TF1 (used for TF1+) and Viki: [Custom Brand Icons](https://github.com/elax46/custom-brand-icons), MIT.
 - **Not under a free licence**: ADN, Anime-Planet, MangaDex, Molotov and Wakanim. These are the services'
   own logos, only turned into one colour (Wakanim: its symbol without the name).

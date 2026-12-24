@@ -332,7 +332,7 @@ function card(i) {
     const face = el("div", "face", icon(symbol(i), 34)), files = i.kind === "folder" ? held(i.uuid) : [];
     const about = i.kind === "folder" ? (files.length ? `${tr("%lld fichiers", files.length)} · ${size(files.reduce((n, x) => n + x.file.size, 0))}` : tr("Aucun fichier")) : caption(i);
     e = el("button", "card file", face, el("div", "under", el("span", "words", title, el("small", "", about)), ...extra));
-    if (i.file?.mime.startsWith("image/")) picture(i, face);
+    dress(i, face);
   } else {
     e = el("button", "card plain", el("span", "head", round(i, 16), el("span", "words", el("span", "kind", typeName(i)), title), ...extra),
       words ? el("div", "words-of", words) : "", i.url ? el("div", "where", icon("link", 10), el("span", "", short(i.url, ""))) : "");
@@ -345,23 +345,89 @@ function card(i) {
 
 // Pictures are read one after the other, once each, and let go when the project closes.
 let queue = Promise.resolve(), made = new Map();
+/** The spoilers looked at since the project was opened. */
+const opened = new Set();
+const isSpoiler = u => !!tree.flags.get(u)?.spoiler, isCovered = u => isSpoiler(u) && !opened.has(u);
+/** The picture of a file, blurred for a spoiler. The first child of a face is what it shows. */
+function dress(i, face) {
+  if (!i.file) return;
+  const kind = shownAs(i.file);
+  if (kind === "image" || kind === "video" && i.file.size <= 64 << 20) picture(i, face);
+  veil(i, face);
+}
+function veil(i, face) {
+  const on = isCovered(i.uuid);
+  face.classList.toggle("veiled", on);
+  face.querySelectorAll(".spoil, .watch").forEach(e => e.remove());
+  if (on) return face.append(cover("span"));
+  if (shownAs(i.file) !== "video" || !face.querySelector("img")) return;
+  const start = el("span", "watch", icon("start", 18));
+  start.title = tr("Lire la vidéo");
+  face.append(start);
+}
+function cover(tag) {
+  const e = el(tag, "spoil", el("span", "", icon("eyeoff", 12), tr("Spoiler")));
+  e.title = tr("Clique pour voir");
+  return e;
+}
+/** Shows a spoiler, or blurs it again, wherever the file is seen. */
+function uncover(u, on = true) {
+  if (on) opened.add(u); else opened.delete(u);
+  for (const f of document.querySelectorAll(`[data-id="${u}"] > .face`)) veil(byId(u), f);
+}
+const spoilerLines = i => !i.file || !writable ? [] : [
+  ...isSpoiler(i.uuid) && !isCovered(i.uuid) ? [["drop", tr("Flouter à nouveau"), () => uncover(i.uuid, false)]] : [],
+  ["drop", isSpoiler(i.uuid) ? tr("Retirer le spoiler") : tr("Mettre en spoiler"), () => { opened.delete(i.uuid); setFlags([i.uuid], f => ({ ...f, spoiler: !f.spoiler })); }],
+];
+const happens = (e, name) => new Promise((ok, no) => {
+  const late = setTimeout(no, 15000);
+  e.addEventListener(name, () => { clearTimeout(late); ok(); }, { once: true });
+  e.addEventListener("error", () => { clearTimeout(late); no(); }, { once: true });
+});
+const videoType = f => f.mime.startsWith("video/") && f.mime !== "video/quicktime" ? f.mime : ending(f) === "webm" ? "video/webm" : "video/mp4";
+/** A picture from near the beginning of a video, where it is seldom black. */
+async function still(bytes, f) {
+  const v = document.createElement("video"), url = URL.createObjectURL(new Blob([bytes], { type: videoType(f) }));
+  try {
+    v.muted = true;
+    v.preload = "auto";
+    const ready = happens(v, "loadeddata");
+    v.src = url;
+    await ready;
+    const there = happens(v, "seeked");
+    v.currentTime = Number.isFinite(v.duration) ? Math.min(1, v.duration / 10) : 0;
+    await there;
+    const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(v.videoWidth * k));
+    c.height = Math.max(1, Math.round(v.videoHeight * k));
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(), "image/jpeg", 0.85));
+  } finally {
+    v.removeAttribute("src");
+    v.load();
+    URL.revokeObjectURL(url);
+  }
+}
 function picture(i, face) {
-  const inv = current, show = url => { const img = new Image(); img.alt = ""; img.draggable = false; img.src = url; return img; };
+  const inv = current, video = shownAs(i.file) === "video", show = url => { const img = new Image(); img.alt = ""; img.draggable = false; img.src = url; return img; };
   const have = made.get(i.file.sha256);
-  if (have) return face.replaceChildren(show(have));
+  if (have) return face.firstChild.replaceWith(show(have));
   queue = queue.then(async () => {
     if (current !== inv) return;
     let url = made.get(i.file.sha256);
     if (!url) {
-      const bytes = await invoke("picture", { inv, item: i.uuid });
+      const bytes = await invoke(video ? "content" : "picture", { inv, item: i.uuid });
       if (current !== inv) return;
-      url = URL.createObjectURL(new Blob([bytes], { type: i.file.mime }));
+      const seen = video ? await still(bytes, i.file) : new Blob([bytes], { type: i.file.mime });
+      if (current !== inv) return;
+      url = URL.createObjectURL(seen);
     }
     const img = show(url);
     // a format this system cannot show keeps its icon
     await img.decode();
     made.set(i.file.sha256, url);
-    face.replaceChildren(img);
+    face.firstChild.replaceWith(img);
+    if (byId(i.uuid)) veil(i, face);
   }).catch(() => {});
 }
 
@@ -425,6 +491,7 @@ const same = (a, b) => a && b && a.from === b.from && a.to === b.to;
 function leave() {
   made.forEach(url => URL.revokeObjectURL(url));
   made = new Map();
+  opened.clear();
   current = selected = arrow = focusOn = me = null;
   picked.clear();
   pickedMarks.clear();

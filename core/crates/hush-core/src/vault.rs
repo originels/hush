@@ -874,6 +874,34 @@ impl Vault {
         Ok(written)
     }
 
+    /// A part of a file item, `len` bytes from `at` or what is left of them: to show a long video, only the
+    /// pieces it needs are read.
+    pub fn read_part(&mut self, inv: Uuid, uuid: Uuid, at: u64, len: usize) -> Result<Vec<u8>> {
+        let item = self.item(inv, uuid)?;
+        let fref = item.file.ok_or_else(|| Error::Invalid(format!("« {} » n'est pas un fichier", item.title)))?;
+        let fobj: FileObj = self.get_json(fref.id, kind::FILE)?;
+        let end = at.saturating_add(len as u64).min(fobj.size);
+        let mut out = Vec::new();
+        let mut pos = at;
+        while pos < end {
+            let i = (pos / CHUNK_SIZE as u64) as usize;
+            let c = *fobj.chunks.get(i).ok_or_else(|| Error::Corrupt("taille de fichier incohérente".into()))?;
+            let (k, data) = self.get(c)?;
+            if k != kind::CHUNK {
+                return Err(Error::Corrupt("morceau de fichier attendu".into()));
+            }
+            // every piece is full but the last one: that is how the place of each is known
+            let begin = i as u64 * CHUNK_SIZE as u64;
+            if data.len() as u64 != (fobj.size - begin).min(CHUNK_SIZE as u64) {
+                return Err(Error::Corrupt("taille de fichier incohérente".into()));
+            }
+            let stop = end.min(begin + data.len() as u64);
+            out.extend_from_slice(&data[(pos - begin) as usize..(stop - begin) as usize]);
+            pos = stop;
+        }
+        Ok(out)
+    }
+
     pub fn link(&mut self, inv: Uuid, from: Uuid, to: Uuid, label: impl Into<String>) -> Result<()> {
         let label = label.into();
         let w = self.load(inv)?;

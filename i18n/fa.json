@@ -892,7 +892,6 @@
   "Musique": "موسیقی",
   "Jeux vidéo": "بازی‌های ویدئویی",
   "Développement": "برنامه‌نویسی",
-  "Argent et crypto": "پول و رمزارز",
   "Achats et voyages": "خرید و سفر",
   "Travail et outils": "کار و ابزارها",
   "Création et loisirs": "هنر و سرگرمی",
@@ -1045,5 +1044,14 @@
   "Une copie du projet dans un fichier, à donner à quelqu'un.": "نسخه‌ای از پروژه در یک فایل، برای دادن به کسی.",
   "Retour à la version %@": "بازگشت به نسخهٔ %@",
   "Fusion avec %@": "ادغام با %@",
-  "Ce nom est déjà sur une autre version.": "این نام از قبل روی نسخهٔ دیگری است."
+  "Ce nom est déjà sur une autre version.": "این نام از قبل روی نسخهٔ دیگری است.",
+  "Banque et paiement": "بانک و پرداخت",
+  "Cryptomonnaies": "رمزارزها",
+  "Portefeuilles et plateformes crypto": "کیف پول‌ها و صرافی‌های رمزارز",
+  "Mettre en spoiler": "علامت‌گذاری به‌عنوان اسپویلر",
+  "Retirer le spoiler": "برداشتن اسپویلر",
+  "Spoiler": "اسپویلر",
+  "Clique pour voir": "برای دیدن کلیک کن",
+  "Flouter à nouveau": "دوباره تار کن",
+  "Lire la vidéo": "پخش ویدیو"
 }

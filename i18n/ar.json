@@ -986,7 +986,6 @@
   "Musique": "الموسيقى",
   "Jeux vidéo": "ألعاب الفيديو",
   "Développement": "البرمجة",
-  "Argent et crypto": "المال والعملات المشفرة",
   "Achats et voyages": "التسوق والسفر",
   "Travail et outils": "العمل والأدوات",
   "Création et loisirs": "الإبداع والترفيه",
@@ -1143,5 +1142,14 @@
   "Une copie du projet dans un fichier, à donner à quelqu'un.": "نسخة من المشروع في ملف لتعطيها لشخص ما.",
   "Retour à la version %@": "العودة إلى الإصدار %@",
   "Fusion avec %@": "دمج مع %@",
-  "Ce nom est déjà sur une autre version.": "هذا الاسم موجود بالفعل على إصدار آخر."
+  "Ce nom est déjà sur une autre version.": "هذا الاسم موجود بالفعل على إصدار آخر.",
+  "Banque et paiement": "البنوك والمدفوعات",
+  "Cryptomonnaies": "العملات المشفرة",
+  "Portefeuilles et plateformes crypto": "محافظ ومنصات العملات المشفرة",
+  "Mettre en spoiler": "إخفاء كمحتوى حساس",
+  "Retirer le spoiler": "إلغاء الإخفاء",
+  "Spoiler": "محتوى مخفي",
+  "Clique pour voir": "انقر للعرض",
+  "Flouter à nouveau": "إعادة التمويه",
+  "Lire la vidéo": "تشغيل الفيديو"
 }

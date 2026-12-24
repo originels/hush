@@ -57,6 +57,7 @@ const isMarkdown = f => ["md", "markdown", "mdown", "mkd"].includes(ending(f)) |
 function shownAs(f) {
   if (f.mime.startsWith("image/")) return "image";
   if (f.mime === "application/pdf" || ending(f) === "pdf") return "pdf";
+  if (f.mime.startsWith("video/") || "mp4 m4v mov webm mkv 3gp".split(" ").includes(ending(f))) return "video";
   return f.mime.startsWith("text/") || TEXTS.includes(ending(f)) ? "text" : null;
 }
 const inside_ = u => items.filter(i => i.folder === u).sort((a, b) => (b.kind === "folder") - (a.kind === "folder") || a.title.localeCompare(b.title, lang, { numeric: true }));
@@ -127,12 +128,32 @@ function look_(first) {
     body.replaceChildren();
     forget();
     if (page === "files") chooseFile(i.uuid); else select(i.uuid);
+    if (isCovered(i.uuid)) {
+      const c = cover("button");
+      c.type = "button";
+      c.onclick = () => { uncover(i.uuid); draw(); body.focus({ focusVisible: false }); };
+      body.classList.add("whole");
+      return body.replaceChildren(c);
+    }
     if (!kind || kind === "pdf" && !navigator.pdfViewerEnabled) return none(tr("Pas d'aperçu pour ce type de fichier."));
     try {
       const bytes = await invoke(kind === "image" ? "picture" : "content", { inv, item: i.uuid });
       if (mine !== turn) return;
       if (kind === "text") return written(new TextDecoder().decode(bytes), isMarkdown(f));
-      url = URL.createObjectURL(new Blob([bytes], { type: kind === "pdf" ? "application/pdf" : f.mime }));
+      url = URL.createObjectURL(new Blob([bytes], { type: kind === "pdf" ? "application/pdf" : kind === "video" ? videoType(f) : f.mime }));
+      if (kind === "video") {
+        const v = document.createElement("video"), ready = happens(v, "loadeddata");
+        v.controls = true;
+        // watched here only, not on another screen
+        v.disableRemotePlayback = v.disablePictureInPicture = true;
+        v.setAttribute("controlslist", "nodownload noremoteplayback");
+        v.src = url;
+        await ready;
+        if (mine !== turn) return;
+        body.classList.add("whole");
+        body.replaceChildren(v);
+        return v.play().catch(() => {});
+      }
       if (kind === "pdf") {
         const page = el("iframe");
         page.title = f.name;
@@ -167,7 +188,7 @@ function look_(first) {
     el("header", "", el("div", "", name, about), mode, el("div", "nav", before, after), open, save, closer(() => d.close())), told, body);
   d.addEventListener("keydown", e => {
     const way = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (way) { e.preventDefault(); step_(way); } else if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); d.close(); }
+    if (way) { e.preventDefault(); e.stopPropagation(); step_(way); } else if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); d.close(); }
   });
   draw();
   body.focus({ focusVisible: false });

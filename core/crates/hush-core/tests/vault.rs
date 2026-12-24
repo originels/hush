@@ -128,6 +128,14 @@ fn files_are_chunked_deduplicated_and_read_back() {
     }
     let item = v.item(inv, a).unwrap();
     assert_eq!(item.file.unwrap().size, data.len() as u64);
+
+    // a part of it: across two pieces, whole ones, the end, past the end, nothing
+    let mib = 1usize << 20;
+    for (at, len) in [(0, 10), (mib - 5, 10), (mib, mib), (5, 3 * mib), (data.len() - 7, 100), (data.len(), 10), (data.len() + 5, 10), (3, 0)] {
+        let want = &data[at.min(data.len())..(at + len).min(data.len())];
+        assert_eq!(v.read_part(inv, a, at as u64, len).unwrap(), want, "{len} bytes from {at}");
+    }
+    assert_eq!(v.read_part(inv, a, 0, usize::MAX).unwrap(), data);
 }
 
 #[test]

@@ -942,7 +942,6 @@
   "Musique": "Музыка",
   "Jeux vidéo": "Видеоигры",
   "Développement": "Разработка",
-  "Argent et crypto": "Деньги и крипта",
   "Achats et voyages": "Покупки и поездки",
   "Travail et outils": "Работа и инструменты",
   "Création et loisirs": "Творчество и досуг",
@@ -1097,5 +1096,14 @@
   "Une copie du projet dans un fichier, à donner à quelqu'un.": "Копия проекта в файле, чтобы передать кому-то.",
   "Retour à la version %@": "Возврат к версии %@",
   "Fusion avec %@": "Слияние с %@",
-  "Ce nom est déjà sur une autre version.": "Это имя уже есть у другой версии."
+  "Ce nom est déjà sur une autre version.": "Это имя уже есть у другой версии.",
+  "Banque et paiement": "Банки и платежи",
+  "Cryptomonnaies": "Криптовалюты",
+  "Portefeuilles et plateformes crypto": "Криптокошельки и биржи",
+  "Mettre en spoiler": "Скрыть под спойлер",
+  "Retirer le spoiler": "Убрать спойлер",
+  "Spoiler": "Спойлер",
+  "Clique pour voir": "Нажмите, чтобы посмотреть",
+  "Flouter à nouveau": "Снова размыть",
+  "Lire la vidéo": "Воспроизвести видео"
 }

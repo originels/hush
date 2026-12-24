@@ -584,6 +584,12 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             v.read_file(inv, item, &mut buf)?;
             json!({ "data": base64::engine::general_purpose::STANDARD.encode(&buf) })
         }
+        // a part of a stored file, for a video: { inv, item, at, len }
+        "read_part" => {
+            let n = |k: &str| r.get(k).and_then(Value::as_u64).ok_or_else(|| invalid(&format!("{k} manquant")));
+            let part = v.read_part(u(r, "inv")?, u(r, "item")?, n("at")?, n("len")?.min(8 << 20) as usize)?;
+            json!({ "data": base64::engine::general_purpose::STANDARD.encode(&part) })
+        }
         "checkpoint" => json!(v.checkpoint(u(r, "inv")?, s(r, "message")?)?),
         // manual mode: { inv, on }, then validate { inv, message }, publish and accept { inv }
         "set_manual" => {

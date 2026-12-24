@@ -198,10 +198,10 @@ function drawFiles() {
     name.dir = "auto";
     t.dataset.id = i.uuid;
     t.style.setProperty("--tint", tint(i));
-    if (i.file.mime.startsWith("image/")) picture(i, picture_);
+    dress(i, picture_);
     // a second press of Enter opens it, as on the graph
-    t.onclick = e => { if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else chooseFile(i.uuid); };
-    t.ondblclick = () => openCard(i.uuid);
+    t.onclick = e => { if (e.target.closest(".spoil")) uncover(i.uuid); else if (e.target.closest(".watch")) look_(i); else if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else chooseFile(i.uuid); };
+    t.ondblclick = e => { if (!e.target.closest(".spoil, .watch")) openCard(i.uuid); };
     t.onpointerenter = () => { overFile = i.uuid; };
     t.onpointerleave = () => { overFile = null; };
     t.oncontextmenu = e => { chooseFile(i.uuid); const r = t.getBoundingClientRect(); fileMenu(i, e.clientX || r.left + 20, e.clientY || r.top + 20); };
@@ -211,7 +211,7 @@ function drawFiles() {
 }
 function fileMenu(i, x, y) {
   const u = i.uuid, see = [["eye", tr("Aperçu"), () => look_(i)], ["open", tr("Ouvrir"), () => openFile(i)], ["export", tr("Exporter…"), () => exportFile(i)], ["scope", tr("Centrer sur le graphe"), () => bring(u)]];
-  menu(x, y, writable ? [[["pencil", tr("Modifier"), () => editCard(i)], ...see], [swatches(i)], [["bookmark", i.starred ? tr("Retirer des favoris") : tr("Mettre en favori"), () => change([{ op: "update", item: u, patch: { starred: !i.starred } }])]], [["trash", tr("Mettre à la corbeille"), () => toTrash(u), { danger: true }]]] : [see], [typeName(i), i.title]);
+  menu(x, y, writable ? [[["pencil", tr("Modifier"), () => editCard(i)], ...see], [swatches(i)], [...spoilerLines(i), ["bookmark", i.starred ? tr("Retirer des favoris") : tr("Mettre en favori"), () => change([{ op: "update", item: u, patch: { starred: !i.starred } }])]], [["trash", tr("Mettre à la corbeille"), () => toTrash(u), { danger: true }]]] : [see], [typeName(i), i.title]);
 }
 $("files").tabIndex = -1;
 addEventListener("resize", () => { if (current) view(); if (panel) drawPanel(); });

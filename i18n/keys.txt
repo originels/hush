@@ -77,7 +77,6 @@ Année
 Aperçu
 Appareil
 Arbre en cercle
-Argent et crypto
 Arrêtée
 Attribution
 Aucun autre membre joignable par Tor pour l'instant.
@@ -100,6 +99,7 @@ Avec un fichier ou une invitation…
 Badge
 Bannière
 Banque
+Banque et paiement
 Barre
 Barre latérale
 Biographie
@@ -163,6 +163,7 @@ Choisis une sauvegarde ou un partage (fichier .hush).
 Cible
 Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
+Clique pour voir
 Clique sur la carte à relier à « %@ »
 Clé PGP
 Code
@@ -203,6 +204,7 @@ Couleur
 Couleur des cheveux
 Couleur des yeux
 Coupe Tor et la synchronisation : plus rien n'est partagé avec les autres membres
+Cryptomonnaies
 Création
 Création et loisirs
 Création…
@@ -291,6 +293,7 @@ Fichier
 Fichier précédent (←)
 Fichier suivant (→)
 Fichiers
+Flouter à nouveau
 Flèche
 Flèche inversée
 Flèche renommée
@@ -390,6 +393,7 @@ Liens de « %@ »
 Liens, dessins ou placement
 Lieu
 Lieu de naissance
+Lire la vidéo
 Lit et reçoit les changements, n'écrit rien.
 Logiciel
 Ma copie
@@ -403,6 +407,7 @@ Mes projets
 Messageries
 Mettre en avant
 Mettre en favori
+Mettre en spoiler
 Mettre à jour « %@ »
 Mettre à la corbeille
 Mini-carte
@@ -522,6 +527,7 @@ Plus de types
 Plus tard
 Poids
 Point clé
+Portefeuilles et plateformes crypto
 Ports ouverts
 Poser
 Poser un jalon
@@ -591,6 +597,7 @@ Retirer de la liste (le fichier reste sur ton Mac)
 Retirer des favoris
 Retirer l'étoile
 Retirer la photo
+Retirer le spoiler
 Retirer un lien
 Retour
 Retour à la version %@
@@ -657,6 +664,7 @@ Son nom, son partage et sa suppression.
 Sortir du projet
 Source
 Sous-domaines
+Spoiler
 Statut
 Style
 Style copié

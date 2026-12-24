@@ -1,5 +1,6 @@
 import AppKit
 import AudioToolbox
+import AVFoundation
 import ImageIO
 import PDFKit
 import SwiftUI
@@ -24,6 +25,7 @@ enum FileLook {
             case .image: self = .image
             case .pdf: self = .pdf
             case .text: self = .text
+            case .video: self = .video
             case .none: self = f.mime.hasPrefix("audio/") ? .audio : f.mime.hasPrefix("video/") ? .video : .other
             }
         }
@@ -72,13 +74,17 @@ extension VaultStore {
         guard let f = item.file else { return FileFace() }
         if let known = PreviewCache.shared.face(f.sha256) { return known }
         let kind = PreviewKind(f), sound = FileLook(f) == .audio
+        if kind == .video {
+            guard let v = videoSource(item), let still = await v.still(at: 640) else { return FileFace() }
+            let made = FileFace(picture: still.picture, note: Self.time(still.seconds))
+            if handle != nil { PreviewCache.shared.store(f.sha256, made) }
+            return made
+        }
         guard kind != .none || sound, let data = await fileData(item, max: kind == .text ? 2 << 20 : 40 << 20) else { return FileFace() }
         let made = await Task.detached(priority: .utility) { () -> FileFace in
             if sound {
                 guard let w = SoundWave.read(data, bars: 48) else { return FileFace() }
-                let s = Int(w.seconds.rounded(.up))
-                let time = s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
-                return FileFace(wave: w.bars, note: time)
+                return FileFace(wave: w.bars, note: Self.time(w.seconds))
             }
             switch kind {
             case .image:
@@ -89,13 +95,18 @@ extension VaultStore {
             case .text:
                 let head = String(decoding: data.prefix(1200), as: UTF8.self)
                 return FileFace(lines: head.split(whereSeparator: \.isNewline).prefix(14).joined(separator: "\n"))
-            case .none:
+            case .video, .none:
                 return FileFace()
             }
         }.value
         // the vault may have been closed meanwhile
         if handle != nil { PreviewCache.shared.store(f.sha256, made) }
         return made
+    }
+
+    nonisolated private static func time(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded(.up))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
 
     /// A small copy of an image, the right way up, without keeping the full one in memory.
@@ -165,12 +176,29 @@ enum SoundWave {
 
 /// The picture part of a file's or a folder's card.
 struct FilePicture: View {
+    @EnvironmentObject var store: VaultStore
     let item: Item
     let face: FileFace?
+    /// Opens the large preview, for a video.
+    var play: (() -> Void)?
 
     var body: some View {
+        let covered = item.file != nil && store.isCovered(item.uuid)
+        ZStack {
+            // opaque, so that nothing sharp shows at the edges
+            picture.blur(radius: covered ? 24 : 0, opaque: covered).accessibilityHidden(covered)
+            if covered {
+                SpoilerCover { withAnimation(HushMotion.snap) { _ = store.revealed.insert(item.uuid) } }
+            } else if let play, face?.picture != nil, item.file.map(PreviewKind.init) == .video {
+                PlayButton(action: play)
+            }
+        }
+        .clipped()
+    }
+
+    private var picture: some View {
         let tint = item.tint
-        GeometryReader { g in
+        return GeometryReader { g in
             ZStack {
                 Rectangle().fill(tint.opacity(0.09))
                 if let p = face?.picture, item.file.map(PreviewKind.init) == .pdf {
@@ -215,6 +243,54 @@ struct FilePicture: View {
                 ctx.fill(Path(roundedRect: bar, cornerRadius: step * 0.3), with: .color(tint))
             }
         }
+    }
+}
+
+/// Over a blurred picture: what it is, and a click to see it.
+struct SpoilerCover: View {
+    let reveal: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.35)
+            Button(action: reveal) {
+                HStack(spacing: 5) {
+                    Image(systemName: hover ? "eye" : "eye.slash").font(.system(size: 10, weight: .semibold)).frame(width: 14)
+                    Text(verbatim: tr("Spoiler")).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                }
+                .foregroundColor(HushTheme.text)
+                .padding(.horizontal, 10).frame(height: 25)
+                .background(Capsule().fill(Color.black.opacity(hover ? 0.85 : 0.65)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .pointerStyle(.link)
+            .onHover { hover = $0 }
+            .help(tr("Clique pour voir"))
+        }
+    }
+}
+
+private struct PlayButton: View {
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "play.fill").font(.system(size: 13)).foregroundColor(.white).offset(x: 1)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color.black.opacity(hover ? 0.8 : 0.55)))
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.75))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .pointerStyle(.link)
+        .onHover { hover = $0 }
+        .help(tr("Lire la vidéo"))
+        .accessibilityLabel(tr("Lire la vidéo"))
     }
 }
 

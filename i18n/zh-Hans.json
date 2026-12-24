@@ -872,7 +872,6 @@
   "Musique": "音乐",
   "Jeux vidéo": "电子游戏",
   "Développement": "编程开发",
-  "Argent et crypto": "金融与加密货币",
   "Achats et voyages": "购物与旅行",
   "Travail et outils": "工作与工具",
   "Création et loisirs": "创作与休闲",
@@ -1024,5 +1023,14 @@
   "Une copie du projet dans un fichier, à donner à quelqu'un.": "项目的文件副本，可交给他人。",
   "Retour à la version %@": "回到版本 %@",
   "Fusion avec %@": "与 %@ 合并",
-  "Ce nom est déjà sur une autre version.": "这个名称已用于另一个版本。"
+  "Ce nom est déjà sur une autre version.": "这个名称已用于另一个版本。",
+  "Banque et paiement": "银行与支付",
+  "Cryptomonnaies": "加密货币",
+  "Portefeuilles et plateformes crypto": "加密钱包与交易所",
+  "Mettre en spoiler": "标记为剧透",
+  "Retirer le spoiler": "取消剧透标记",
+  "Spoiler": "剧透",
+  "Clique pour voir": "点击查看",
+  "Flouter à nouveau": "重新模糊",
+  "Lire la vidéo": "播放视频"
 }

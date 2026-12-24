@@ -892,7 +892,6 @@
   "Musique": "Music",
   "Jeux vidéo": "Video games",
   "Développement": "Development",
-  "Argent et crypto": "Money & crypto",
   "Achats et voyages": "Shopping & travel",
   "Travail et outils": "Work & tools",
   "Création et loisirs": "Creative & leisure",
@@ -1045,5 +1044,14 @@
   "Une copie du projet dans un fichier, à donner à quelqu'un.": "A copy of the project in a file, to give to someone.",
   "Retour à la version %@": "Back to version %@",
   "Fusion avec %@": "Merge with %@",
-  "Ce nom est déjà sur une autre version.": "This name is already on another version."
+  "Ce nom est déjà sur une autre version.": "This name is already on another version.",
+  "Banque et paiement": "Banking & payments",
+  "Cryptomonnaies": "Cryptocurrencies",
+  "Portefeuilles et plateformes crypto": "Crypto wallets & exchanges",
+  "Mettre en spoiler": "Mark as spoiler",
+  "Retirer le spoiler": "Remove spoiler",
+  "Spoiler": "Spoiler",
+  "Clique pour voir": "Click to view",
+  "Flouter à nouveau": "Blur again",
+  "Lire la vidéo": "Play video"
 }

@@ -81,7 +81,8 @@ enum EntityTypes {
         // an account on any other site comes first among the networks
         let any = f.id == "social" ? [EntityKind(key: "compte", symbol: "person.crop.circle", label: tr("compte"), hint: "", example: tr("Nom du compte"))] : []
         return EntityGroup(id: f.id, symbol: f.symbol, label: f.label, kinds: any + f.brands.map {
-            EntityKind(key: $0.name, symbol: Glyph.logo + $0.logo, label: $0.name, hint: "", example: "@…")
+            EntityKind(key: $0.name, symbol: Glyph.logo + $0.logo, label: $0.name, hint: Brands.tickers[$0.name] ?? "",
+                       example: Brands.wallets.contains($0.name) ? tr("Adresse du portefeuille") : "@…")
         })
     } + [
         EntityGroup(id: "other", symbol: "doc.text", label: tr("Autre"), kinds: [

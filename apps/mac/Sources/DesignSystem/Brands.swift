@@ -12,6 +12,33 @@ struct BrandFamily: Identifiable {
 enum Brands {
     static let all: [(name: String, logo: String)] = families.flatMap(\.brands)
 
+    /// The families whose cards are a wallet: an address, a balance, not a profile.
+    static let wallets = Set(families.filter { ["crypto", "wallets"].contains($0.id) }.flatMap(\.brands).map(\.name))
+
+    /// The short name of a coin, when it is not its name: « BTC » finds Bitcoin.
+    static let tickers: [String: String] = [
+        "Bitcoin": "BTC", "Ethereum": "ETH", "Tether": "USDT", "USD Coin": "USDC", "Monero": "XMR", "Solana": "SOL",
+        "TRON": "TRX", "Litecoin": "LTC", "Dogecoin": "DOGE", "Toncoin": "TON", "Cardano": "ADA", "Zcash": "ZEC",
+        "Polkadot": "DOT", "BNB Chain": "BSC", "Avalanche": "AVAX", "Polygon": "POL · MATIC", "Chainlink": "LINK",
+        "Bitcoin Cash": "BCH", "Bitcoin SV": "BSV", "Bitcoin Gold": "BTG", "Ethereum Classic": "ETC",
+        "Stellar": "XLM", "Shiba Inu": "SHIB", "Aptos": "APT", "Arbitrum": "ARB", "Optimism": "OP",
+        "Cosmos": "ATOM", "Algorand": "ALGO", "Hedera": "HBAR", "Tezos": "XTZ", "Internet Computer": "ICP",
+        "Filecoin": "FIL", "VeChain": "VET", "Kaspa": "KAS", "MultiversX": "EGLD", "Hyperliquid": "HYPE",
+        "Bittensor": "TAO", "Fantom": "FTM", "Cronos": "CRO", "Celestia": "TIA", "Injective": "INJ",
+        "Starknet": "STRK", "zkSync": "ZK", "Mantle": "MNT", "Stacks": "STX", "Immutable": "IMX",
+        "THORChain": "RUNE", "Kusama": "KSM", "Terra Classic": "LUNC", "Nano": "XNO", "Zilliqa": "ZIL",
+        "Harmony": "ONE", "Arweave": "AR", "Helium": "HNT", "Ontology": "ONT", "ICON": "ICX", "Lisk": "LSK",
+        "NEM": "XEM", "Siacoin": "SC", "Pirate Chain": "ARRR", "Horizen": "ZEN", "Secret": "SCRT", "Oasis": "ROSE",
+        "Verge": "XVG", "Decred": "DCR", "DigiByte": "DGB", "Ravencoin": "RVN", "Komodo": "KMD",
+        "Electroneum": "ETN", "Bytecoin": "BCN", "Vertcoin": "VTC", "Namecoin": "NMC", "Peercoin": "PPC",
+        "Uniswap": "UNI", "Maker": "MKR", "Lido": "LDO", "PancakeSwap": "CAKE", "Compound": "COMP",
+        "Synthetix": "SNX", "SushiSwap": "SUSHI", "The Graph": "GRT", "Quant": "QNT", "Jupiter": "JUP",
+        "Raydium": "RAY", "Wrapped Bitcoin": "WBTC", "TrueUSD": "TUSD", "PayPal USD": "PYUSD",
+        "First Digital USD": "FDUSD", "Ethena USDe": "USDE", "Euro Coin": "EURC", "PAX Gold": "PAXG",
+        "Tether Gold": "XAUT", "Decentraland": "MANA", "The Sandbox": "SAND", "Axie Infinity": "AXS",
+        "ApeCoin": "APE", "Chiliz": "CHZ", "Basic Attention Token": "BAT", "Fetch.ai": "FET", "Worldcoin": "WLD",
+    ]
+
     static let families: [BrandFamily] = [
         BrandFamily(id: "social", symbol: "bubble.left.and.bubble.right", label: tr("Réseaux sociaux"), brands: [
             ("Instagram", "instagram"), ("TikTok", "tiktok"), ("Snapchat", "snapchat"), ("X (Twitter)", "x"),
@@ -93,16 +120,58 @@ enum Brands {
             ("TryHackMe", "tryhackme"), ("Hack The Box", "hackthebox"), ("Product Hunt", "producthunt"),
             ("Pastebin", "pastebin"), ("VirusTotal", "virustotal"), ("Cloudflare", "cloudflare"),
         ]),
-        BrandFamily(id: "money", symbol: "creditcard", label: tr("Argent et crypto"), brands: [
+        BrandFamily(id: "money", symbol: "creditcard", label: tr("Banque et paiement"), brands: [
             ("PayPal", "paypal"), ("Revolut", "revolut"), ("Wise", "wise"), ("N26", "n26"), ("Monzo", "monzo"),
             ("Cash App", "cashapp"), ("Venmo", "venmo"), ("Zelle", "zelle"), ("Western Union", "westernunion"),
             ("Payoneer", "payoneer"), ("Klarna", "klarna"), ("Stripe", "stripe"), ("Apple Pay", "applepay"),
             ("Google Pay", "googlepay"), ("Alipay", "alipay"), ("Open Collective", "opencollective"),
-            ("Binance", "binance"), ("Coinbase", "coinbase"), ("OKX", "okx"), ("KuCoin", "kucoin"),
-            ("OpenSea", "opensea"), ("Bitcoin", "bitcoin"), ("Ethereum", "ethereum"), ("Monero", "monero"),
-            ("Litecoin", "litecoin"), ("Solana", "solana"), ("Tether", "tether"), ("Dogecoin", "dogecoin"),
-            ("BNB Chain", "bnbchain"), ("XRP", "xrp"), ("Cardano", "cardano"), ("Polkadot", "polkadot"),
-            ("Dash", "dash"), ("Zcash", "zcash"),
+        ]),
+        BrandFamily(id: "crypto", symbol: "bitcoinsign.circle", label: tr("Cryptomonnaies"), brands: [
+            ("Bitcoin", "bitcoin"), ("Ethereum", "ethereum"), ("Tether", "tether"), ("USD Coin", "usdc"),
+            ("Monero", "monero"), ("Solana", "solana"), ("BNB", "bnb"), ("XRP", "xrp"), ("TRON", "tron"),
+            ("Litecoin", "litecoin"), ("Dogecoin", "dogecoin"), ("Toncoin", "toncoin"), ("Cardano", "cardano"),
+            ("Dash", "dash"), ("Zcash", "zcash"), ("Polkadot", "polkadot"), ("Dai", "dai"), ("BNB Chain", "bnbchain"),
+            ("Avalanche", "avalanche"), ("Polygon", "polygon"), ("Chainlink", "chainlink"),
+            ("Bitcoin Cash", "bitcoincash"), ("Bitcoin SV", "bitcoinsv"), ("Bitcoin Gold", "bitcoingold"),
+            ("Ethereum Classic", "ethereumclassic"), ("Stellar", "stellar"), ("Shiba Inu", "shibainu"),
+            ("Pepe", "pepe"), ("Sui", "sui"), ("Aptos", "aptos"), ("NEAR", "near"), ("Arbitrum", "arbitrum"),
+            ("Optimism", "optimism"), ("Base", "basechain"), ("Cosmos", "cosmoshub"), ("Algorand", "algorand"),
+            ("Hedera", "hedera"), ("Tezos", "tezos"), ("Internet Computer", "internetcomputer"),
+            ("Filecoin", "filecoin"), ("VeChain", "vechain"), ("Kaspa", "kaspa"), ("MultiversX", "multiversx"),
+            ("Hyperliquid", "hyperliquid"), ("Bittensor", "bittensor"), ("Fantom", "fantom"), ("Sonic", "sonic"),
+            ("Cronos", "cronos"), ("Celestia", "celestia"), ("Sei", "sei"), ("Injective", "injective"),
+            ("Starknet", "starknet"), ("zkSync", "zksync"), ("Mantle", "mantle"), ("Linea", "linea"),
+            ("Stacks", "stacks"), ("Immutable", "immutable"), ("THORChain", "thorchain"), ("Kusama", "kusama"),
+            ("Terra Classic", "terraclassic"), ("EOS", "eos"), ("NEO", "neo"), ("IOTA", "iota"), ("Nano", "nano"),
+            ("Qtum", "qtum"), ("Zilliqa", "zilliqa"), ("Waves", "waves"), ("Harmony", "harmony"), ("Celo", "celo"),
+            ("Flow", "flow"), ("Mina", "mina"), ("Arweave", "arweave"), ("Theta", "theta"), ("Helium", "helium"),
+            ("Ontology", "ontology"), ("ICON", "iconchain"), ("Lisk", "lisk"), ("NEM", "nem"), ("Siacoin", "siacoin"),
+            ("Firo", "firo"), ("Beam", "beam"), ("Grin", "grin"), ("Pirate Chain", "piratechain"), ("Dero", "dero"),
+            ("Horizen", "horizen"), ("Secret", "secretnetwork"), ("Oasis", "oasis"), ("PIVX", "pivx"),
+            ("Verge", "verge"), ("Decred", "decred"), ("DigiByte", "digibyte"), ("Ravencoin", "ravencoin"),
+            ("Komodo", "komodo"), ("Electroneum", "electroneum"), ("Bytecoin", "bytecoin"), ("Vertcoin", "vertcoin"),
+            ("Namecoin", "namecoin"), ("Peercoin", "peercoin"), ("Uniswap", "uniswap"), ("Aave", "aave"),
+            ("Maker", "maker"), ("Lido", "lido"), ("PancakeSwap", "pancakeswap"), ("Compound", "compound"),
+            ("Synthetix", "synthetix"), ("SushiSwap", "sushiswap"), ("1inch", "1inch"), ("The Graph", "thegraph"),
+            ("Quant", "quant"), ("ENS", "ens"), ("Jupiter", "jupiter"), ("Pyth", "pyth"), ("Raydium", "raydium"),
+            ("dYdX", "dydx"), ("Wrapped Bitcoin", "wrappedbitcoin"), ("TrueUSD", "trueusd"), ("PayPal USD", "pyusd"),
+            ("First Digital USD", "fdusd"), ("Ethena USDe", "usde"), ("Euro Coin", "eurc"), ("PAX Gold", "paxgold"),
+            ("Tether Gold", "tethergold"), ("Decentraland", "decentraland"), ("The Sandbox", "thesandbox"),
+            ("Axie Infinity", "axieinfinity"), ("ApeCoin", "apecoin"), ("Gala", "gala"), ("Chiliz", "chiliz"),
+            ("Basic Attention Token", "basicattentiontoken"), ("Fetch.ai", "fetchai"), ("Worldcoin", "worldcoin"),
+        ]),
+        BrandFamily(id: "wallets", symbol: "wallet.pass", label: tr("Portefeuilles et plateformes crypto"), brands: [
+            ("MetaMask", "metamask"), ("Phantom", "phantom"), ("Trust Wallet", "trustwallet"), ("Ledger", "ledger"),
+            ("Trezor", "trezor"), ("Exodus", "exodus"), ("Atomic Wallet", "atomicwallet"), ("Rabby", "rabby"),
+            ("Rainbow", "rainbow"), ("Safe", "safewallet"), ("Argent", "argentwallet"), ("Zerion", "zerion"),
+            ("imToken", "imtoken"), ("TokenPocket", "tokenpocket"), ("Coin98", "coin98"), ("Backpack", "backpack"),
+            ("Solflare", "solflare"), ("Keplr", "keplr"), ("MyEtherWallet", "myetherwallet"), ("BitBox", "bitbox"),
+            ("WalletConnect", "walletconnect"), ("Blockchain.com", "blockchaindotcom"), ("Binance", "binance"),
+            ("Coinbase", "coinbase"), ("Kraken", "kraken"), ("OKX", "okx"), ("KuCoin", "kucoin"), ("Bybit", "bybit"),
+            ("Bitget", "bitget"), ("Gate.io", "gateio"), ("Crypto.com", "cryptodotcom"), ("Gemini", "geminiexchange"),
+            ("Bitstamp", "bitstamp"), ("HTX", "htx"), ("Upbit", "upbit"), ("Bithumb", "bithumb"),
+            ("CoinEx", "coinex"), ("SwissBorg", "swissborg"), ("BtcTurk", "btcturk"), ("Paribu", "paribu"),
+            ("OpenSea", "opensea"), ("Rarible", "rarible"), ("CoinMarketCap", "coinmarketcap"),
         ]),
         BrandFamily(id: "shop", symbol: "bag", label: tr("Achats et voyages"), brands: [
             ("Amazon", "amazon"), ("eBay", "ebay"), ("Vinted", "vinted"), ("Leboncoin", "leboncoin"),

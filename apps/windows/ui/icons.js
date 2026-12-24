@@ -27,6 +27,8 @@ const ICONS = {
   "photo": "M4 5h16v14H4zM4 16l5-5 4 4 2.500-2.500L20 17M16.500 9h.01",
   "table": "M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14",
   "waveform": "M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3",
+  "start": "M8.500 6v12l10-6z",
+  "drop": "M12 3.500c4 4.500 6 7.500 6 10.500a6 6 0 0 1-12 0c0-3 2-6 6-10.500z",
   "film": "M4 5h16v14H4zM8 5v14M16 5v14M4 9.500h4M4 14.500h4M16 9.500h4M16 14.500h4",
   "archive": "M4 8h16v12H4zM3 4h18v4H3zM10 12h4",
   "folder": "M3 6h6l2 2.500h10V19H3z",

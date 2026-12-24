@@ -24,12 +24,20 @@ const PICTURE_MAX: u64 = 40 << 20;
 /// Nor longer texts, to read them in the app.
 const TEXT_MAX: u64 = 8 << 20;
 const PDF_MAX: u64 = 128 << 20;
+/// The page holds a whole video while it plays.
+const VIDEO_MAX: u64 = 256 << 20;
 
 /// An error as the screen receives it: a stable code, and the core's French message to translate.
 #[derive(Debug, Serialize)]
 pub struct Fail {
     pub code: &'static str,
     pub message: String,
+}
+
+/// By its name too: not every kind of video has its type written in the vault.
+fn is_video(name: &str, mime: &str) -> bool {
+    let end = name.rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
+    mime.starts_with("video/") || ["mp4", "m4v", "mov", "webm", "mkv", "3gp"].contains(&end.as_str())
 }
 
 impl Fail {
@@ -465,11 +473,11 @@ impl Session {
         })
     }
 
-    /// The bytes of a text or a PDF, to read it in the app. Kept in memory only.
+    /// The bytes of a text, a PDF or a video, to read it in the app. Kept in memory only.
     pub fn content(&self, inv: Uuid, item: Uuid) -> R<Vec<u8>> {
         self.with(|v| {
             let f = v.item(inv, item)?.file.ok_or_else(|| Fail::new("not_found", "cet élément n'a pas de fichier"))?;
-            if f.size > if f.mime == "application/pdf" { PDF_MAX } else { TEXT_MAX } {
+            if f.size > if f.mime == "application/pdf" { PDF_MAX } else if is_video(&f.name, &f.mime) { VIDEO_MAX } else { TEXT_MAX } {
                 return Err(Fail::new("too_big", "fichier trop gros pour un aperçu"));
             }
             let mut out = Vec::with_capacity(f.size as usize);

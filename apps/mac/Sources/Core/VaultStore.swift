@@ -39,6 +39,9 @@ final class VaultStore: ObservableObject {
     /// A file opened before there was an account.
     @Published var waiting: URL?
     @Published var page: Page = .home
+    /// The spoilers looked at since the project was opened: they are covered again when it closes.
+    @Published var revealed: Set<UUID> = []
+
     @Published var selection: UUID? {
         didSet { if selection != nil { selectedLink = nil } }
     }
@@ -113,6 +116,7 @@ final class VaultStore: ObservableObject {
 
     func close() {
         PreviewCache.shared.clear()
+        revealed = []
         showSettings = false
         torTimer?.invalidate()
         torTimer = nil
@@ -602,6 +606,16 @@ final class VaultStore: ObservableObject {
                 try h.call("board_put", ["inv": inv, "elements": try JSONSerialization.jsonObject(with: JSONEncoder().encode([m]))])
             }
         }
+    }
+
+    func isSpoiler(_ u: UUID) -> Bool { current?.tree.flags[u]?.spoiler == true }
+
+    /// Whether the picture of this file has to stay blurred.
+    func isCovered(_ u: UUID) -> Bool { isSpoiler(u) && !revealed.contains(u) }
+
+    func setSpoiler(_ u: UUID, _ on: Bool, at places: [UUID: CGPoint] = [:]) {
+        revealed.remove(u)
+        setFlags([u], at: places) { $0.spoiler = on ? true : nil }
     }
 
     /// Hides, locks or shows cards, as one version; `at` keeps the place of those that had none saved.

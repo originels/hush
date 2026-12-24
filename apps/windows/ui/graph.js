@@ -39,7 +39,7 @@ board.addEventListener("pointerdown", e => {
     else if (picked.has(card) && writable) way = "group";
     else if (free_(card)) way = "card";
   }
-  grab = { x: e.clientX, y: e.clientY, pan, card, link: n === undefined ? null : tree.links[n], moved: false, way, mark: m, value: e.target.closest("[data-value]")?.dataset.value, go: e.target.closest("[data-open]")?.dataset.open, unveil: e.target.closest(".unveil"), shift: e.shiftKey, at: card && { ...place.get(card) } };
+  grab = { x: e.clientX, y: e.clientY, pan, card, link: n === undefined ? null : tree.links[n], moved: false, way, mark: m, value: e.target.closest("[data-value]")?.dataset.value, go: e.target.closest("[data-open]")?.dataset.open, unveil: e.target.closest(".unveil"), cover: e.target.closest(".spoil"), start: e.target.closest(".watch"), shift: e.shiftKey, at: card && { ...place.get(card) } };
   if (way === "group") {
     const [us, marks] = m && !pickedMarks.has(m.id) ? along(m) : [[...picked], tree.marks.filter(o => pickedMarks.has(o.id))];
     grab.cards = us.filter(free_).map(u => [u, { ...place.get(u) }]);
@@ -83,6 +83,8 @@ board.addEventListener("pointerup", e => {
     if (g.mark) pick(g.shift ? picked : [], g.shift ? pickedMarks.has(g.mark.id) ? [...pickedMarks].filter(x => x !== g.mark.id) : [...pickedMarks, g.mark.id] : [g.mark.id]);
     else if (g.go) visit(g.go);
     else if (g.unveil && writable) unhide(g.card);
+    else if (g.cover) uncover(g.card);
+    else if (g.start) look_(byId(g.card));
     else if (g.value !== undefined && writable && using === "select" && !g.shift) { select(g.card); openValue(g.card, g.value); }
     else if (g.card && g.shift) toggle(g.card);
     else if (using === "hand") return;
@@ -311,7 +313,7 @@ function cardMenu(i, x, y) {
   menu(x, y, [
     [["pencil", tr("Modifier"), () => editCard(i)], ...see, style, colors, ["brush", tr("Copier le style"), () => copyStyle(i), { key: "Ctrl+Alt+C" }], ...copied ? [["brush", tr("Coller le style"), () => pasteStyle(i), { key: "Ctrl+Alt+V" }]] : [],
       ...look2, ["rename", tr("Renommer"), () => rename_(i)], ["tag", tr("Étiquettes et notes"), () => openDetails(u, true)], ...words, ["original", tr("Taille d'origine"), () => resize(u, null), { off: flags.locked || !tree.sizes.has(u) }]],
-    [["report", tr("Ajouter au rapport"), () => toReport(i), { off: tree.report === u }], ["link", i.file ? tr("Relier la pièce jointe") : tr("Relier la carte"), () => connect(u)],
+    [...spoilerLines(i), ["report", tr("Ajouter au rapport"), () => toReport(i), { off: tree.report === u }], ["link", i.file ? tr("Relier la pièce jointe") : tr("Relier la carte"), () => connect(u)],
       ["bookmark", i.starred ? tr("Retirer des favoris") : tr("Mettre en favori"), () => change([{ op: "update", item: u, patch: { starred: !i.starred } }])],
       [flags.locked ? "unlock" : "lock", flags.locked ? tr("Déverrouiller") : tr("Verrouiller"), () => setFlags([u], f => ({ ...f, locked: !flags.locked }))],
       ["eyeoff", tr("Cacher"), () => { if (focusOn === u) focusOn = null; select(null); setFlags([u], f => ({ ...f, hidden: true })); }]],

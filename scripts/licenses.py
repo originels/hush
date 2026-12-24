@@ -80,6 +80,31 @@ def texts(folder):
     return out
 
 
+# The sets of logos that ask for their licence to come along (apps/mac/Resources/logos/README.md says which logo is from where).
+LOGOS = '''Licence of the drawings of some logos: web3icons, https://github.com/0xa3k5/web3icons, Copyright (c) 2024 0xa3k5,
+and Custom Brand Icons, https://github.com/elax46/custom-brand-icons, Copyright (c) 2026
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.'''
+
+
 def write(out, folder, crates, target):
     packages = shipped(folder, crates, target)
     by_text, silent, listed = {}, [], []
@@ -103,6 +128,7 @@ def write(out, folder, crates, target):
         parts.append("LIBRARIES THAT COME WITHOUT A LICENCE FILE (licence and authors as they declare them)\n\n" + "\n".join(silent))
     if "windows" in target:
         parts.append(WEBVIEW2)
+    parts.append(LOGOS)
     for text, users in sorted(by_text.items(), key=lambda x: (-len(x[1]), x[1])):
         parts.append("Licence of: " + ", ".join(users) + "\n\n" + text)
     with open(os.path.join(out, "THIRD_PARTY_LICENSES.txt"), "w", encoding="utf-8") as f:

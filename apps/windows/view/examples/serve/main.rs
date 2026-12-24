@@ -14,7 +14,7 @@ use hush_view::{web_address, Device, Fail, KdfParams, Session};
 use serde_json::{json, Value};
 
 /// The app's own (app/tauri.conf.json), with this server in the place of Tauri.
-const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src blob:; connect-src 'self'";
+const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; frame-src blob:; connect-src 'self'";
 
 /// Also `?lang=ar`, to see another language, and `?frame=ten` or `linux` for the window of another system.
 const BRIDGE: &str = r#"const asked = new URLSearchParams(location.search).get("lang");
@@ -48,6 +48,8 @@ fn files(vault: &str) -> Vec<String> {
         std::fs::write(&p, content).unwrap();
         all.push(p.to_string_lossy().into_owned());
     }
+    // one of one's own, a video for example
+    all.extend(std::env::var("HUSH_TRY_FILE"));
     all
 }
 

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// What a file can be shown as.
 enum PreviewKind {
-    case image, pdf, text, none
+    case image, pdf, text, video, none
 
     init(_ f: FileRef) {
         let ext = (f.name as NSString).pathExtension.lowercased()
@@ -17,6 +17,9 @@ enum PreviewKind {
         } else if f.mime.hasPrefix("text/") || ["json", "xml", "csv", "tsv", "md", "markdown", "txt", "log", "yml", "yaml", "toml",
                                                 "ini", "html", "htm", "css", "js", "ts", "py", "rs", "swift", "sh", "sql", "eml", "vcf"].contains(ext) {
             self = .text
+        } else if ["mp4", "m4v", "mov", "3gp"].contains(ext) || ["video/mp4", "video/quicktime"].contains(f.mime) {
+            // what the system plays by itself; the others open with their app
+            self = .video
         } else {
             self = .none
         }
@@ -28,8 +31,11 @@ enum PreviewContent {
     case image(NSImage)
     case pdf(PDFDocument)
     case text(String)
+    case video(VideoSource)
     case tooBig
     case unavailable
+    /// A spoiler, until someone asks to see it.
+    case covered
 }
 
 @MainActor
@@ -70,13 +76,17 @@ extension VaultStore {
         let kind = PreviewKind(f)
         let limit: UInt64 = kind == .text ? 8 << 20 : 128 << 20
         guard kind != .none else { return .unavailable }
+        if kind == .video {
+            guard let v = videoSource(item), (try? await v.asset.load(.isPlayable)) == true else { return .unavailable }
+            return .video(v)
+        }
         guard f.size <= limit else { return .tooBig }
         guard let data = await fileData(item, max: limit) else { return .unavailable }
         switch kind {
         case .image: return NSImage(data: data).map(PreviewContent.image) ?? .unavailable
         case .pdf: return PDFDocument(data: data).map(PreviewContent.pdf) ?? .unavailable
         case .text: return .text(String(decoding: data, as: UTF8.self))
-        case .none: return .unavailable
+        case .video, .none: return .unavailable
         }
     }
 }
@@ -86,9 +96,10 @@ extension VaultStore {
 /// The top of a file tile, the same picture as on the graph.
 struct FileThumbnail: View {
     let item: Item
+    let play: () -> Void
 
     var body: some View {
-        FileFaceReader(item: item) { FilePicture(item: item, face: $0) }
+        FileFaceReader(item: item) { FilePicture(item: item, face: $0, play: play) }
             .frame(height: 104)
             .clipShape(RoundedRectangle(cornerRadius: 8))
     }
@@ -101,6 +112,9 @@ struct QuickLookOverlay: View {
     @EnvironmentObject var store: VaultStore
     let files: [Item]
     @Binding var current: UUID?
+    /// What the sidebar takes on the left and on the right, where the page goes under it.
+    var beside: (left: CGFloat, right: CGFloat) = (0, 0)
+    @Environment(\.layoutDirection) private var direction
     @State private var content: PreviewContent?
     /// Markdown shown formatted (the default) or as its source.
     @State private var showSource = false
@@ -118,7 +132,9 @@ struct QuickLookOverlay: View {
                     header(item)
                     Divider().overlay(Color.white.opacity(0.08))
                     Group {
-                        switch content {
+                        switch store.isCovered(item.uuid) ? .covered : content {
+                        case .covered?:
+                            SpoilerCover { store.revealed.insert(item.uuid) }
                         case nil:
                             ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
                         case .image(let img)?:
@@ -137,6 +153,8 @@ struct QuickLookOverlay: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(18)
                             }
+                        case .video(let v)?:
+                            VideoPreview(source: v).id(item.uuid)
                         case .tooBig?:
                             noPreview(item, "Ce fichier est trop gros pour un aperçu.")
                         case .unavailable?:
@@ -151,6 +169,8 @@ struct QuickLookOverlay: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .shadow(color: .black.opacity(0.6), radius: 30, y: 10)
                 .padding(40)
+                .padding(.leading, direction == .rightToLeft ? beside.right : beside.left)
+                .padding(.trailing, direction == .rightToLeft ? beside.left : beside.right)
                 .task(id: item.uuid) {
                     content = nil
                     content = await store.previewContent(item)

@@ -11,7 +11,7 @@
       { "create": false, "title": "Hush", "width": 1180, "height": 760, "minWidth": 760, "minHeight": 560, "backgroundColor": "#000000", "theme": "Dark" }
     ],
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src blob:; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; frame-src blob:; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": {

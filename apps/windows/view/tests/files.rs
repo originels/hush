@@ -48,6 +48,21 @@ impl Open {
     }
 }
 
+/// The page plays a video by itself, even at a size where a text is refused.
+#[test]
+fn a_video_is_read_whole_where_a_text_is_too_big() {
+    let o = mine();
+    let bytes: Vec<u8> = (0..9u32 << 20).map(|i| (i % 251) as u8).collect();
+    for (name, read) in [("film.mp4", true), ("FILM.MKV", true), ("journal.txt", false)] {
+        std::fs::write(o.at(name), &bytes).unwrap();
+        let out = o.change(json!([{ "op": "add_file", "path": o.at(name), "x": 0, "y": 0 }]));
+        let u = out["added"][0].as_str().unwrap().parse().unwrap();
+        let got = o.s.content(o.demo.project, u);
+        assert_eq!(got.is_ok(), read, "{name}");
+        assert!(got.map_or(true, |b| b == bytes), "{name}");
+    }
+}
+
 #[test]
 fn a_file_is_read_opened_and_exported() {
     let o = mine();
