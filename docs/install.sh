@@ -31,7 +31,13 @@ ditto -x -k "$TMP/Hush.zip" "$TMP/unpack"
 rm -rf "$APP.new"
 ditto "$TMP/unpack/Hush.app" "$APP.new"
 xattr -dr com.apple.quarantine "$APP.new" 2>/dev/null || true
-rm -rf "$APP"
+if [[ -d "$APP" && ! -w "$APP" ]]; then
+  # put there by Hush.pkg, it belongs to the system
+  echo "→ Replacing the Hush put there by its installer: macOS asks for your password."
+  sudo rm -rf "$APP" || stop "the Hush in Applications could not be replaced."
+else
+  rm -rf "$APP"
+fi
 mv "$APP.new" "$APP"
 
 echo "✓ Installed in $APP"

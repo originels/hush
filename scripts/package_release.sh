@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Packages the Mac app for a release: Hush.dmg (a styled window to drag Hush into Applications),
-# Hush.zip and checksums.txt, in apps/mac/build/dist.
+# Hush.pkg (an installer, step by step), Hush.zip and checksums.txt, in apps/mac/build/dist.
 #   bash scripts/package_release.sh                    → builds Hush.app first (scripts/build_app.sh)
 #   bash scripts/package_release.sh --from-app X.app   → packages an app that is already built
 #   bash scripts/package_release.sh [--from-app X.app] OUT_DIR
@@ -33,6 +33,8 @@ mkdir -p "$DIST"
 
 echo "→ Hush.zip"
 ditto -c -k --keepParent "$APP" "$DIST/Hush.zip"
+
+bash "$ROOT/scripts/make_pkg.sh" "$APP" "$DIST"
 
 echo "→ Hush.dmg"
 STAGING="$DIST/dmg-staging"
@@ -85,7 +87,7 @@ hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -ov -o "$DIST/Hush.dmg
 rm -f "$RW"
 rm -rf "$STAGING"
 
-(cd "$DIST" && shasum -a 256 Hush.dmg Hush.zip > checksums.txt)
+(cd "$DIST" && shasum -a 256 Hush.dmg Hush.pkg Hush.zip > checksums.txt)
 
 echo "✓ Hush $VERSION prêt dans $DIST :"
 ls -lh "$DIST"
