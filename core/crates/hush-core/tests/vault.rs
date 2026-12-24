@@ -47,6 +47,24 @@ fn create_add_save_reopen() {
 }
 
 #[test]
+fn a_project_at_a_glance() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut v = new_vault(&dir.path().join("a.hush"), true);
+    let inv = v.create_investigation("Loutres").unwrap();
+    let empty = v.overview(inv).unwrap();
+    assert_eq!((empty.items.len(), empty.tree.links.len(), empty.members), (0, 0, 1));
+    let a = v.add_item(inv, NewItem::text("note", "contenu secret")).unwrap();
+    let b = v.add_item(inv, NewItem::entity("domain", "exemple.com")).unwrap();
+    v.link(inv, a, b, "cite").unwrap();
+    v.save().unwrap();
+    let o = v.overview(inv).unwrap();
+    assert_eq!((o.items.len(), o.tree.links.len(), o.members, o.author.as_str()), (2, 1, 1, "renard"));
+    assert_eq!(o.changed, v.history(inv).unwrap()[0].date);
+    assert!(o.changed >= empty.changed);
+    assert!(!serde_json::to_string(&o).unwrap().contains("contenu secret"), "the contents stay in the vault");
+}
+
+#[test]
 fn wrong_password_and_tampering_fail() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a.hush");

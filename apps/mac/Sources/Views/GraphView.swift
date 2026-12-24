@@ -855,37 +855,9 @@ struct GraphView: View {
 
     // MARK: - Geometry
 
-    /// Top-level items, plus anything linked.
-    private var visibleItems: [Item] {
-        let linked = Set((store.current?.tree.links ?? []).flatMap { [$0.from, $0.to] })
-        let flags = store.current?.tree.flags ?? [:]
-        return store.items.filter { i in
-            let f = flags[i.uuid]
-            return f?.hidden != true && (i.folder == nil || linked.contains(i.uuid) || f?.shown == true)
-        }
-    }
+    private var visibleItems: [Item] { store.current?.tree.shown(store.items) ?? store.items }
 
-    /// Saved positions, and free slots for the cards that have none yet.
-    private func positions(for items: [Item]) -> [UUID: CGPoint] {
-        let layout = store.current?.tree.layout ?? [:]
-        var out: [UUID: CGPoint] = [:]
-        var taken = layout.values.map { CGPoint(x: $0.x, y: $0.y) }
-        var slot = 0
-        for item in items {
-            if let p = layout[item.uuid] {
-                out[item.uuid] = CGPoint(x: p.x, y: p.y)
-                continue
-            }
-            var c: CGPoint
-            repeat {
-                c = CGPoint(x: 160 + Double(slot % 4) * 300, y: 110 + Double(slot / 4) * 160)
-                slot += 1
-            } while taken.contains { abs($0.x - c.x) < 290 && abs($0.y - c.y) < 120 }
-            taken.append(c)
-            out[item.uuid] = c
-        }
-        return out
-    }
+    private func positions(for items: [Item]) -> [UUID: CGPoint] { store.current?.tree.positions(for: items) ?? [:] }
 
     /// A card's frame on screen.
     private func rect(_ id: UUID, pos: [UUID: CGPoint], nodes: [Item]) -> CGRect? {
@@ -1634,7 +1606,7 @@ struct GraphCard: View {
         var out = item.known.map { f in
             let face = faces[f.name] ?? ValueFace()
             let web = face.masked == true ? nil : FieldCatalog.web(f)
-            let shown = FieldCatalog.shown(f.name, value: f.value)
+            let shown = FieldCatalog.shown(f.name, value: f.value, among: item.fields ?? [])
             return Row(name: f.name, label: face.name ?? shown.label, value: f.value, face: face, web: web, symbol: shown.symbol)
         }
         if let c = item.caption {
@@ -2172,7 +2144,7 @@ struct ValuePanel: View {
         .onAppear { DispatchQueue.main.async { focus = true } }
     }
 
-    private var label: String { name.map(FieldCatalog.label) ?? tr("Lien") }
+    private var label: String { name.map { FieldCatalog.label($0, among: item.fields ?? []) } ?? tr("Lien") }
 
     private func change(_ f: (inout ValueFace) -> Void) {
         var n = face

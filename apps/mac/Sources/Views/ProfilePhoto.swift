@@ -30,6 +30,25 @@ struct ProfilePhoto: View {
     }
 }
 
+/// The picture another member shares in the open project. Read once: a new picture has another `photo`.
+struct MemberPhoto: View {
+    @EnvironmentObject var store: VaultStore
+    let member: MemberInfo
+    let size: CGFloat
+    @State private var image: NSImage?
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.white.opacity(0.12))
+            if let image { Image(nsImage: image).resizable().interpolation(.high).scaledToFill() }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+        .onChange(of: member.photo, initial: true) { image = store.memberPhoto(member.key) }
+    }
+}
+
 /// The picture as a button that lets one choose another.
 struct ProfilePhotoButton: View {
     @EnvironmentObject var store: VaultStore
@@ -64,6 +83,12 @@ struct ProfilePhotoButton: View {
 }
 
 extension VaultStore {
+    func memberPhoto(_ key: String) -> NSImage? {
+        guard let h = handle, let inv = currentInvestigation else { return nil }
+        let data: String? = try? h.get("member_photo", ["inv": inv, "key": key])
+        return data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+    }
+
     func choosePhoto() {
         let p = NSOpenPanel()
         p.allowedContentTypes = [.image]

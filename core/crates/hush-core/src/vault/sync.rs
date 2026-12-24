@@ -16,6 +16,7 @@
 //! In manual mode (manual.rs) a side sends only what its owner sent, and what it receives waits
 //! to be taken in. The other side sees no difference.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
@@ -26,6 +27,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::card::Card;
 use super::share::Received;
 use super::sign::verify_bytes;
 use super::{Vault, B64};
@@ -106,6 +108,9 @@ pub struct LinkInfo {
     pub valid: bool,
 }
 
+/// Members' cards, by key, with their dates.
+type Known = BTreeMap<String, DateTime<Utc>>;
+
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 enum Msg {
@@ -126,11 +131,24 @@ enum Msg {
     Welcome { investigation: Uuid, key: String, nonce: String, sig: String },
     Proof { sig: String },
     /// In; the decisions this side knows follow, so the asker can check who it talks to.
-    Admitted { log: Vec<Decision> },
+    Admitted {
+        log: Vec<Decision>,
+        /// The members' cards this side has. None: a version of Hush that has no cards.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cards: Option<Known>,
+    },
     /// The link has a waiting room: come back once someone has let you in.
     Waiting { message: String },
     /// A copy of the investigation follows: `size` bytes, opened with `code`. Size 0: no copy.
-    Offer { size: u64, code: String },
+    /// The cards the other side lacks come with it, and the list of those this side has.
+    Offer {
+        size: u64,
+        code: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        cards: Vec<Card>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        known: Option<Known>,
+    },
     Refused { message: String },
 }
 
@@ -586,8 +604,8 @@ pub fn sync_with_password<S: Read + Write>(
         }
         _ => return Err(unexpected()),
     };
-    let their_log = match recv(&mut s)? {
-        Msg::Admitted { log } => log,
+    let (their_log, their_cards) = match recv(&mut s)? {
+        Msg::Admitted { log, cards } => (log, cards),
         Msg::Waiting { message } => return Err(Error::Waiting(message)),
         _ => return Err(unexpected()),
     };
@@ -607,11 +625,11 @@ pub fn sync_with_password<S: Read + Write>(
         have
     };
     if have {
-        send_copy(vault, inv, &mut s)?;
+        send_copy(vault, inv, &mut s, their_cards)?;
     } else {
-        send(&mut s, &Msg::Offer { size: 0, code: String::new() })?;
+        send(&mut s, &Msg::Offer { size: 0, code: String::new(), cards: vec![], known: Some(Known::new()) })?;
     }
-    recv_copy(vault, inv, &mut s)
+    Ok(recv_copy(vault, inv, &mut s)?.0)
 }
 
 /// Answers a session started by another vault at its own address (tests, and investigations
@@ -704,10 +722,13 @@ pub fn serve_peer_at<S: Read + Write>(vault: &Mutex<Vault>, mut s: S, door: Door
         Err(e) => return refuse(&mut s, e),
     }
     // the decisions travel first, so the other side knows who we are now
-    let log = lock(vault)?.decisions(inv)?;
-    send(&mut s, &Msg::Admitted { log })?;
-    let got = recv_copy(vault, inv, &mut s)?;
-    send_copy(vault, inv, &mut s)?;
+    let (log, cards) = {
+        let mut v = lock(vault)?;
+        (v.decisions(inv)?, v.known_cards(inv)?)
+    };
+    send(&mut s, &Msg::Admitted { log, cards: Some(cards) })?;
+    let (got, known) = recv_copy(vault, inv, &mut s)?;
+    send_copy(vault, inv, &mut s, known)?;
     Ok(got)
 }
 
@@ -764,31 +785,41 @@ impl Drop for Temp {
     }
 }
 
-fn send_copy<S: Write>(vault: &Mutex<Vault>, inv: Uuid, s: &mut S) -> Result<()> {
+/// `theirs`: the cards the other side has (None: it knows nothing of cards).
+fn send_copy<S: Write>(vault: &Mutex<Vault>, inv: Uuid, s: &mut S, theirs: Option<Known>) -> Result<()> {
     let tmp = Temp::new();
     // the code is 100 random bits and Tor already encrypts: no need for a slow key derivation
     let code = lock(vault)?.share_sent(inv, &tmp.0, KdfParams::insecure_fast())?;
     let size = fs::metadata(&tmp.0)?.len();
-    send(s, &Msg::Offer { size, code })?;
+    let (cards, known) = {
+        let mut v = lock(vault)?;
+        let cards = theirs.map(|k| v.cards_since(inv, &k)).transpose()?.unwrap_or_default();
+        (cards, v.known_cards(inv)?)
+    };
+    send(s, &Msg::Offer { size, code, cards, known: Some(known) })?;
     io::copy(&mut File::open(&tmp.0)?, s)?;
     s.flush()?;
     Ok(())
 }
 
-fn recv_copy<S: Read>(vault: &Mutex<Vault>, inv: Uuid, s: &mut S) -> Result<Option<Received>> {
-    let Msg::Offer { size, code } = recv(s)? else {
+/// What came in, and the cards the other side has.
+fn recv_copy<S: Read>(vault: &Mutex<Vault>, inv: Uuid, s: &mut S) -> Result<(Option<Received>, Option<Known>)> {
+    let Msg::Offer { size, code, cards, known } = recv(s)? else {
         return Err(unexpected());
     };
     if size == 0 {
-        return Ok(None);
+        return Ok((None, known));
     }
     let tmp = Temp::new();
     let copied = io::copy(&mut s.take(size), &mut File::create(&tmp.0)?)?;
     if copied != size {
         return Err(Error::Refused("la connexion a été coupée pendant l'envoi".into()));
     }
-    let got = lock(vault)?.receive_only(&tmp.0, &code, Some(inv), true)?;
-    Ok(got.into_iter().next())
+    let mut v = lock(vault)?;
+    let got = v.receive_only(&tmp.0, &code, Some(inv), true)?;
+    // after the copy: it says who is in
+    v.merge_cards(inv, cards)?;
+    Ok((got.into_iter().next(), known))
 }
 
 // ── small helpers ───────────────────────────────────────────────────────────

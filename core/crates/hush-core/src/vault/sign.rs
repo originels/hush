@@ -130,7 +130,7 @@ impl Vault {
         Ok(IdentityInfo::new(&me.name, &me.signing))
     }
 
-    /// The profile picture, if there is one. Never shared.
+    /// The profile picture, if there is one.
     pub fn photo(&self) -> Result<Option<Vec<u8>>> {
         self.device.photo()
     }
@@ -138,6 +138,12 @@ impl Vault {
     pub fn set_photo(&mut self, photo: Option<&[u8]>) -> Result<()> {
         self.ensure_identity()?;
         self.device.set_photo(photo)
+    }
+
+    /// Shows the picture to the members of one's investigations, or keeps it here.
+    pub fn set_photo_shared(&mut self, on: bool) -> Result<()> {
+        self.ensure_identity()?;
+        self.device.set_photo_shared(on)
     }
 
     /// A new name; the keys stay, so earlier signatures stay yours.
@@ -233,7 +239,11 @@ impl Vault {
         if let Some(p) = me.personas.iter_mut().find(|p| p.investigation == Some(inv)) {
             p.name = name;
         }
-        self.store_side()
+        self.store_side()?;
+        if self.root.investigations.contains_key(&inv) {
+            self.refresh_card(inv, true)?;
+        }
+        Ok(())
     }
 
     /// Gives this vault a face of its own in an investigation, the first time it acts there. In an

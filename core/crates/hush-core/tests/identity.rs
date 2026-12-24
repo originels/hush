@@ -135,7 +135,7 @@ fn fingerprints_are_short_and_stable() {
 }
 
 #[test]
-fn the_photo_is_kept_and_never_shared() {
+fn the_photo_is_kept_and_not_in_a_shared_file() {
     let dir = tempfile::tempdir().unwrap();
     let (path, out) = (dir.path().join("a.hush"), dir.path().join("partage.hush"));
     // easy to find in an unencrypted file if it ever left

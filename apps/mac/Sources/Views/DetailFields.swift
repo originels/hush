@@ -199,14 +199,49 @@ enum FieldCatalog {
 
     private static let byKey: [String: FieldKind] = Dictionary(uniqueKeysWithValues: all.map { ($0.key.lowercased(), $0) })
 
+    /// The same detail written twice is kept as « Adresse IP » and « Adresse IP #2 »: each value has a name
+    /// of its own in the file. This is the name without the number.
+    static func base(_ name: String) -> String {
+        guard let r = name.range(of: " #[0-9]+$", options: .regularExpression), r.lowerBound > name.startIndex else { return name }
+        return String(name[..<r.lowerBound])
+    }
+
+    private static func same(_ a: String, _ b: String) -> Bool { base(a).caseInsensitiveCompare(base(b)) == .orderedSame }
+
+    /// Which one of several it is, in the order of the card. None when it is the only one.
+    static func number(_ name: String, among fields: [Field]) -> Int? {
+        let twins = fields.filter { same($0.name, name) }
+        return twins.count > 1 ? twins.firstIndex { $0.name == name }.map { $0 + 1 } : nil
+    }
+
+    /// The name on a card: « Adresse IP », or « Adresse IP #1 » when there is another.
+    static func label(_ name: String, among fields: [Field]) -> String {
+        if let n = number(name, among: fields) { return label(base(name)) + " #\(n)" }
+        // left alone, a known detail loses its number; a name typed by hand stays as written
+        return kind(name) == nil ? name : label(base(name))
+    }
+
+    /// The name to write for a detail: free among `used` (lower case), with a number if it has to.
+    static func free(_ name: String, used: Set<String>) -> String {
+        guard used.contains(name.lowercased()) else { return name }
+        let b = base(name)
+        var i = 2
+        while used.contains("\(b) #\(i)".lowercased()) { i += 1 }
+        return "\(b) #\(i)"
+    }
+
+    /// These fill one place of the item: never twice.
+    static let single: Set = [source, link, tags]
+
     /// The known kind for a stored name, or one typed in any language.
     static func kind(_ name: String) -> FieldKind? {
-        let n = name.trimmingCharacters(in: .whitespaces)
+        let n = base(name.trimmingCharacters(in: .whitespaces))
         if let k = byKey[n.lowercased()] { return k }
         return all.first { $0.label.compare(n, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
     }
 
-    static func label(_ name: String) -> String { kind(name)?.label ?? name }
+    /// Out of its card, a second value keeps its number: « Adresse IP #2 ».
+    static func label(_ name: String) -> String { kind(name).map { $0.label + name.dropFirst(base(name).count) } ?? name }
 
     /// The icon of a detail: its own for a known name, else what a word of the name says, else what the value looks like.
     /// The details that hold an address: « alexm.com » is a link there.
@@ -214,7 +249,7 @@ enum FieldCatalog {
 
     /// The page a detail leads to, when its value is a web address.
     static func web(_ f: Field) -> WebLink? {
-        WebLink(f.value, expected: addresses.contains(f.name), free: kind(f.name) == nil && f.value.contains(".") && !holdsName(f.name))
+        WebLink(f.value, expected: addresses.contains(base(f.name)), free: kind(f.name) == nil && f.value.contains(".") && !holdsName(f.name))
     }
 
     /// Whether a name typed by hand speaks of a person or an account: « alex.me » is a username there, not a site.
@@ -224,8 +259,8 @@ enum FieldCatalog {
     }
 
     /// A detail's name and icon: those of the name that was chosen, whatever address it holds.
-    static func shown(_ name: String, value: String) -> (label: String, symbol: String) {
-        (label(name), symbol(name, value: value))
+    static func shown(_ name: String, value: String, among fields: [Field] = []) -> (label: String, symbol: String) {
+        (label(name, among: fields), symbol(name, value: value))
     }
 
     /// The name given to an address written without one: the first free name for a link, else its site.
@@ -359,6 +394,8 @@ struct DetailDraft: Identifiable, Hashable {
     let id = UUID()
     var name: String
     var value: String
+    /// The name it already has in the file.
+    var key: String?
 }
 
 enum DetailFocus: Hashable {
@@ -371,6 +408,8 @@ struct DetailRow: View {
     @Binding var draft: DetailDraft
     var focus: FocusState<DetailFocus?>.Binding
     var used: Set<String> = []
+    /// Which one it is, when the card has several of the same name.
+    var number: Int?
     var onRemove: () -> Void
 
     @State private var highlighted = 0
@@ -379,7 +418,7 @@ struct DetailRow: View {
     private var nameFocused: Bool { focus.wrappedValue == .name(draft.id) }
 
     private var suggestions: [FieldKind] {
-        let list = FieldCatalog.matches(draft.name, excluding: used)
+        let list = FieldCatalog.matches(draft.name, excluding: used.intersection(FieldCatalog.single))
         // nothing to suggest once the name is exactly a known one
         if let only = list.first, list.count == 1, only.label.compare(draft.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame {
             return []
@@ -416,6 +455,9 @@ struct DetailRow: View {
                         picked = true
                         return .handled
                     }
+                if let number {
+                    Text(verbatim: "#\(number)").font(.system(size: 12, weight: .semibold)).foregroundColor(HushTheme.muted).fixedSize()
+                }
             }
             .padding(.horizontal, 12)
             .frame(width: 200, height: 36)
@@ -529,6 +571,13 @@ struct DetailValues {
 
     init(_ drafts: [DetailDraft]) {
         let used = Set(drafts.map { FieldCatalog.stored($0.name) })
+        /// The name a line had in the file, as long as it was not given another.
+        func kept(_ d: DetailDraft) -> String? {
+            guard let k = d.key, FieldCatalog.base(k).caseInsensitiveCompare(FieldCatalog.base(FieldCatalog.stored(d.name))) == .orderedSame else { return nil }
+            return k
+        }
+        // what was there keeps its name, and with it its look on the graph and its history
+        var taken = Set(drafts.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.compactMap(kept).map { $0.lowercased() })
         for d in drafts {
             let value = d.value.trimmingCharacters(in: .whitespacesAndNewlines)
             var name = d.name.trimmingCharacters(in: .whitespaces)
@@ -541,11 +590,9 @@ struct DetailValues {
             case FieldCatalog.tags:
                 tags += value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             case let key:
-                if let i = fields.firstIndex(where: { $0.name.caseInsensitiveCompare(key) == .orderedSame }) {
-                    fields[i].value = value
-                } else {
-                    fields.append(Field(name: key, value: value))
-                }
+                let name = kept(d) ?? FieldCatalog.free(key, used: taken)
+                taken.insert(name.lowercased())
+                fields.append(Field(name: name, value: value))
             }
         }
     }

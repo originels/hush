@@ -64,7 +64,7 @@ impl Vault {
         let copy_of = Some(CopyOf { origins, ..Default::default() });
         self.root.investigations.insert(
             inv,
-            InvRef { head, title: tree.title.clone(), status: tree.status, tags, log: None, lines: None, copy_of, extra: Default::default() },
+            InvRef { head, title: tree.title.clone(), status: tree.status, tags, log: None, lines: None, cards: None, copy_of, extra: Default::default() },
         );
         let received = Received {
             investigation: inv,

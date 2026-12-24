@@ -48,7 +48,7 @@ enum HushCore {
 
     /// One operation on this Mac's account, which is in no vault.
     @discardableResult
-    static func account(_ op: String, _ args: [String: String?] = [:]) throws -> Data {
+    static func account(_ op: String, _ args: [String: Any?] = [:]) throws -> Data {
         var req = args.compactMapValues { $0 }
         req["op"] = op
         let body = String(data: try JSONSerialization.data(withJSONObject: req), encoding: .utf8)!

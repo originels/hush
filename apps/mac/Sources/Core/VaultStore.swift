@@ -15,6 +15,9 @@ final class VaultStore: ObservableObject {
     @Published private(set) var handle: VaultHandle?
     @Published private(set) var meta: VaultMeta?
     @Published private(set) var investigations: [InvSummary] = []
+    /// What the home page shows of each project, read again only when the project changed.
+    @Published private(set) var overviews: [UUID: ProjectOverview] = [:]
+    private var overviewStamps: [UUID: InvSummary] = [:]
     /// The projects that are our own copy of someone else's.
     @Published private(set) var copies: [CopyInfo] = []
     /// A share or a backup to take projects from, once a vault is open.
@@ -125,6 +128,8 @@ final class VaultStore: ObservableObject {
         handle = nil
         meta = nil
         investigations = []
+        overviews = [:]
+        overviewStamps = [:]
         copies = []
         membersData = nil
         current = nil
@@ -366,8 +371,24 @@ final class VaultStore: ObservableObject {
             meta = try h.get("vault")
             investigations = try h.get("list")
             copies = try h.get("copies")
-            if let inv = currentInvestigation { try load(inv) } else { loadMembers() }
+            if let inv = currentInvestigation { try load(inv) } else { loadMembers(); loadOverviews() }
         }
+    }
+
+    /// Reads what the home page shows of the projects that changed since the last time.
+    func loadOverviews() {
+        guard let h = handle else { return }
+        var all = overviews.filter { o in investigations.contains { $0.uuid == o.key } }
+        for inv in investigations where overviewStamps[inv.uuid] != inv || all[inv.uuid] == nil {
+            all[inv.uuid] = try? h.get("overview", ["inv": inv.uuid])
+            overviewStamps[inv.uuid] = inv
+        }
+        overviews = all
+    }
+
+    /// The projects, the last changed first.
+    var recentProjects: [InvSummary] {
+        investigations.sorted { (overviews[$0.uuid]?.changed ?? .distantPast) > (overviews[$1.uuid]?.changed ?? .distantPast) }
     }
 
     private func load(_ inv: UUID) throws {

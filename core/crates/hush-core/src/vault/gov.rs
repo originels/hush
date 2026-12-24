@@ -38,6 +38,9 @@ pub fn decision_id(d: &Decision) -> String {
 }
 
 /// One person in the Members page.
+/// The name a key last signed with, and when.
+pub(super) type SignedName = (String, DateTime<Utc>);
+
 #[derive(Debug, Clone, Serialize)]
 pub struct MemberInfo {
     pub key: String,
@@ -48,6 +51,8 @@ pub struct MemberInfo {
     /// `in`, `excluded` or `left`.
     pub status: &'static str,
     pub me: bool,
+    /// Which picture they share, if any: it changes with it. The picture is in [`Vault::member_photo`].
+    pub photo: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -719,7 +724,7 @@ impl Vault {
 
     /// The last name each member signed a version with: a decision only knows the name they came in
     /// with, and the list of members can be written by others.
-    fn signed_names(&mut self, inv: Uuid) -> Result<HashMap<String, String>> {
+    fn signed_names(&mut self, inv: Uuid) -> Result<HashMap<String, SignedName>> {
         let Some(head) = self.load(inv)?.head else { return Ok(HashMap::new()) };
         if let Some((h, names)) = self.signed_names.get(&inv) {
             if *h == head {
@@ -735,9 +740,9 @@ impl Vault {
         }
         versions.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)));
         let mut names = HashMap::new();
-        for (_, id, signer, author) in versions {
+        for (date, id, signer, author) in versions {
             if !names.contains_key(&signer) && self.verify(id)? == super::Trust::Verified {
-                names.insert(signer, author);
+                names.insert(signer, (author, date));
             }
         }
         self.signed_names.insert(inv, (head, names.clone()));
@@ -747,10 +752,16 @@ impl Vault {
     /// The rules, with everyone's present name.
     fn named(&mut self, inv: Uuid) -> Result<Gov> {
         let mut g = self.governance(inv)?;
-        let signed = self.signed_names(inv)?;
+        let mut signed = self.signed_names(inv)?;
+        // a name changed since the last version they wrote
+        for c in self.cards(inv)? {
+            if signed.get(&c.key).is_none_or(|(_, date)| *date <= c.at) {
+                signed.insert(c.key, (c.name, c.at));
+            }
+        }
         // a key left behind first, so that the one used now has the last word
         for last in [false, true] {
-            for (key, name) in &signed {
+            for (key, (name, _)) in &signed {
                 let now = g.current(key);
                 if (now == *key) == last {
                     g.names.insert(now, name.clone());
@@ -786,6 +797,11 @@ impl Vault {
         self.load(inv)?;
         let g = self.named(inv)?;
         let me = self.key_for(inv);
+        let photos: HashMap<String, String> = self
+            .cards(inv)?
+            .into_iter()
+            .filter_map(|c| Some((c.key, hex(&crate::crypto::sha256(c.photo?.as_bytes())[..8]))))
+            .collect();
         let mut members = Vec::new();
         let seats = g.roles.iter().map(|(k, r)| (k.clone(), Some(*r), "in"));
         let gone = g.excluded.iter().map(|k| (k.clone(), None, "excluded")).chain(g.left.iter().map(|k| (k.clone(), None, "left")));
@@ -795,7 +811,7 @@ impl Vault {
                 Ok((name, _)) if Some(&key) == me.as_ref() => name,
                 _ => self.name_of(inv, &g, &key),
             };
-            members.push(MemberInfo { fingerprint: super::fingerprint(&key), me: Some(&key) == me.as_ref(), key, name, role, status });
+            members.push(MemberInfo { fingerprint: super::fingerprint(&key), me: Some(&key) == me.as_ref(), photo: photos.get(&key).filter(|_| status == "in").cloned(), key, name, role, status });
         }
         // the owner first, then by role, then by name
         members.sort_by(|a, b| b.role.cmp(&a.role).then(a.status.cmp(b.status)).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
@@ -1061,7 +1077,7 @@ mod legacy {
         };
         v.sign_version(&mut version, &tree).unwrap();
         let vid = v.put_json(Some(inv), kind::VERSION, &version).unwrap();
-        v.root.investigations.insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags: Default::default(), copy_of: None, log: None, lines: None, extra: Default::default() });
+        v.root.investigations.insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags: Default::default(), copy_of: None, log: None, lines: None, cards: None, extra: Default::default() });
         v.work.insert(inv, Work { tree, head: Some(vid), actions: vec![] });
         v.root_dirty = true;
         v.write_root().unwrap();

@@ -140,7 +140,7 @@ les derniers servant à repérer une faute de frappe. Chaque clé en sort par HK
 | `hush v2 sauvegarde` | la clé qui scelle la sauvegarde |
 
 Ces étiquettes ne changent jamais : un test compare le résultat à un calcul fait à part. Une clé ne dit
-rien des autres, donc deux enquêtes ne se relient pas.
+rien des autres, donc deux enquêtes ne se relient pas par leurs clés.
 
 - **Sur l'appareil** : `~/Library/Application Support/Hush/comptes` sur macOS (ailleurs avec `HUSH_HOME`),
   lisible par l'utilisateur seul. On y trouve le compte, et par coffre : les visages, les réglages Tor,
@@ -155,6 +155,13 @@ rien des autres, donc deux enquêtes ne se relient pas.
 - **Un coffre d'avant** a le compte dans le fichier, en clair ou scellé. À l'ouverture, il passe sur
   l'appareil, puis toutes ses copies dans le fichier sont écrasées. Les fichiers déjà envoyés, et un
   `.hush.bak` d'avant, contiennent toujours l'ancien compte.
+- **La photo et le pseudo** voyagent par synchronisation, dans une petite fiche par membre et par projet :
+  clé, date, pseudo, photo réduite (128 Kio au plus), signée avec la clé qu'on a dans ce projet. Elle part
+  une fois l'autre reconnu comme membre, et la plus récente remplace l'ancienne. Elle n'est ni dans
+  l'historique, ni dans un partage par fichier, ni dans une sauvegarde de projet. Quand on retire sa
+  photo ou qu'on coupe « Partager ma photo », une fiche sans photo part à la place. Un pseudo propre à un
+  projet y garde la photo pour soi. La même photo dans deux projets permet de se faire reconnaître par
+  qui est dans les deux.
 - **Limites** : la même clé sur deux appareils à la fois donne deux fois la même adresse Tor ; et une clé
   de récupération vue par quelqu'un ne se change pas encore. Le compte n'est pas chiffré sur
   l'appareil : un Mac compromis le donne.

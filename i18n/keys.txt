@@ -49,6 +49,7 @@ Adresse MAC
 Adresse du portefeuille
 Adresse onion
 Adresse ou nom du lieu
+Affichage
 Afficher la mini-carte
 Afficher les détails
 Afficher les détails cachés
@@ -91,9 +92,10 @@ Auteur
 Automatique
 Autre
 Autre champ…
+Autres coffres
 Avant : %@ · %@, %@
 Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.
-Avec un fichier reçu, ta sauvegarde ou une invitation
+Avec un fichier ou une invitation…
 Badge
 Bannière
 Banque
@@ -101,6 +103,7 @@ Barre
 Barre latérale
 Biographie
 Bleu
+Bon à savoir
 Bonjour %@
 Boîte postale
 C'est dans ton coffre
@@ -205,6 +208,7 @@ Crée un lien d'invitation pour ce projet
 Créer
 Créer le coffre
 Créer le lien
+Créer mon coffre
 Créer mon compte
 Créer une autre copie
 DNS inverse
@@ -344,6 +348,7 @@ L'app
 L'autre coffre n'a rien envoyé.
 L'original a déjà tout ce que contient ta copie.
 La corbeille est vide
+La langue et l'affichage de Hush.
 La nouvelle langue s'affiche au prochain lancement. Le coffre ouvert est enregistré et verrouillé.
 La personne verra tout ce que ces projets contiennent, même les anciennes versions, la corbeille et les pseudos des membres.
 La synchronisation par Tor sera activée : le lien ne marche que pendant que Hush est ouvert.
@@ -357,6 +362,7 @@ Le chemin par Tor
 Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire.
 Le coffre ouvert sera enregistré et verrouillé.
 Le hash d'un fichier ou d'un mot de passe
+Le même dans tous tes coffres, gardé sur ce Mac.
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
 Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
 Le projet redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
@@ -364,10 +370,11 @@ Le tableau est vide
 Le temps d'un aller-retour à travers trois relais Tor
 Lecteur
 Les 20 caractères donnés avec le fichier.
-Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque projet, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes projets entre eux.
+Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque projet, tu as une autre clé, donc 4 autres caractères : ils ne disent pas que c'est la même personne.
 Les autres ont tout ce que tu as validé, ou l'auront dès qu'ils se connectent.
 Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
+Les membres de tes projets la voient, et reçoivent la nouvelle quand tu la changes. Quelqu'un présent dans deux de tes projets peut te reconnaître.
 Lien
 Lien du profil
 Lien prêt
@@ -403,10 +410,12 @@ Modifications : %lld
 Modifier
 Modifier la carte
 Modifier le texte
+Modifié %@
 Modifié le
 Modifié · %lld
 Modèle
 Moins
+Mon compte
 Montant
 Montrer dans le Finder
 Montrer les cachées · %lld
@@ -478,12 +487,14 @@ Ouvrir le fichier
 Ouvrir le lien
 Ouvrir le lien dans le navigateur
 Ouvrir un coffre…
+Ouvrir un fichier…
 Ouvrir « %@ » ?
 Ouvrir…
 Par défaut
 Parents
 Partage enregistré
 Partager
+Partager ma photo
 Partager…
 Partage…
 Parti
@@ -567,6 +578,8 @@ Repasser en automatique ?
 Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus.
 Reprend la synchronisation par Tor avec les autres membres
 Retirer
+Retirer de la liste
+Retirer de la liste (le fichier reste sur ton Mac)
 Retirer des favoris
 Retirer l'étoile
 Retirer la photo
@@ -584,7 +597,6 @@ Rien n'est partagé avec les autres membres.
 Rien trouvé
 Rouge
 Règles et identité
-Récents
 Réclamer
 Réclamer le projet ?
 Réclamer le projet…
@@ -631,6 +643,7 @@ Site web
 Situation familiale
 Solde
 Son auteur n'avait pas le droit de la prendre
+Son fichier, sa protection et sa synchronisation.
 Source
 Sous-domaines
 Statut
@@ -659,7 +672,6 @@ Ta copie d'un projet reçu en fichier : elle est à toi, à part de l'original.
 Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
 Ta copie « %@ » a des changements que l'original n'a pas.
 Ta demande attend qu'un admin du projet te laisse entrer.
-Ta photo reste sur ce Mac : les autres membres ne la voient pas.
 Ta sauvegarde
 Ta sauvegarde : tu reprends ta place (%@), avec le profil de cet appareil.
 Ta version
@@ -725,6 +737,8 @@ Téléphone fixe
 Un Google Docs, un PDF ou une page
 Un IBAN ou un numéro de compte
 Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.
+Un coffre que tu as déjà, un partage ou une sauvegarde.
+Un fichier chiffré sur ton Mac, qui garde tous tes projets.
 Un mot de passe trouvé dans une fuite
 Un nom de domaine
 Un nom pour retrouver cet état, par exemple « rapport-client ».
@@ -754,15 +768,16 @@ Vendeur
 Verrouiller
 Vers %@ · %@
 Version
-Version %@
 Version de %@
 Versions
 Vert
+Vide pour l'instant
 Vider le graphe
 Vider le graphe ?
 Vidéo et streaming
 Ville
 Violet
+Visible par les membres
 Voir son historique
 Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.
@@ -934,7 +949,6 @@ véhicule
 À envoyer
 À gauche
 À jour, %@.
-À quoi servent ces caractères ?
 À récupérer
 À récupérer : %@
 Âge

@@ -11,19 +11,25 @@ struct HomePage: View {
     var body: some View {
         PageFrame(title: tr("Bonjour \(store.identity?.name ?? store.author)"), subtitle: subtitle, trailing: {
             HStack(spacing: 6) {
-                Button { adding = true } label: {
-                    Label("Ajouter un projet", systemImage: "tray.and.arrow.down")
+                Button { store.showSettings = true } label: { Image(systemName: "gearshape") }
+                    .buttonStyle(HushButtonStyle())
+                    .help("Réglages").accessibilityLabel(Text("Réglages"))
+                Button { store.close() } label: { Image(systemName: "lock") }
+                    .buttonStyle(HushButtonStyle())
+                    .help("Verrouiller").accessibilityLabel(Text("Verrouiller"))
+                Menu {
+                    Button { startNaming() } label: { Label("Nouveau projet", systemImage: "plus") }
+                    Button { adding = true } label: { Label("Avec un fichier ou une invitation…", systemImage: "tray.and.arrow.down") }
+                } label: {
+                    Label("Ajouter un projet", systemImage: "plus")
                 }
-                .buttonStyle(HushButtonStyle())
-                .help("Avec un fichier reçu, ta sauvegarde ou une invitation")
-                Button { store.showSettings = true } label: {
-                    Label("Réglages", systemImage: "gearshape")
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .buttonStyle(HushButtonStyle(primary: true))
+                .fixedSize()
+                .background {
+                    Button("Nouveau projet", action: startNaming).keyboardShortcut("n", modifiers: .command).opacity(0).accessibilityHidden(true)
                 }
-                .buttonStyle(HushButtonStyle())
-                Button { store.close() } label: {
-                    Label("Verrouiller", systemImage: "lock")
-                }
-                .buttonStyle(HushButtonStyle())
             }
         }) {
             if store.investigations.isEmpty {
@@ -45,13 +51,13 @@ struct HomePage: View {
                     ForEach(store.copies.filter { $0.ahead && $0.into != nil }) { copy in
                         MergeOffer(copy: copy, title: title(of: copy)) { sheet = .merge(copy) }
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 12)], spacing: 12) {
-                        NewInvestigationCard(naming: $naming, title: $title, create: create)
-                        ForEach(store.investigations) { inv in
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
+                        if naming { NewInvestigationCard(naming: $naming, title: $title, create: create) }
+                        ForEach(store.recentProjects) { inv in
                             InvestigationCard(inv: inv)
                                 .overlay(alignment: .bottomTrailing) {
                                     InvestigationMenu(id: inv.uuid, title: inv.title, sheet: $sheet)
-                                        .padding(6)
+                                        .padding(.trailing, 6).padding(.bottom, 9)
                                 }
                                 .contextMenu { ProjectMenuItems(id: inv.uuid, title: inv.title, sheet: $sheet) }
                         }
@@ -61,6 +67,12 @@ struct HomePage: View {
         }
         .sheet(isPresented: $adding) { AddProjectSheet().environmentObject(store) }
         .projectSheets($sheet, store)
+        .onAppear { store.loadOverviews() }
+    }
+
+    private func startNaming() {
+        guard !store.investigations.isEmpty else { return }
+        withAnimation(HushMotion.snap) { naming = true }
     }
 
     private var subtitle: String {
@@ -88,86 +100,136 @@ struct HomePage: View {
     }
 }
 
-/// First tile of the grid: a dashed "+ Nouveau projet" that turns into a title field.
+/// The title of a new project, first in the grid while it is being typed.
 private struct NewInvestigationCard: View {
     @Binding var naming: Bool
     @Binding var title: String
     let create: () -> Void
-    @State private var hover = false
     @FocusState private var focused: Bool
 
+    private var ready: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
+
     var body: some View {
-        Group {
-            if naming {
-                VStack(alignment: .leading, spacing: 10) {
-                    HushLabel("Nouveau projet")
-                    HushField(placeholder: "Titre du projet", text: $title)
-                        .focused($focused)
-                        .onSubmit(create)
-                        .onExitCommand { naming = false; title = "" }
-                    Spacer(minLength: 0)
-                    HStack {
-                        Button("Annuler") { naming = false; title = "" }.buttonStyle(HushButtonStyle())
-                        Spacer()
-                        Button("Créer", action: create).buttonStyle(HushButtonStyle(primary: true))
-                    }
-                }
-                .padding(14)
-                .onAppear { focused = true }
-            } else {
-                Button { withAnimation(HushMotion.snap) { naming = true } } label: {
-                    VStack(spacing: 8) {
-                        Image(systemName: "plus").font(.system(size: 18, weight: .semibold))
-                        Text("Nouveau projet").font(.system(size: 13, weight: .semibold))
-                    }
-                    .foregroundColor(hover ? HushTheme.text : HushTheme.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { h in withAnimation(HushMotion.snap) { hover = h } }
-                .keyboardShortcut("n", modifiers: .command)
+        VStack(alignment: .leading, spacing: 10) {
+            HushLabel("Nouveau projet")
+            HushField(placeholder: "Titre du projet", text: $title)
+                .focused($focused)
+                .onSubmit(create)
+                .onExitCommand(perform: cancel)
+            Spacer(minLength: 0)
+            HStack {
+                Button("Annuler", action: cancel).buttonStyle(HushButtonStyle())
+                Spacer()
+                Button("Créer", action: create).buttonStyle(HushButtonStyle(primary: true))
+                    .disabled(!ready).opacity(ready ? 1 : 0.5)
             }
         }
-        .frame(height: 128)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(naming ? 0.04 : (hover ? 0.03 : 0))))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(Color.white.opacity(naming || hover ? 0.18 : 0.1), style: StrokeStyle(lineWidth: 1, dash: naming ? [] : [5, 4])))
+        .padding(14)
+        .frame(height: InvestigationCard.height)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(HushTheme.accent.opacity(0.5), lineWidth: 1))
+        .onAppear { focused = true }
+    }
+
+    private func cancel() {
+        withAnimation(HushMotion.snap) { naming = false }
+        title = ""
     }
 }
 
+/// A project: its graph in small, its title, what it holds and when it last changed.
 private struct InvestigationCard: View {
+    static let height: CGFloat = 206
+
     @EnvironmentObject var store: VaultStore
     let inv: InvSummary
     @State private var hover = false
 
+    private var overview: ProjectOverview? { store.overviews[inv.uuid] }
+    private var isCopy: Bool { store.copies.contains { $0.investigation == inv.uuid } }
+
     var body: some View {
         Button { store.open(inv.uuid) } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: "magnifyingglass.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundColor(HushTheme.accent)
-                Text(inv.title)
-                    .font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
-                    .lineLimit(2).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    Text("Version \(String(inv.head.prefix(7)))")
-                        .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
-                    if store.copies.contains(where: { $0.investigation == inv.uuid }) {
-                        Label("Ma copie", systemImage: "doc.on.doc").font(.system(size: 10.5)).foregroundColor(HushTheme.secondary)
-                            .help("Ta copie d'un projet reçu en fichier : elle est à toi, à part de l'original.")
+            VStack(alignment: .leading, spacing: 0) {
+                GraphPreview(overview: overview)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Rectangle().fill(HushTheme.line).frame(height: 0.75)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(verbatim: inv.title)
+                            .font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(1)
+                        if isCopy {
+                            Label("Ma copie", systemImage: "doc.on.doc").font(.system(size: 10.5)).foregroundColor(HushTheme.secondary).fixedSize()
+                                .help("Ta copie d'un projet reçu en fichier : elle est à toi, à part de l'original.")
+                        }
+                    }
+                    if let o = overview {
+                        Text(verbatim: contents(o)).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary).lineLimit(1)
+                        Text("Modifié \(o.changed.ago)").font(.system(size: 11)).foregroundColor(HushTheme.muted).lineLimit(1)
+                            .help(o.changed.formatted(date: .long, time: .shortened))
                     }
                 }
+                .padding(.leading, 14).padding(.trailing, 40).padding(.vertical, 11)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .frame(height: 128)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(hover ? 0.05 : 0.025)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(hover ? 0.14 : 0.08), lineWidth: 0.75))
+            .frame(height: Self.height)
+            .background(Color.white.opacity(hover ? 0.05 : 0.025))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(hover ? 0.18 : 0.08), lineWidth: 0.75))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(HushMotion.snap) { hover = h } }
     }
+
+    private func contents(_ o: ProjectOverview) -> String {
+        var parts = [tr("\(o.items.count) éléments")]
+        if !o.tree.links.isEmpty { parts.append(tr("\(o.tree.links.count) liens")) }
+        if o.members > 1 { parts.append(tr("\(o.members) membres")) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// The shape of a project's graph: its cards where they are, and the links between them.
+private struct GraphPreview: View {
+    let overview: ProjectOverview?
+
+    var body: some View {
+        if let o = overview, case let cards = o.tree.shown(o.items), !cards.isEmpty {
+            let places = o.tree.positions(for: cards)
+            Canvas { ctx, size in
+                let xs = places.values.map(\.x), ys = places.values.map(\.y)
+                let box = CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+                    .insetBy(dx: -150, dy: -80)
+                // a lone card stays small, a large graph stays readable
+                let k = min((size.width - 24) / box.width, (size.height - 24) / box.height, 0.2)
+                func at(_ p: CGPoint) -> CGPoint {
+                    CGPoint(x: size.width / 2 + (p.x - box.midX) * k, y: size.height / 2 + (p.y - box.midY) * k)
+                }
+                var lines = Path()
+                for l in o.tree.links {
+                    guard let a = places[l.from], let b = places[l.to] else { continue }
+                    lines.move(to: at(a))
+                    lines.addLine(to: at(b))
+                }
+                ctx.stroke(lines, with: .color(.white.opacity(0.22)), lineWidth: 1)
+                for c in cards {
+                    let p = at(places[c.uuid]!)
+                    let w = max(6, 210 * k), h = max(4, 84 * k)
+                    let card = Path(roundedRect: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h), cornerRadius: min(4, h / 3))
+                    ctx.fill(card, with: .color(Color(white: 0.17)))
+                    ctx.stroke(card, with: .color(.white.opacity(0.3)), lineWidth: 0.75)
+                }
+            }
+            .accessibilityHidden(true)
+        } else if overview != nil {
+            Text("Vide pour l'instant").font(.system(size: 11.5)).foregroundColor(HushTheme.muted)
+        } else {
+            Color.clear
+        }
+    }
+}
+
+private extension Date {
+    var ago: String { RelativeDateTimeFormatter().localizedString(for: min(self, Date()), relativeTo: Date()) }
 }

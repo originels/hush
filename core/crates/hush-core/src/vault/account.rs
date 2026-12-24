@@ -104,10 +104,16 @@ struct Account {
     /// The recovery key.
     key: String,
     name: String,
-    /// A small picture (base64). Never sent: the same one everywhere would tell members of two
-    /// investigations that they deal with the same person.
+    /// A small picture (base64), shown to the members of one's investigations (card.rs).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     photo: Option<String>,
+    /// The picture stays on this device: the same one everywhere tells members of two
+    /// investigations that they deal with the same person.
+    #[serde(default)]
+    photo_private: bool,
+    /// The last change of the name or the picture. None: never, since cards exist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile_at: Option<DateTime<Utc>>,
     created: DateTime<Utc>,
     /// The recovery key was written down.
     #[serde(default)]
@@ -167,6 +173,14 @@ pub struct AccountInfo {
     pub needs_backup: bool,
     /// They are in a backup file.
     pub saved: bool,
+    /// The members of one's investigations see the picture.
+    pub photo_shared: bool,
+}
+
+/// What the members see of the account.
+pub(super) struct Profile {
+    pub at: DateTime<Utc>,
+    pub photo: Option<String>,
 }
 
 /// Where this device keeps the account, away from the vaults.
@@ -304,7 +318,7 @@ impl Device {
         for v in self.vaults(&key.id())? {
             needs_backup |= self.side(&key, &v)?.is_some_and(|s| s.imported());
         }
-        Ok(Some(AccountInfo { identity: IdentityInfo::new(&a.name, &key.signing()), key_noted: a.key_noted, needs_backup, saved: a.saved }))
+        Ok(Some(AccountInfo { identity: IdentityInfo::new(&a.name, &key.signing()), key_noted: a.key_noted, needs_backup, saved: a.saved, photo_shared: !a.photo_private }))
     }
 
     /// No account yet, but one is still inside a vault last opened by an older version: opening
@@ -347,6 +361,8 @@ impl Device {
         if let Some(b) = backup {
             a.saved = true;
             a.photo = a.photo.or(b.account.photo);
+            a.photo_private |= b.account.photo_private;
+            a.profile_at = a.profile_at.max(b.account.profile_at);
             if a.guessed_name {
                 a.name = b.account.name;
                 a.guessed_name = false;
@@ -390,6 +406,32 @@ impl Device {
         self.change(|a| {
             a.name = name;
             a.guessed_name = false;
+            a.profile_at = Some(Utc::now());
+        })
+    }
+
+    /// The name the investigations know, for an account brought back with its key alone: nothing changed.
+    fn recall(&self, name: &str) -> Result<()> {
+        let name = checked_name(name)?;
+        self.change(|a| {
+            a.name = name;
+            a.guessed_name = false;
+        })
+    }
+
+    /// None while the name is only a guess: the members know better.
+    pub(super) fn profile(&self) -> Result<Option<Profile>> {
+        Ok(self.load()?.filter(|(a, _)| !a.guessed_name).map(|(a, _)| Profile {
+            at: a.profile_at.unwrap_or(DateTime::UNIX_EPOCH),
+            photo: a.photo.filter(|_| !a.photo_private),
+        }))
+    }
+
+    /// Whether the members of one's investigations see the picture.
+    pub fn set_photo_shared(&self, on: bool) -> Result<()> {
+        self.change(|a| {
+            a.photo_private = !on;
+            a.profile_at = Some(Utc::now());
         })
     }
 
@@ -403,7 +445,10 @@ impl Device {
         if photo.is_some_and(|p| p.len() > MAX_PHOTO) {
             return Err(Error::Invalid("photo trop lourde".into()));
         }
-        self.change(|a| a.photo = photo.filter(|p| !p.is_empty()).map(|p| B64.encode(p)))
+        self.change(|a| {
+            a.photo = photo.filter(|p| !p.is_empty()).map(|p| B64.encode(p));
+            a.profile_at = Some(Utc::now());
+        })
     }
 
     fn change(&self, f: impl FnOnce(&mut Account)) -> Result<()> {
@@ -492,6 +537,8 @@ impl Account {
             key: key.to_text(),
             name,
             photo: None,
+            photo_private: false,
+            profile_at: None,
             created: Utc::now(),
             key_noted: false,
             saved: false,
@@ -628,7 +675,7 @@ impl Vault {
             // an investigation that cannot be read is no reason not to open the others
             let Ok(w) = self.load(inv) else { continue };
             let Some(name) = w.tree.members.iter().find(|m| Some(&m.key) == key.as_ref()).map(|m| m.name.clone()) else { continue };
-            if self.device.set_name(&name).is_ok() {
+            if self.device.recall(&name).is_ok() {
                 self.me.as_mut().unwrap().name = name.clone();
                 self.author = name;
                 break;

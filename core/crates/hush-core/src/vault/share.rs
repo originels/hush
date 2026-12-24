@@ -246,7 +246,7 @@ impl Vault {
             merged: c.merged.into_iter().filter(|_| mine).filter_map(|(u, t)| map.get(&t.version).map(|v| (u, Taken { version: *v, ..t }))).collect(),
             ..c
         });
-        pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title, status: r.status, tags, log, lines, copy_of, extra: Default::default() });
+        pkg.root.investigations.insert(inv, InvRef { head: map[&r.head], title: r.title, status: r.status, tags, log, lines, copy_of, cards: None, extra: Default::default() });
         pkg.root_dirty = true;
         Ok(())
     }
@@ -393,7 +393,7 @@ impl Vault {
                 let tree = self.tree_at(inv, theirs)?;
                 self.root.investigations.insert(
                     inv,
-                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None, lines: None, copy_of: None, extra: Default::default() },
+                    InvRef { head: theirs, title: tree.title.clone(), status: tree.status, tags: Default::default(), log: None, lines: None, cards: None, copy_of: None, extra: Default::default() },
                 );
                 self.merge_log(inv, their_log)?;
                 if let Err(e) = self.check_incoming(inv, theirs, None) {

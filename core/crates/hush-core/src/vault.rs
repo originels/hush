@@ -22,6 +22,7 @@ use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
 mod account;
 mod backup;
+mod card;
 mod copy;
 #[cfg(test)]
 mod forward;
@@ -119,6 +120,28 @@ pub struct InvSummary {
     pub status: Status,
     pub head: Id,
     pub tags: BTreeMap<String, Id>,
+    /// The decisions about its members, which change without a new version.
+    pub log: Option<Id>,
+}
+
+/// What the list of projects says of one of them.
+#[derive(Debug, Clone, Serialize)]
+pub struct Overview {
+    /// The last change, and who made it.
+    pub changed: DateTime<Utc>,
+    pub author: String,
+    /// The people who are in now, oneself included.
+    pub members: usize,
+    pub tree: Tree,
+    pub items: Vec<OverviewItem>,
+}
+
+/// An item without its content.
+#[derive(Debug, Clone, Serialize)]
+pub struct OverviewItem {
+    pub uuid: Uuid,
+    pub kind: ItemKind,
+    pub folder: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -223,7 +246,7 @@ pub struct Vault {
     /// Who is in each investigation, for the log it was computed from.
     govs: HashMap<Uuid, (Option<Id>, Gov)>,
     /// The last name each key signed with, up to a head.
-    signed_names: HashMap<Uuid, (Id, HashMap<String, String>)>,
+    signed_names: HashMap<Uuid, (Id, HashMap<String, gov::SignedName>)>,
     /// Where the account is kept.
     device: Device,
     /// For tests: the date decisions are made at.
@@ -534,10 +557,20 @@ impl Vault {
             .root
             .investigations
             .iter()
-            .map(|(u, r)| InvSummary { uuid: *u, title: r.title.clone(), status: r.status, head: r.head, tags: r.tags.clone() })
+            .map(|(u, r)| InvSummary { uuid: *u, title: r.title.clone(), status: r.status, head: r.head, tags: r.tags.clone(), log: r.log })
             .collect();
         list.sort_by_key(|a| a.title.to_lowercase());
         list
+    }
+
+    /// A project at a glance: when it last changed, who is in, and its graph without the contents.
+    pub fn overview(&mut self, inv: Uuid) -> Result<Overview> {
+        let tree = self.investigation(inv)?;
+        let head = self.load(inv)?.head.ok_or_else(|| Error::NotFound("historique".into()))?;
+        let last: Version = self.get_json(head, kind::VERSION)?;
+        let members = self.members_view(inv)?.members.iter().filter(|m| m.status == "in").count();
+        let items = self.items(inv)?.into_iter().map(|i| OverviewItem { uuid: i.uuid, kind: i.kind, folder: i.folder }).collect();
+        Ok(Overview { changed: last.date, author: last.author, members, tree, items })
     }
 
     /// An investigation by uuid, uuid prefix, title, or a unique part of its title.
@@ -1156,15 +1189,15 @@ impl Vault {
         let w = self.work.get_mut(&inv).unwrap();
         w.head = Some(vid);
         w.actions.clear();
-        let (tags, log, lines, copy_of, extra) = self
+        let (tags, log, lines, copy_of, cards, extra) = self
             .root
             .investigations
             .get(&inv)
-            .map(|r| (r.tags.clone(), r.log, r.lines.clone(), r.copy_of.clone(), r.extra.clone()))
+            .map(|r| (r.tags.clone(), r.log, r.lines.clone(), r.copy_of.clone(), r.cards, r.extra.clone()))
             .unwrap_or_default();
         self.root
             .investigations
-            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags, log, lines, copy_of, extra });
+            .insert(inv, InvRef { head: vid, title: tree.title.clone(), status: tree.status, tags, log, lines, copy_of, cards, extra });
         self.root_dirty = true;
         Ok(vid)
     }

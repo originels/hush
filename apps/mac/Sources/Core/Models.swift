@@ -172,8 +172,15 @@ enum Trust: String, Decodable, Hashable {
 /// This Mac's account, whatever vault is open.
 struct AccountInfo: Decodable {
     let identity: IdentityInfo
+    /// The members of one's projects see the picture.
+    let photoShared: Bool
 
-    init(from decoder: Decoder) throws { identity = try IdentityInfo(from: decoder) }
+    private enum CodingKeys: String, CodingKey { case photoShared }
+
+    init(from decoder: Decoder) throws {
+        identity = try IdentityInfo(from: decoder)
+        photoShared = try decoder.container(keyedBy: CodingKeys.self).decode(Bool.self, forKey: .photoShared)
+    }
 }
 
 struct AccountState: Decodable {
@@ -436,7 +443,63 @@ struct InvSummary: Decodable, Identifiable, Hashable {
     let uuid: UUID
     let title: String
     let head: String
+    let log: String?
     var id: UUID { uuid }
+}
+
+/// A project at a glance, for its card on the home page.
+struct ProjectOverview: Decodable {
+    struct Card: Decodable, GraphPlaced {
+        let uuid: UUID
+        let kind: ItemKind
+        let folder: UUID?
+    }
+
+    let changed: Date
+    let members: Int
+    let tree: Tree
+    let items: [Card]
+}
+
+/// What the graph needs to know of an item to show it or not, and where.
+protocol GraphPlaced {
+    var uuid: UUID { get }
+    var folder: UUID? { get }
+}
+
+extension Item: GraphPlaced {}
+
+extension Tree {
+    /// What the graph shows: top-level items, plus anything linked, less what is hidden.
+    func shown<T: GraphPlaced>(_ items: [T]) -> [T] {
+        let linked = Set(links.flatMap { [$0.from, $0.to] })
+        return items.filter { i in
+            let f = flags[i.uuid]
+            return f?.hidden != true && (i.folder == nil || linked.contains(i.uuid) || f?.shown == true)
+        }
+    }
+
+    /// Saved positions, and free slots for the cards that have none yet.
+    func positions<T: GraphPlaced>(for items: [T]) -> [UUID: CGPoint] {
+        let layout = layout ?? [:]
+        var out: [UUID: CGPoint] = [:]
+        var taken = layout.values.map { CGPoint(x: $0.x, y: $0.y) }
+        var slot = 0
+        for item in items {
+            if let p = layout[item.uuid] {
+                out[item.uuid] = CGPoint(x: p.x, y: p.y)
+                continue
+            }
+            var c: CGPoint
+            repeat {
+                c = CGPoint(x: 160 + Double(slot % 4) * 300, y: 110 + Double(slot / 4) * 160)
+                slot += 1
+            } while taken.contains { abs($0.x - c.x) < 290 && abs($0.y - c.y) < 120 }
+            taken.append(c)
+            out[item.uuid] = c
+        }
+        return out
+    }
 }
 
 enum VersionKind: String, Decodable {
@@ -587,6 +650,8 @@ struct MemberInfo: Decodable, Identifiable, Hashable {
     /// in, excluded or left
     let status: String
     let me: Bool
+    /// Which picture they share, if any: another one, another value.
+    let photo: String?
     var id: String { key }
     var handle: String { Pseudo.tagged(name, key) }
 }

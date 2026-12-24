@@ -166,6 +166,7 @@ fn account_op(d: &Device, r: &Value) -> R<Value> {
             let bytes = os(r, "data").map(|x| b64.decode(x)).transpose().map_err(|_| Error::Invalid("photo illisible".into()))?;
             d.set_photo(bytes.as_deref())?;
         }
+        "share_photo" => d.set_photo_shared(r.get("on").and_then(Value::as_bool).unwrap_or(true))?,
         "save_backup" => d.save_backup(Path::new(s(r, "path")?))?,
         "key" => return Ok(json!({ "key": d.account_key()?.as_str() })),
         "photo" => return Ok(json!({ "data": d.photo()?.map(|p| b64.encode(p)) })),
@@ -426,6 +427,7 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             json!(true)
         }
         "list" => serde_json::to_value(v.investigations())?,
+        "overview" => serde_json::to_value(v.overview(u(r, "inv")?)?)?,
         "create_investigation" => json!(v.create_investigation(s(r, "title")?)?),
         "investigation" => {
             let inv = u(r, "inv")?;
@@ -667,6 +669,11 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
         "clear_alerts" => {
             v.clear_alerts()?;
             json!(true)
+        }
+        // the picture a member shares, base64
+        "member_photo" => {
+            let b64 = base64::engine::general_purpose::STANDARD;
+            json!(v.member_photo(u(r, "inv")?, s(r, "key")?)?.map(|p| b64.encode(p)))
         }
         // the account changed on the device (name, photo)
         "account_changed" => {

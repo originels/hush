@@ -41,7 +41,12 @@ struct CardSheet: View {
         _text = State(initialValue: item?.text ?? "")
         _address = State(initialValue: item?.kind == .link ? item?.url ?? "" : "")
         _entityType = State(initialValue: item?.entityType ?? EntityTypes.other.key)
-        var list = (item?.fields ?? []).map { DetailDraft(name: FieldCatalog.label($0.name), value: $0.value) }
+        let fields = item?.fields ?? []
+        var list = fields.map { f in
+            // the number shows beside the name, which stays the same to edit
+            let twin = FieldCatalog.number(f.name, among: fields) != nil
+            return DetailDraft(name: twin ? FieldCatalog.label(FieldCatalog.base(f.name)) : FieldCatalog.label(f.name, among: fields), value: f.value, key: f.name)
+        }
         if let item {
             func add(_ key: String, _ value: String?) {
                 if let value, !value.isEmpty { list.append(DetailDraft(name: FieldCatalog.label(key), value: value)) }
@@ -293,11 +298,19 @@ struct CardSheet: View {
                 .strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
     }
 
-    /// The chips still to offer: the type's own details and the common ones, minus those already open.
+    /// The chips to offer: the type's own details and the common ones. One already open can be added again.
     private var chips: [String] {
         let open = Set(drafts.map { FieldCatalog.stored($0.name) })
         let all = isEntity ? FieldCatalog.suggestions(type: entityType) : [FieldCatalog.source, FieldCatalog.tags, "Auteur", "Date", "Lieu"]
-        return all.filter { !open.contains($0) }
+        return all.filter { !FieldCatalog.single.contains($0) || !open.contains($0) }
+    }
+
+    /// Which one a line is among those of the same name. None when it is alone.
+    private func number(_ d: DetailDraft) -> Int? {
+        let name = FieldCatalog.stored(d.name).lowercased()
+        let twins = drafts.filter { FieldCatalog.stored($0.name).lowercased() == name }
+        guard !name.isEmpty, twins.count > 1, !FieldCatalog.single.contains(FieldCatalog.stored(d.name)) else { return nil }
+        return twins.firstIndex { $0.id == d.id }.map { $0 + 1 }
     }
 
     private var detailsSection: some View {
@@ -311,7 +324,8 @@ struct CardSheet: View {
                 let id = d.id
                 DetailRow(draft: draftBinding(d.id), focus: $detailFocus,
                           used: Set(drafts.filter { $0.id != id }.map { FieldCatalog.stored($0.name) })
-                              .union(editing?.kind == .link ? [FieldCatalog.link] : [])) {
+                              .union(editing?.kind == .link ? [FieldCatalog.link] : []),
+                          number: number(d)) {
                     detailFocus = nil
                     withAnimation(.easeOut(duration: 0.15)) { drafts.removeAll { $0.id == id } }
                 }
@@ -346,6 +360,11 @@ struct CardSheet: View {
 
     /// Opens a line: with its name for a chip (the value is next), empty for « Autre champ… ».
     private func open(_ key: String) {
+        // already open and still empty: that one
+        if !key.isEmpty, let d = drafts.first(where: { FieldCatalog.stored($0.name) == key && clean($0.value).isEmpty }) {
+            detailFocus = .value(d.id)
+            return
+        }
         var d = DetailDraft(name: key.isEmpty ? "" : FieldCatalog.label(key), value: "")
         // the blank line is used first
         if let i = drafts.firstIndex(where: { clean($0.name).isEmpty && clean($0.value).isEmpty }) {

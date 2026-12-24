@@ -2,35 +2,42 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What shows when no vault is open: the cat, recent vaults, open / create, then the lock screen.
+/// What shows when no vault is open: the last one, ready for its password, with the others under it.
+/// The first time, a choice between making a vault and opening a file.
 struct WelcomeView: View {
     @EnvironmentObject var store: VaultStore
-    @State private var mode: Mode = .start
     @State private var recent: [URL] = RecentVaults.list()
-
-    enum Mode: Equatable {
-        case start
-        case unlock(URL)
-        case create(URL)
-    }
+    /// The vault to open.
+    @State private var chosen: URL? = RecentVaults.list().first
+    /// Where the new vault goes, while its form shows.
+    @State private var creating: URL?
 
     var body: some View {
         ZStack {
             HushTheme.window.ignoresSafeArea()
             Group {
-                switch mode {
-                case .start: start
-                case let .unlock(u): UnlockView(url: u, back: { mode = .start })
-                case let .create(u): CreateVaultView(url: u, back: { mode = .start })
+                if let creating {
+                    CreateVaultView(url: creating) { self.creating = nil }
+                } else {
+                    VStack(spacing: 24) {
+                        if let chosen {
+                            UnlockView(url: chosen, back: refresh).id(chosen)
+                            others
+                        } else {
+                            firstTime
+                        }
+                    }
                 }
             }
-            .frame(width: 420)
+            .frame(width: 380)
+            .padding(.bottom, 40)
             .transition(.opacity)
         }
-        .animation(HushMotion.slide, value: mode)
+        .overlay(alignment: .bottom) { if creating == nil { bottomBar } }
+        .animation(HushMotion.slide, value: chosen)
+        .animation(HushMotion.slide, value: creating)
         .onReceive(NotificationCenter.default.publisher(for: .hushNewVault)) { _ in newVault() }
         .onReceive(NotificationCenter.default.publisher(for: .hushOpenVault)) { _ in openVault() }
-        .onAppear { recent = RecentVaults.list() }
         // a file opened from the Finder
         .onChange(of: store.waiting, initial: true) { _, u in
             guard let u else { return }
@@ -39,8 +46,8 @@ struct WelcomeView: View {
         }
     }
 
-    private var start: some View {
-        VStack(spacing: 22) {
+    private var firstTime: some View {
+        VStack(spacing: 24) {
             HushLogo(size: 72)
             VStack(spacing: 6) {
                 Text("Hush").font(.system(size: 30, weight: .bold)).tracking(-0.6).foregroundColor(HushTheme.text)
@@ -49,51 +56,73 @@ struct WelcomeView: View {
                     .foregroundColor(HushTheme.secondary)
             }
             if let u = store.arriving { ArrivingFile(url: u) { store.arriving = nil } }
-            HStack(spacing: 8) {
-                Button("Ouvrir un coffre…", action: openVault).buttonStyle(HushButtonStyle(primary: true))
-                Button("Nouveau coffre…", action: newVault).buttonStyle(HushButtonStyle())
+            VStack(spacing: 8) {
+                StartRow(symbol: "plus", title: "Créer mon coffre", detail: "Un fichier chiffré sur ton Mac, qui garde tous tes projets.", action: newVault)
+                StartRow(symbol: "folder", title: "Ouvrir un fichier…", detail: "Un coffre que tu as déjà, un partage ou une sauvegarde.", action: openVault)
             }
-            if !recent.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    HushLabel("Récents")
-                    ForEach(recent, id: \.self) { u in
-                        RecentRow(url: u) { choose(u) }
-                    }
+        }
+    }
+
+    @ViewBuilder private var others: some View {
+        let list = recent.filter { $0 != chosen }.prefix(store.arriving == nil ? 4 : 2)
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HushLabel("Autres coffres")
+                ForEach(list, id: \.self) { u in
+                    RecentRow(url: u, open: { choose(u) }, forget: {
+                        RecentVaults.remove(u)
+                        recent = RecentVaults.list()
+                    })
                 }
-                .padding(.top, 10)
             }
+        }
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 8) {
             if let me = store.identity {
                 Button { store.showSettings = true } label: {
                     HStack(spacing: 8) {
-                        ProfilePhoto(size: 22)
+                        ProfilePhoto(size: 20)
                         Pseudo.text(me.handle)
                     }
                 }
                 .buttonStyle(HushButtonStyle())
                 .help("Réglages")
-                .padding(.top, 6)
+            }
+            Spacer()
+            if chosen != nil {
+                Button { openVault() } label: { Label("Ouvrir un fichier…", systemImage: "folder") }
+                    .buttonStyle(HushButtonStyle())
+                    .help("Un coffre que tu as déjà, un partage ou une sauvegarde.")
+                Button { newVault() } label: { Label("Nouveau coffre…", systemImage: "plus") }
+                    .buttonStyle(HushButtonStyle())
             }
         }
+        .padding(20)
+    }
+
+    private func refresh() {
+        recent = RecentVaults.list()
+        chosen = recent.first
     }
 
     private func choose(_ u: URL) {
         do {
             let info = try HushCore.info(u)
-            guard info.purpose == .vault else {
+            creating = nil
+            if info.purpose != .vault {
                 // it brings projects into a vault: it waits for one
                 store.arriving = u
-                mode = .start
-                return
-            }
-            if info.encrypted {
-                mode = .unlock(u)
+            } else if info.encrypted {
+                chosen = u
             } else {
                 store.adopt(try VaultHandle.open(at: u, password: nil, keyfile: nil, author: store.author))
             }
         } catch {
             store.error = error.localizedDescription
             RecentVaults.remove(u)
-            recent = RecentVaults.list()
+            refresh()
         }
     }
 
@@ -110,8 +139,37 @@ struct WelcomeView: View {
         p.allowedContentTypes = [UTType(filenameExtension: "hush") ?? .data]
         if p.runModal() == .OK, let u = p.url {
             try? FileManager.default.removeItem(at: u)
-            mode = .create(u)
+            creating = u
         }
+    }
+}
+
+/// One of the two ways to begin.
+private struct StartRow: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundColor(HushTheme.accent).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+                    Text(detail).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(hover ? 0.06 : 0.03)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(hover ? 0.16 : 0.08), lineWidth: 0.75))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
     }
 }
 
@@ -139,34 +197,53 @@ private struct ArrivingFile: View {
 
 private struct RecentRow: View {
     let url: URL
-    let action: () -> Void
+    let open: () -> Void
+    /// Takes it off the list; the file stays where it is.
+    let forget: () -> Void
     @State private var hover = false
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: "shippingbox.fill").foregroundColor(HushTheme.accent).font(.system(size: 13))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(url.deletingPathExtension().lastPathComponent)
-                        .font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text)
-                    Text(url.deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                        .font(.system(size: 10.5)).foregroundColor(HushTheme.muted).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.muted)
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: url.deletingPathExtension().lastPathComponent)
+                    .font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1)
+                Text(verbatim: url.shownFolder)
+                    .font(.system(size: 10.5)).foregroundColor(HushTheme.muted).lineLimit(1).truncationMode(.middle)
             }
-            .padding(.horizontal, 12)
-            .frame(height: 44)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 12).padding(.trailing, 36)
+            .frame(height: 42)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(hover ? 0.06 : 0.03)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            Button(action: forget) {
+                Image(systemName: "xmark").font(.system(size: 9.5, weight: .bold)).foregroundColor(HushTheme.muted)
+                    .frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(hover ? 1 : 0)
+            .padding(.trailing, 6)
+            .help("Retirer de la liste (le fichier reste sur ton Mac)")
+            .accessibilityLabel(Text("Retirer de la liste (le fichier reste sur ton Mac)"))
+        }
         .onHover { hover = $0 }
+        .contextMenu {
+            Button("Montrer dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            Button("Retirer de la liste", action: forget)
+        }
     }
 }
 
-/// The lock screen: password, optional key file, or the recovery code.
+private extension URL {
+    /// The folder it is in, with "~" for the home folder.
+    var shownFolder: String {
+        deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+    }
+}
+
+/// A vault to open: password, optional key file, or the recovery code.
 struct UnlockView: View {
     @EnvironmentObject var store: VaultStore
     let url: URL
@@ -179,19 +256,31 @@ struct UnlockView: View {
     @State private var failure: String?
     @State private var recovery = false
     @State private var pieces = ["", ""]
+    @State private var encrypted = true
+    @FocusState private var focused: Bool
+
+    private var ready: Bool {
+        !busy && (!encrypted || (recovery ? pieces.contains { !$0.isEmpty } : !password.isEmpty))
+    }
 
     var body: some View {
         VStack(spacing: 18) {
-            HushLogo(size: 56).opacity(busy ? 0.5 : 1)
-            VStack(spacing: 4) {
-                Text(url.deletingPathExtension().lastPathComponent)
-                    .font(.system(size: 20, weight: .bold)).foregroundColor(HushTheme.text)
+            HushLogo(size: 64).opacity(busy ? 0.5 : 1)
+            VStack(spacing: 5) {
+                Text(verbatim: url.deletingPathExtension().lastPathComponent)
+                    .font(.system(size: 22, weight: .bold)).tracking(-0.3).foregroundColor(HushTheme.text).lineLimit(1)
                 HStack(spacing: 5) {
-                    LockBadge(encrypted: true)
-                    Text("Chiffré").font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                    LockBadge(encrypted: encrypted)
+                    Text(encrypted ? "Chiffré" : "Non chiffré").fixedSize()
+                    Text(verbatim: "· " + url.shownFolder).foregroundColor(HushTheme.muted).lineLimit(1).truncationMode(.middle)
                 }
+                .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                .help(url.path)
             }
-            if recovery {
+            if let u = store.arriving { ArrivingFile(url: u) { store.arriving = nil } }
+            if !encrypted {
+                EmptyView()
+            } else if recovery {
                 VStack(spacing: 8) {
                     Text("Colle deux morceaux du code de secours.")
                         .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
@@ -202,6 +291,7 @@ struct UnlockView: View {
             } else {
                 VStack(spacing: 8) {
                     HushField(placeholder: "Mot de passe", text: $password, secure: true)
+                        .focused($focused)
                         .onSubmit(unlock)
                     if needsKeyfile {
                         Button {
@@ -217,29 +307,32 @@ struct UnlockView: View {
             if let failure {
                 Text(failure).font(.system(size: 11.5)).foregroundColor(HushTheme.red).multilineTextAlignment(.center)
             }
-            HStack(spacing: 8) {
-                Button("Retour", action: back).buttonStyle(HushButtonStyle())
-                Button(busy ? "Ouverture…" : "Déverrouiller", action: unlock)
-                    .buttonStyle(HushButtonStyle(primary: true))
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(busy)
+            Button(action: unlock) {
+                Text(busy ? "Ouverture…" : encrypted ? "Déverrouiller" : "Ouvrir").frame(maxWidth: .infinity)
             }
-            Button(recovery ? "J'ai mon mot de passe" : "Mot de passe oublié ? Code de secours") {
-                recovery.toggle()
-                failure = nil
+            .buttonStyle(HushButtonStyle(primary: true))
+            .keyboardShortcut(.defaultAction)
+            .disabled(!ready).opacity(ready ? 1 : 0.5)
+            if encrypted {
+                Button(recovery ? "J'ai mon mot de passe" : "Mot de passe oublié ? Code de secours") {
+                    recovery.toggle()
+                    failure = nil
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11))
+                .foregroundColor(HushTheme.muted)
             }
-            .buttonStyle(.plain)
-            .font(.system(size: 11))
-            .foregroundColor(HushTheme.muted)
         }
         .onAppear {
-            needsKeyfile = (try? HushCore.info(url))?.keyfile ?? false
+            let info = try? HushCore.info(url)
+            needsKeyfile = info?.keyfile ?? false
+            encrypted = info?.encrypted ?? true
+            focused = true
         }
     }
 
     private func unlock() {
-        guard !busy else { return }
-        if !recovery && password.isEmpty { return }
+        guard ready else { return }
         busy = true
         failure = nil
         let author = store.author
@@ -248,7 +341,7 @@ struct UnlockView: View {
             do {
                 let h = recovery
                     ? try VaultHandle.open(at: url, recovery: pieces.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }, author: author)
-                    : try VaultHandle.open(at: url, password: password, keyfile: keyfile, author: author)
+                    : try VaultHandle.open(at: url, password: encrypted ? password : nil, keyfile: keyfile, author: author)
                 password = ""
                 if (try? h.get("is_backup")) == true {
                     // working in it would leave the only copy open to changes
@@ -259,7 +352,7 @@ struct UnlockView: View {
                     store.adopt(h)
                 }
             } catch let e as HushError {
-                failure = e.localizedDescription
+                failure = e.code == "bad_credentials" && !recovery && !needsKeyfile ? tr("Ce mot de passe n'ouvre pas ce fichier.") : e.localizedDescription
                 if e.code == "factor_required" { needsKeyfile = true }
             } catch {
                 failure = error.localizedDescription

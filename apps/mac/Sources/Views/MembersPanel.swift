@@ -230,6 +230,8 @@ struct MembersPanel: View {
         row {
             if m.me, store.photo != nil {
                 ProfilePhoto(size: 34)
+            } else if !m.me, m.photo != nil {
+                MemberPhoto(member: m, size: 34)
             } else {
                 avatar(m.name, color: m.me ? HushTheme.accent : HushTheme.amber)
             }

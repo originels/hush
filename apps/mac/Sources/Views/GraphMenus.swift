@@ -363,7 +363,7 @@ struct GraphDetails: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     ForEach(item.known, id: \.name) { f in
-                        let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value)
+                        let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value, among: item.fields ?? [])
                         line(shown.label, f.value, shown.symbol, web)
                     }
                     if let u = item.url, !u.isEmpty {
@@ -442,7 +442,7 @@ extension Item {
     /// Everything the card knows, as Markdown.
     var asText: String {
         var out = ["## \(title)", "*\(shownType)*"]
-        var facts = known.map { "- **\(FieldCatalog.label($0.name))** : \($0.value)" }
+        var facts = known.map { "- **\(FieldCatalog.label($0.name, among: fields ?? []))** : \($0.value)" }
         if let u = url, !u.isEmpty { facts.append("- **\(tr("Lien"))** : \(u)") }
         if let f = file { facts.append("- **\(tr("Fichier"))** : \(f.name)") }
         if let s = source, !s.isEmpty { facts.append("- **\(tr("Source"))** : \(s)") }

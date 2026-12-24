@@ -197,3 +197,72 @@ fn the_choice_to_sync_is_remembered() {
     let v = Vault::open(&path, Unlock::None, "moi").unwrap();
     assert!(v.sync_info().chosen && !v.sync_info().enabled);
 }
+
+/// The name and picture `v` has for the member called `key`.
+fn seen(v: &Mutex<Vault>, inv: uuid::Uuid, key: &str) -> (String, Option<Vec<u8>>) {
+    let mut v = v.lock().unwrap();
+    let m = v.members_view(inv).unwrap().members.into_iter().find(|m| m.key == key).unwrap();
+    let photo = v.member_photo(inv, key).unwrap();
+    assert_eq!(m.photo.is_some(), photo.is_some());
+    (m.name, photo)
+}
+
+#[test]
+fn a_picture_and_a_name_follow_at_each_sync() {
+    let dir = tempfile::tempdir().unwrap();
+    let renard = vault(&dir.path().join("renard.hush"), Some("pw"), "renard");
+    let hibou = vault(&dir.path().join("hibou.hush"), None, "hibou");
+    let loutre = vault(&dir.path().join("loutre.hush"), None, "loutre");
+    let (one, two) = ([0xFF, 0xD8, 0xFF, 1], [0xFF, 0xD8, 0xFF, 2]);
+    let inv = {
+        let mut v = renard.lock().unwrap();
+        v.set_photo(Some(&one)).unwrap();
+        let inv = v.create_investigation("Piste").unwrap();
+        v.save().unwrap();
+        inv
+    };
+    let ask = Ask::Investigation(inv);
+    let run = |a: &Mutex<Vault>, b: &Mutex<Vault>, ask: &Ask| {
+        let (x, y) = session(a, b, ask.clone());
+        x.unwrap();
+        y.unwrap();
+    };
+    for v in [&hibou, &loutre] {
+        let code = renard.lock().unwrap().invite(inv).unwrap();
+        run(v, &renard, &Ask::Join(parse_invite(&code).unwrap().1));
+    }
+    let key = renard.lock().unwrap().key_for(inv).unwrap();
+    let versions = |v: &Mutex<Vault>| v.lock().unwrap().history(inv).unwrap().len();
+    assert_eq!(seen(&hibou, inv, &key), ("renard".into(), Some(one.to_vec())), "from the first session");
+    run(&hibou, &renard, &ask);
+
+    // changed: the new one replaces it, whoever starts the session, without a new version
+    let before = versions(&renard);
+    {
+        let mut v = renard.lock().unwrap();
+        v.set_photo(Some(&two)).unwrap();
+        v.set_identity_name("renard roux").unwrap();
+    }
+    run(&renard, &hibou, &ask);
+    assert_eq!(seen(&hibou, inv, &key), ("renard roux".into(), Some(two.to_vec())));
+    assert_eq!(versions(&renard), before);
+    // a member passes it on to another
+    run(&loutre, &hibou, &ask);
+    assert_eq!(seen(&loutre, inv, &key), ("renard roux".into(), Some(two.to_vec())));
+
+    // kept to oneself: gone from the others, and an old copy does not bring it back
+    renard.lock().unwrap().set_photo_shared(false).unwrap();
+    run(&hibou, &renard, &ask);
+    assert_eq!(seen(&hibou, inv, &key).1, None);
+    run(&loutre, &hibou, &ask);
+    assert_eq!(seen(&loutre, inv, &key).1, None);
+    assert_eq!(renard.lock().unwrap().photo().unwrap(), Some(two.to_vec()), "still here");
+    renard.lock().unwrap().set_photo_shared(true).unwrap();
+    run(&hibou, &renard, &ask);
+    assert_eq!(seen(&hibou, inv, &key).1, Some(two.to_vec()));
+
+    // another name in this investigation only: the picture would say who it is
+    renard.lock().unwrap().set_persona_name(inv, Some("anonyme".into())).unwrap();
+    run(&hibou, &renard, &ask);
+    assert_eq!(seen(&hibou, inv, &key), ("anonyme".into(), None));
+}

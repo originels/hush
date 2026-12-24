@@ -23,6 +23,8 @@ pub mod kind {
     pub const LOG: u8 = 10;
     /// Part of an account, as a past version kept it: sealed with a key the file does not hold.
     pub const ACCOUNT: u8 = 11;
+    /// What the members of an investigation show of themselves (vault/card.rs).
+    pub const CARDS: u8 = 12;
 }
 
 /// The fields of a stored object that this version of Hush does not know: a newer one wrote them.
@@ -606,6 +608,9 @@ pub struct InvRef {
     /// Someone's own copy of an investigation they are not in: where it comes from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copy_of: Option<CopyOf>,
+    /// The members' names and pictures (vault/card.rs). For this vault only: they travel by sync.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cards: Option<Id>,
     /// Fields of a newer version of Hush, kept as they are.
     #[serde(flatten)]
     pub extra: Extra,

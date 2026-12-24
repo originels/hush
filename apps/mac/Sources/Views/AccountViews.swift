@@ -36,55 +36,140 @@ struct AccountStart: View {
     }
 }
 
-/// « Réglages », in a sheet: who one is, the open vault, and the app.
+/// « Réglages », in a sheet: its sections on the left, the chosen one on the right.
 struct SettingsPage: View {
     @EnvironmentObject var store: VaultStore
     @Environment(\.dismiss) private var dismiss
+    @State private var section = Section.account
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Réglages").font(.system(size: 19, weight: .bold)).foregroundColor(HushTheme.text)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold)).foregroundColor(HushTheme.secondary)
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(Color.white.opacity(0.07)))
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-                .help("Fermer (Échap)")
-            }
-            .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 14)
-            Rectangle().fill(HushTheme.line).frame(height: 1)
-            PanelScroll(max: 604) {
-                VStack(alignment: .leading, spacing: 22) {
-                    AccountIdentity()
-                    if let m = store.meta {
-                        SettingsGroup(title: "Ce coffre") {
-                            VaultNameRow()
-                            PanelLine()
-                            VaultLockRow(meta: m)
-                            PanelLine()
-                            BackupRow(name: m.name)
-                            PanelLine()
-                            TorRow()
-                        }
-                    }
-                    SettingsGroup(title: "L'app") {
-                        SettingsRow(symbol: "globe", title: Text("Langue"), detail: Text("Hush suit la langue du Mac, sauf si tu en choisis une ici.")) {
-                            LanguageButton()
-                        } more: {}
-                        PanelLine()
-                        SidebarSettingsRow()
-                    }
-                }
-                .padding(22)
+    enum Section: CaseIterable {
+        case account, vault, app
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .account: "Mon compte"
+            case .vault: "Ce coffre"
+            case .app: "L'app"
             }
         }
-        .frame(width: 600)
+
+        var detail: LocalizedStringKey {
+            switch self {
+            case .account: "Le même dans tous tes coffres, gardé sur ce Mac."
+            case .vault: "Son fichier, sa protection et sa synchronisation."
+            case .app: "La langue et l'affichage de Hush."
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .account: "person.crop.circle"
+            case .vault: "shippingbox"
+            case .app: "macwindow"
+            }
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sections
+            Rectangle().fill(HushTheme.line).frame(width: 1)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(section.title).font(.system(size: 20, weight: .bold)).tracking(-0.3).foregroundColor(HushTheme.text)
+                        Text(section.detail).font(.system(size: 12.5)).foregroundColor(HushTheme.secondary)
+                    }
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold)).foregroundColor(HushTheme.secondary)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(Color.white.opacity(0.07)))
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .help("Fermer (Échap)").accessibilityLabel(Text("Fermer (Échap)"))
+                }
+                .padding(.horizontal, 28).padding(.top, 24).padding(.bottom, 20)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) { content }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 28).padding(.bottom, 28)
+                }
+                .id(section)
+            }
+        }
+        .frame(width: 860, height: 580)
         .background(HushTheme.window)
+    }
+
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Réglages").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.secondary)
+                .padding(.horizontal, 11).padding(.bottom, 12)
+            // no vault open: nothing to set in it
+            ForEach(Section.allCases.filter { $0 != .vault || store.meta != nil }, id: \.self) { s in
+                SectionButton(section: s, selected: s == section) { section = s }
+            }
+            Spacer()
+            Text(verbatim: "Hush " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
+                .font(.system(size: 11)).foregroundColor(HushTheme.muted)
+                .padding(.horizontal, 11)
+        }
+        .padding(.horizontal, 14).padding(.top, 28).padding(.bottom, 20)
+        .frame(width: 210, alignment: .leading)
+        .background(Color.white.opacity(0.025))
+    }
+
+    @ViewBuilder private var content: some View {
+        switch section {
+        case .account:
+            AccountIdentity()
+        case .vault:
+            if let m = store.meta {
+                SettingsGroup(title: "Fichier") {
+                    VaultNameRow()
+                    PanelLine()
+                    VaultLockRow(meta: m)
+                    PanelLine()
+                    BackupRow(name: m.name)
+                }
+                SettingsGroup(title: "Synchronisation") { TorRow() }
+            }
+        case .app:
+            SettingsGroup(title: "Affichage") {
+                SettingsRow(symbol: "globe", title: Text("Langue"), detail: Text("Hush suit la langue du Mac, sauf si tu en choisis une ici.")) {
+                    LanguageButton()
+                } more: {}
+                PanelLine()
+                SidebarSettingsRow()
+            }
+        }
+    }
+}
+
+private struct SectionButton: View {
+    let section: SettingsPage.Section
+    let selected: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: section.symbol).font(.system(size: 14)).frame(width: 20)
+                Text(section.title).font(.system(size: 13, weight: selected ? .semibold : .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundColor(selected ? HushTheme.text : HushTheme.sidebarIdle)
+            .padding(.horizontal, 11).frame(height: 36)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(selected ? 0.1 : hover ? 0.05 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -290,15 +375,14 @@ private struct SettingsRow<Action: View, More: View>: View {
 private struct AccountIdentity: View {
     @EnvironmentObject var store: VaultStore
     @State private var name = ""
-    @State private var explained = false
     @State private var renaming = false
     @FocusState private var writing: Bool
 
     var body: some View {
         if let id = store.identity {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 18) {
-                    ProfilePhotoButton(size: 76)
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(spacing: 22) {
+                    ProfilePhotoButton(size: 96)
                     VStack(alignment: .leading, spacing: 9) {
                         if renaming {
                             HStack(spacing: 8) {
@@ -306,7 +390,7 @@ private struct AccountIdentity: View {
                                     .focused($writing)
                                     .onSubmit(save)
                                     .onAppear { writing = true }
-                                    .frame(maxWidth: 170)
+                                    .frame(maxWidth: 200)
                                 Text(verbatim: "#" + id.fingerprint)
                                     .font(.system(size: 13, weight: .medium, design: .monospaced)).foregroundColor(HushTheme.muted)
                                 Button("Enregistrer", action: save).buttonStyle(HushButtonStyle(primary: true)).disabled(typed.isEmpty)
@@ -319,7 +403,7 @@ private struct AccountIdentity: View {
                         } else {
                             HStack(spacing: 4) {
                                 Pseudo.text(id.handle).textSelection(.enabled)
-                                    .font(.system(size: 18, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(1)
+                                    .font(.system(size: 20, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(1)
                                 Button { renaming = true } label: {
                                     Image(systemName: "pencil").font(.system(size: 13)).foregroundColor(HushTheme.muted)
                                         .frame(width: 26, height: 26).contentShape(Rectangle())
@@ -329,36 +413,30 @@ private struct AccountIdentity: View {
                             }
                             .frame(height: 30)
                         }
-                        HStack(spacing: 6) {
-                            Text(verbatim: id.fingerprintLong)
-                                .font(.system(size: 11, design: .monospaced)).foregroundColor(HushTheme.secondary)
-                                .textSelection(.enabled)
-                            Button { withAnimation(HushMotion.snap) { explained.toggle() } } label: {
-                                Image(systemName: explained ? "info.circle.fill" : "info.circle")
-                                    .font(.system(size: 12)).foregroundColor(explained ? HushTheme.accent : HushTheme.muted)
-                                    .frame(width: 20, height: 20).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .help("À quoi servent ces caractères ?").accessibilityLabel(tr("À quoi servent ces caractères ?"))
-                        }
+                        Text(verbatim: id.fingerprintLong)
+                            .font(.system(size: 11.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
+                            .textSelection(.enabled)
                         HStack(spacing: 14) {
                             word(store.photo == nil ? tr("Choisir une photo") : tr("Changer la photo")) { store.choosePhoto() }
                             if store.photo != nil { word(tr("Retirer la photo")) { store.setPhoto(nil) } }
                         }
-                        .help("Ta photo reste sur ce Mac : les autres membres ne la voient pas.")
                     }
                 }
-                if explained {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque projet, tu as une autre clé, donc 4 autres caractères : on ne peut pas relier tes projets entre eux.")
-                        Text("Changer de pseudo garde la même clé : les 4 caractères ne changent pas et tes anciennes versions restent à toi.")
-                        Text("Ta photo reste sur ce Mac : les autres membres ne la voient pas.")
-                    }
-                    .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.05)))
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.75))
+                SettingsGroup(title: "Visible par les membres") {
+                    let shared = store.account?.photoShared ?? true
+                    SettingsRow(symbol: "photo", title: Text("Partager ma photo"),
+                                detail: Text("Les membres de tes projets la voient, et reçoivent la nouvelle quand tu la changes. Quelqu'un présent dans deux de tes projets peut te reconnaître.")) {
+                        Toggle("Partager ma photo", isOn: Binding(get: { shared }, set: { store.sharePhoto($0) }))
+                            .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                    } more: {}
+                }
+                SettingsGroup(title: "Bon à savoir") {
+                    fact("key", "Les 4 caractères après # viennent de ta clé secrète : personne ne peut prendre les tiens en copiant ton pseudo. Dans chaque projet, tu as une autre clé, donc 4 autres caractères : ils ne disent pas que c'est la même personne.")
+                    PanelLine()
+                    fact("pencil", "Changer de pseudo garde la même clé : les 4 caractères ne changent pas et tes anciennes versions restent à toi.")
                 }
             }
             .onAppear { name = id.name }
@@ -367,6 +445,15 @@ private struct AccountIdentity: View {
     }
 
     private var typed: String { name.trimmingCharacters(in: .whitespaces) }
+
+    private func fact(_ symbol: String, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 13)).foregroundColor(HushTheme.muted).frame(width: 24)
+            Text(text).font(.system(size: 12)).foregroundColor(HushTheme.secondary).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+    }
 
     private func word(_ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {

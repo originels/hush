@@ -18,6 +18,6 @@ pub use error::{Error, Result};
 pub use header::HeaderInfo;
 pub use id::Id;
 pub use model::{clean_fields, Extra, Act, Alert, Conflict, Decision, Field, Item, JoinRequest, Member, Persona, ItemKind, Link, Place, Point, Role, Seat, Status, Tree, VersionKind};
-pub use vault::{AccountInfo, AccountKey, Device, DecisionInfo, MemberInfo, MembersView, decision_id, onion_address, replay, serve_peer_at, Door, sync_with_password, Gov, LinkInfo, LinkOptions, fingerprint, handle, info, normalize_code, parse_invite, serve_peer, sync_with, Ask, IdentityInfo, SyncInfo, Trust, CreateOptions, Diff, InvSummary, NewItem, CopyInfo, Offer, OfferedCopy, Pick, Outcome, Received, Incoming, ManualStatus, Stage, Unlock, Vault, VersionInfo};
+pub use vault::{AccountInfo, AccountKey, Device, DecisionInfo, MemberInfo, MembersView, decision_id, onion_address, replay, serve_peer_at, Door, sync_with_password, Gov, LinkInfo, LinkOptions, fingerprint, handle, info, normalize_code, parse_invite, serve_peer, sync_with, Ask, IdentityInfo, SyncInfo, Trust, CreateOptions, Diff, InvSummary, Overview, OverviewItem, NewItem, CopyInfo, Offer, OfferedCopy, Pick, Outcome, Received, Incoming, ManualStatus, Stage, Unlock, Vault, VersionInfo};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
