@@ -189,19 +189,20 @@ function chooseFile(u) {
 function drawFiles() {
   if (panel) drawPanel();
   if (page !== "files") return;
-  const list = filesOf(), add = () => push("plus", tr("Ajouter des fichiers"), "main", () => pickFiles()), box = $("files"), top = box.scrollTop;
+  // a folder that is not on the graph yet can only be found here
+  const list = filesOf(), all = [...items.filter(i => i.kind === "folder" && tree.flags.get(i.uuid)?.aside), ...list], add = () => push("plus", tr("Ajouter des fichiers"), "main", async () => keepFiles(await invoke("pick_files", { images: false }))), box = $("files"), top = box.scrollTop;
   if (!byId(chosenFile)) chosenFile = null;
   overFile = null;
   const about = list.length ? [tr("%lld fichiers", list.length), size(sum(list, i => i.file.size)), called, tr("Espace pour un aperçu")].join(" · ") : called;
-  box.replaceChildren(hero(tr("Fichiers"), about, writable ? add() : ""), list.length ? el("div", "shelves", ...list.map(i => {
-    const picture_ = el("div", "face", icon(symbol(i), 34)), name = el("strong", "", i.title), t = el("button", i.uuid === chosenFile ? "shelf on" : "shelf", picture_, name, el("small", "", size(i.file.size)));
+  box.replaceChildren(hero(tr("Fichiers"), about, writable ? add() : ""), all.length ? el("div", "shelves", ...all.map(i => {
+    const picture_ = el("div", "face", icon(symbol(i), 34)), name = el("strong", "", i.title), t = el("button", i.uuid === chosenFile ? "shelf on" : "shelf", picture_, name, el("div", "under", el("small", "", i.file ? size(i.file.size) : typeName(i)), writable && !place.has(i.uuid) ? toGraph() : ""));
     name.dir = "auto";
     t.dataset.id = i.uuid;
     t.style.setProperty("--tint", tint(i));
     dress(i, picture_);
     // a second press of Enter opens it, as on the graph
-    t.onclick = e => { if (e.target.closest(".spoil")) uncover(i.uuid); else if (e.target.closest(".watch")) look_(i); else if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else chooseFile(i.uuid); };
-    t.ondblclick = e => { if (!e.target.closest(".spoil, .watch")) openCard(i.uuid); };
+    t.onclick = e => { if (e.target.closest(".to-graph")) setOnGraph(i, true); else if (e.target.closest(".spoil")) uncover(i.uuid); else if (e.target.closest(".watch")) look_(i); else if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else chooseFile(i.uuid); };
+    t.ondblclick = e => { if (!e.target.closest(".spoil, .watch, .to-graph")) openCard(i.uuid); };
     t.onpointerenter = () => { overFile = i.uuid; };
     t.onpointerleave = () => { overFile = null; };
     t.oncontextmenu = e => { chooseFile(i.uuid); const r = t.getBoundingClientRect(); fileMenu(i, e.clientX || r.left + 20, e.clientY || r.top + 20); };
@@ -209,8 +210,14 @@ function drawFiles() {
   })) : nothing("clip", tr("Aucun fichier"), writable ? tr("Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.") : "", writable ? add() : ""));
   box.scrollTop = top;
 }
+function toGraph() {
+  const e = el("span", "to-graph", tr("Ajouter au graphe"));
+  e.title = tr("Ajouter au graphe");
+  return e;
+}
 function fileMenu(i, x, y) {
-  const u = i.uuid, see = [["eye", tr("Aperçu"), () => look_(i)], ["open", tr("Ouvrir"), () => openFile(i)], ["export", tr("Exporter…"), () => exportFile(i)], ["scope", tr("Centrer sur le graphe"), () => bring(u)]];
+  const u = i.uuid, on = place.has(u), see = [...writable ? [[on ? "minus" : "plus", on ? tr("Retirer du graphe") : tr("Ajouter au graphe"), () => setOnGraph(i, !on)]] : [],
+    ...i.file ? [["eye", tr("Aperçu"), () => look_(i)], ["open", tr("Ouvrir"), () => openFile(i)], ["export", tr("Exporter…"), () => exportFile(i)]] : [], ["scope", tr("Centrer sur le graphe"), () => bring(u)]];
   menu(x, y, writable ? [[["pencil", tr("Modifier"), () => editCard(i)], ...see], [swatches(i)], [...spoilerLines(i), ["bookmark", i.starred ? tr("Retirer des favoris") : tr("Mettre en favori"), () => change([{ op: "update", item: u, patch: { starred: !i.starred } }])]], [["trash", tr("Mettre à la corbeille"), () => toTrash(u), { danger: true }]]] : [see], [typeName(i), i.title]);
 }
 $("files").tabIndex = -1;

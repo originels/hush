@@ -1268,8 +1268,7 @@ struct GraphView: View {
         if !nodes.contains(where: { $0.uuid == u }) {
             let p = store.current?.tree.layout?[u] == nil ? [u: freePlace(pos: positions(for: nodes), nodes: nodes)] : [:]
             store.setFlags([u], at: p) { f in
-                f.hidden = nil
-                if store.item(u)?.folder != nil { f.shown = true }
+                f.bring(inFolder: store.item(u)?.folder != nil)
             }
             nodes = visibleItems
         }
@@ -1437,7 +1436,7 @@ struct GraphView: View {
 
     private func boardMenu(at s: CGPoint, pos: [UUID: CGPoint], nodes: [Item], links: [GraphLink]) -> [[GraphMenuEntry]] {
         let p = world(s)
-        let hidden = store.items.filter { store.current?.tree.flags[$0.uuid]?.hidden == true }.map(\.uuid)
+        let hidden = store.items.filter { let f = store.current?.tree.flags[$0.uuid]; return f?.hidden == true && f?.aside != true }.map(\.uuid)
         var view = [GraphMenuEntry(title: tr("Tout sélectionner"), symbol: "cursorarrow", key: "⌘A") { pickAll(nodes) }]
         if !hidden.isEmpty {
             view.append(GraphMenuEntry(title: tr("Montrer les cachées · \(hidden.count)"), symbol: "eye") { store.setFlags(hidden) { $0.hidden = nil } })

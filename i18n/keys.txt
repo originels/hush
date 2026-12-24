@@ -595,6 +595,7 @@ Retirer
 Retirer de la liste
 Retirer de la liste (le fichier reste sur ton Mac)
 Retirer des favoris
+Retirer du graphe
 Retirer l'étoile
 Retirer la photo
 Retirer le spoiler

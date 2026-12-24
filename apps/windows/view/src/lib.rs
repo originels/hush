@@ -34,6 +34,14 @@ pub struct Fail {
     pub message: String,
 }
 
+/// Every entry says its order, a card's settings too: the Mac app up to 0.1.0 skips those that don't.
+fn put(v: &mut Vault, inv: Uuid, mut elements: Vec<Value>) -> hush_core::Result<()> {
+    for e in elements.iter_mut().filter_map(Value::as_object_mut) {
+        e.entry("z").or_insert(json!(0));
+    }
+    v.board_put(inv, elements)
+}
+
 /// By its name too: not every kind of video has its type written in the vault.
 fn is_video(name: &str, mime: &str) -> bool {
     let end = name.rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
@@ -148,8 +156,8 @@ impl Patch {
 pub enum Step {
     /// A new card, at its place, reached from another one when `from` says so.
     Add { kind: ItemKind, patch: Patch, x: f64, y: f64, from: Option<Uuid> },
-    /// On the graph, or in a folder.
-    AddFile { path: String, #[serde(default)] x: f64, #[serde(default)] y: f64, folder: Option<Uuid> },
+    /// On the graph, in a folder, or `aside`: on the page of files only, until someone puts it on the graph.
+    AddFile { path: String, #[serde(default)] x: f64, #[serde(default)] y: f64, folder: Option<Uuid>, #[serde(default)] aside: bool },
     Update { item: Uuid, patch: Patch },
     /// To the trash.
     Delete { item: Uuid },
@@ -677,10 +685,13 @@ fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
                 v.link(inv, f, u, "")?;
             }
         }
-        Step::AddFile { path, x, y, folder } => {
+        Step::AddFile { path, x, y, folder, aside } => {
             let u = v.add_path(inv, Path::new(&path), folder)?;
             added.push(u);
-            if folder.is_none() {
+            if aside {
+                // `hidden` too: what the versions before `aside` look at
+                put(v, inv, vec![json!({ "id": format!("flags-{u}"), "type": "flags", "x": 0, "y": 0, "w": 0, "h": 0, "item": u, "flags": { "hidden": true, "aside": true } })])?;
+            } else if folder.is_none() {
                 v.move_card(inv, u, x, y)?;
             }
         }
@@ -704,9 +715,9 @@ fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
             let u = v.add_item(inv, n)?;
             added.push(u);
             v.move_card(inv, u, x, y)?;
-            v.board_put(inv, vec![json!({ "id": "report", "type": "report", "x": 0, "y": 0, "w": 0, "h": 0, "item": u })])?;
+            put(v, inv, vec![json!({ "id": "report", "type": "report", "x": 0, "y": 0, "w": 0, "h": 0, "item": u })])?;
         }
-        Step::BoardPut { elements } => v.board_put(inv, elements)?,
+        Step::BoardPut { elements } => put(v, inv, elements)?,
         Step::BoardRemove { ids } => v.board_remove(inv, &ids)?,
         Step::Restore { version, from } => {
             let head = v.history(inv)?.first().map(|h| h.id.to_string());

@@ -13,18 +13,20 @@ struct FilesPage: View {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = true
         p.canChooseDirectories = true
-        if p.runModal() == .OK { store.addFiles(p.urls) }
+        if p.runModal() == .OK { store.addFiles(p.urls, aside: true) }
     }
 
     var body: some View {
         let files = store.items.filter { $0.file != nil }
+        // a folder that is not on the graph yet can only be found here
+        let folders = store.items.filter { $0.kind == .folder && store.current?.tree.flags[$0.uuid]?.aside == true }
         let total = files.reduce(UInt64(0)) { $0 + ($1.file?.size ?? 0) }
         PageFrame(title: tr("Fichiers"), subtitle: [tr("\(files.count) fichiers"), total.humanSize, store.current?.tree.title ?? "", tr("Espace pour un aperçu")].joined(separator: " · ")) {
             Button(action: pick) { Label("Ajouter des fichiers", systemImage: "plus") }
                 .buttonStyle(HushButtonStyle(primary: true))
                 .help("Choisis des fichiers ou des dossiers, ou glisse-les sur la page")
         } content: {
-            if files.isEmpty {
+            if files.isEmpty && folders.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "paperclip").font(.system(size: 22)).foregroundColor(HushTheme.muted)
                     Text("Aucun fichier").font(.system(size: 14, weight: .semibold)).foregroundColor(HushTheme.text)
@@ -36,7 +38,7 @@ struct FilesPage: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
-                        ForEach(files) { item in
+                        ForEach(folders + files) { item in
                             FileTile(item: item, hovered: $hovered) { look(item.uuid) }
                         }
                     }
@@ -45,7 +47,7 @@ struct FilesPage: View {
         }
         .contentShape(Rectangle())
         .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
-            loadURLs(providers) { store.addFiles($0) }
+            loadURLs(providers) { store.addFiles($0, aside: true) }
             return true
         }
         .overlay {
@@ -66,6 +68,7 @@ struct FilesPage: View {
     }
 
     private func look(_ u: UUID?) {
+        if let u, store.item(u)?.file == nil { return }
         withAnimation(HushMotion.snap) { looking = u }
         if let u { store.selection = u }
     }
@@ -103,7 +106,20 @@ private struct FileTile: View {
         VStack(alignment: .leading, spacing: 8) {
             FileThumbnail(item: item, play: look)
             Text(item.title).font(.system(size: 12, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1)
-            Text(item.file?.size.humanSize ?? "").font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+            HStack(spacing: 6) {
+                Text(item.file?.size.humanSize ?? item.shownType).font(.system(size: 10.5)).foregroundColor(HushTheme.muted).lineLimit(1).layoutPriority(1)
+                Spacer(minLength: 0)
+                if !store.isOnGraph(item) {
+                    Button { store.setOnGraph(item, true) } label: {
+                        Text("Ajouter au graphe").font(.system(size: 10.5, weight: .medium)).foregroundColor(HushTheme.accent).lineLimit(1)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .pointerStyle(.link)
+                    .help("Ajouter au graphe")
+                }
+            }
+            .frame(height: 14)
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(selected ? 0.09 : (hover ? 0.05 : 0.02))))
@@ -116,8 +132,12 @@ private struct FileTile: View {
         .simultaneousGesture(TapGesture().onEnded { store.selection = item.uuid })
         .simultaneousGesture(TapGesture(count: 2).onEnded { store.openItem(item.uuid) })
         .contextMenu {
-            Button("Aperçu") { look() }
-            SpoilerItems(item: item)
+            let on = store.isOnGraph(item)
+            Button(on ? "Retirer du graphe" : "Ajouter au graphe") { store.setOnGraph(item, !on) }
+            if item.file != nil {
+                Button("Aperçu") { look() }
+                SpoilerItems(item: item)
+            }
             Divider()
             CardMenu(item: item)
         }

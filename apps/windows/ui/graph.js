@@ -170,10 +170,14 @@ function setFlags(list, f, at = {}) {
   }
   return change(steps);
 }
+const brought = (u, f) => ({ ...f, hidden: false, aside: false, shown: !!byId(u)?.folder || f.shown });
+/** Puts an item on the graph, at the first free place if it had none, or takes it off. */
+const setOnGraph = (i, on) => on ? setFlags([i.uuid], f => brought(i.uuid, f), tree.layout.has(i.uuid) ? {} : { [i.uuid]: positions(tree, [...cards, i]).get(i.uuid) })
+  : setFlags([i.uuid], f => ({ ...f, hidden: true, aside: true }));
 /** Shows an item on the graph, whatever kept it away, and selects it. */
 async function bring(u) {
   turn("graph");
-  if (!place.has(u) && writable) await setFlags([u], f => ({ ...f, hidden: false, shown: !!byId(u)?.folder || f.shown }), tree.layout.has(u) ? {} : { [u]: free() });
+  if (!place.has(u) && writable) await setFlags([u], f => brought(u, f), tree.layout.has(u) ? {} : { [u]: free() });
   if (focusOn && focusOn !== u && !neighbours(focusOn).includes(u)) focusOn = null;
   go(u);
 }
@@ -321,7 +325,7 @@ function cardMenu(i, x, y) {
   ], about);
 }
 function boardMenu(x, y, at) {
-  const few = cards.length < 2, away = items.filter(i => tree.flags.get(i.uuid)?.hidden).map(i => i.uuid);
+  const few = cards.length < 2, away = items.filter(i => { const f = tree.flags.get(i.uuid); return f?.hidden && !f.aside; }).map(i => i.uuid);
   const find = [["search", tr("Rechercher"), searchAll], ["finder", tr("Trouver sur le graphe"), openFind, { key: "Ctrl+F" }]];
   const see = [["cursorarrow", tr("Tout sélectionner"), pickAll, { key: "Ctrl+A" }],
     ...away.length && writable ? [["eye", tr("Montrer les cachées · %lld", away.length), () => setFlags(away, f => ({ ...f, hidden: false }))]] : [],

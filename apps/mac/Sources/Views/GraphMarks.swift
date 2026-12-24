@@ -68,6 +68,16 @@ struct CardFlags: Codable, Hashable {
     var shown: Bool?
     /// Its picture is blurred until someone asks to see it. Only for the eyes: the file is not protected further.
     var spoiler: Bool?
+    /// A file added on the page of files, that nobody put on the graph yet. `hidden` goes with it: that is what
+    /// the versions before this one look at.
+    var aside: Bool?
+
+    /// Back on the graph, whatever kept it away.
+    mutating func bring(inFolder: Bool) {
+        hidden = nil
+        aside = nil
+        if inFolder { shown = true }
+    }
 }
 
 /// How one value looks on its card. Only for the graph: the detail itself is untouched.
@@ -163,6 +173,10 @@ struct GraphMark: Codable, Identifiable, Hashable {
         GraphMark(id: "size-\(item.uuidString.lowercased())", type: .size, x: 0, y: 0, w: s.width, h: s.height, item: item)
     }
 
+    static func flags(of item: UUID, _ f: CardFlags) -> GraphMark {
+        GraphMark(id: "flags-\(item.uuidString.lowercased())", type: .flags, x: 0, y: 0, w: 0, h: 0, item: item, flags: f)
+    }
+
     /// A stroke from the points the pointer went through.
     static func ink(_ pts: [CGPoint], _ type: Kind) -> GraphMark {
         let xs = pts.map(\.x), ys = pts.map(\.y)
@@ -194,6 +208,26 @@ struct GraphMark: Codable, Identifiable, Hashable {
 }
 
 /// An entry of the board this version does not know is skipped, not an error.
+extension GraphMark {
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        type = try c.decode(Kind.self, forKey: .type)
+        x = try c.decode(Double.self, forKey: .x)
+        y = try c.decode(Double.self, forKey: .y)
+        w = try c.decode(Double.self, forKey: .w)
+        h = try c.decode(Double.self, forKey: .h)
+        points = try c.decodeIfPresent([[Double]].self, forKey: .points)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        color = try c.decodeIfPresent(String.self, forKey: .color)
+        item = try c.decodeIfPresent(UUID.self, forKey: .item)
+        faces = try c.decodeIfPresent([String: ValueFace].self, forKey: .faces)
+        flags = try c.decodeIfPresent(CardFlags.self, forKey: .flags)
+        // the first versions for Windows and Linux left it out of a card's settings
+        z = try c.decodeIfPresent(Double.self, forKey: .z) ?? 0
+    }
+}
+
 struct LenientMark: Decodable {
     let mark: GraphMark?
     init(from d: Decoder) throws { mark = try? GraphMark(from: d) }

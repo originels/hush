@@ -226,6 +226,12 @@ function free(w = 230, h = 130) {
 /** From the window to the graph. */
 const world_ = (x, y) => ({ x: (x - pan.x) / zoom, y: (y - pan.y) / zoom });
 const pickFiles = async (at, images = false) => addFiles(await invoke("pick_files", { images }), at);
+/** Files added on their page stay there until someone puts them on the graph. */
+async function keepFiles(paths) {
+  if (!paths.length) return;
+  const made = await change(paths.map(path => ({ op: "add_file", path, aside: true })));
+  if (made?.length) chooseFile(made.at(-1));
+}
 async function addFiles(paths, at = free()) {
   if (!paths.length) return;
   const made = await change(paths.map((path, n) => ({ op: "add_file", path, x: at.x + n * 24, y: at.y + n * 24 })));

@@ -139,6 +139,9 @@ input.switch::before { content: ""; position: absolute; top: 2px; inset-inline-s
 /* a file, an image or a folder: a large picture, its name under it */
 .file .face { flex: 1; min-height: 0; margin: 5px 5px 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 0.75px solid rgba(255, 255, 255, 0.08); color: var(--tint); background: color-mix(in srgb, var(--tint) 9%, transparent); }
 .file .face img { width: 100%; height: 100%; object-fit: cover; }
+/* a file that is not on the graph yet */
+.under { display: flex; align-items: baseline; gap: 6px; min-height: 14px; } .under small { flex: none; }
+.to-graph { flex: 1; min-width: 0; overflow: hidden; color: var(--blue); font-size: 10.5px; font-weight: 500; text-align: end; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .to-graph:hover { text-decoration: underline; }
 /* a spoiler, blurred until a click; the start of a video */
 .face { position: relative; } .face.veiled { overflow: hidden; } .face.veiled > :first-child { filter: blur(22px); }
 .spoil { display: grid; place-items: center; cursor: pointer; } .face .spoil { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); } .look .spoil { flex: 1; }

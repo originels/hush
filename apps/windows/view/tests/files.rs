@@ -48,6 +48,24 @@ impl Open {
     }
 }
 
+/// Added on the page of files, a file is not on the graph: it has no place, and says so to every version.
+#[test]
+fn a_file_can_wait_off_the_graph() {
+    let o = mine();
+    let on = o.add("pose.txt");
+    std::fs::write(o.at("attend.txt"), "contenu").unwrap();
+    let out = o.change(json!([{ "op": "add_file", "path": o.at("attend.txt"), "aside": true }]));
+    let u = out["added"][0].as_str().unwrap();
+    let tree = &o.s.project(o.demo.project).unwrap()["tree"];
+    assert_eq!(tree["board"][format!("flags-{u}")]["flags"], json!({ "hidden": true, "aside": true }));
+    assert_eq!(tree["board"][format!("flags-{u}")]["z"], 0);
+    assert!(tree["layout"][u].is_null() && !tree["layout"][on.to_string()].is_null());
+    assert!(tree["board"][format!("flags-{on}")].is_null());
+    // a card's setting without an order gets one: the Mac needs it
+    o.change(json!([{ "op": "board_put", "elements": [{ "id": format!("size-{on}"), "type": "size", "x": 0, "y": 0, "w": 300, "h": 200, "item": on }] }]));
+    assert_eq!(o.s.project(o.demo.project).unwrap()["tree"]["board"][format!("size-{on}")]["z"], 0);
+}
+
 /// The page plays a video by itself, even at a size where a text is refused.
 #[test]
 fn a_video_is_read_whole_where_a_text_is_too_big() {

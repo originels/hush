@@ -544,8 +544,9 @@ final class VaultStore: ObservableObject {
         return created
     }
 
+    /// `aside`: they stay on the page of files until someone puts them on the graph.
     @discardableResult
-    func addFiles(_ urls: [URL], near point: CGPoint? = nil, sizes: [CGSize?] = []) -> [UUID] {
+    func addFiles(_ urls: [URL], near point: CGPoint? = nil, sizes: [CGSize?] = [], aside: Bool = false) -> [UUID] {
         guard let inv = currentInvestigation else { return [] }
         var last: UUID?
         var added: [UUID] = []
@@ -559,6 +560,7 @@ final class VaultStore: ObservableObject {
                         try h.call("move", ["inv": inv, "item": u, "x": p.x + Double(i) * 24, "y": p.y + Double(i) * 24])
                     }
                     if i < sizes.count, let s = sizes[i] { try put([.size(of: u, s)], h, inv) }
+                    if aside { try put([.flags(of: u, CardFlags(hidden: true, aside: true))], h, inv) }
                 }
             }
         }
@@ -575,7 +577,7 @@ final class VaultStore: ObservableObject {
         guard let t = current?.tree else { return }
         for u in items {
             guard let old = t.pictures[u], let p = t.layout?[u], let s = t.cardSizes[u], let f = t.flags[u] else { continue }
-            try put([.size(of: u, s), GraphMark(id: "flags-\(u.uuidString.lowercased())", type: .flags, x: 0, y: 0, w: 0, h: 0, item: u, flags: f)], h, inv)
+            try put([.size(of: u, s), .flags(of: u, f)], h, inv)
             try h.call("move", ["inv": inv, "item": u, "x": p.x, "y": p.y])
             try h.call("board_remove", ["inv": inv, "ids": old])
         }
@@ -608,6 +610,17 @@ final class VaultStore: ObservableObject {
         }
     }
 
+    func isOnGraph(_ item: Item) -> Bool { current?.tree.shown([item]).isEmpty == false }
+
+    /// Puts an item on the graph, at the first free place if it had none, or takes it off.
+    func setOnGraph(_ item: Item, _ on: Bool) {
+        guard let t = current?.tree else { return }
+        let u = item.uuid
+        guard on else { return setFlags([u]) { $0.hidden = true; $0.aside = true } }
+        let p = t.layout?[u] == nil ? t.positions(for: t.shown(items) + [item])[u] : nil
+        setFlags([u], at: p.map { [u: $0] } ?? [:]) { $0.bring(inFolder: item.folder != nil) }
+    }
+
     func isSpoiler(_ u: UUID) -> Bool { current?.tree.flags[u]?.spoiler == true }
 
     /// Whether the picture of this file has to stay blurred.
@@ -625,8 +638,8 @@ final class VaultStore: ObservableObject {
         for u in items {
             var f = current?.tree.flags[u] ?? CardFlags()
             change(&f)
-            let id = "flags-\(u.uuidString.lowercased())"
-            if f == CardFlags() { remove.append(id) } else { put.append(GraphMark(id: id, type: .flags, x: 0, y: 0, w: 0, h: 0, item: u, flags: f)) }
+            let m = GraphMark.flags(of: u, f)
+            if f == CardFlags() { remove.append(m.id) } else { put.append(m) }
         }
         write { h in
             try settle(items, h, inv)
@@ -695,7 +708,16 @@ final class VaultStore: ObservableObject {
 
     func link(_ a: UUID, _ b: UUID, label: String) {
         guard let inv = currentInvestigation, a != b else { return }
-        write { try $0.call("link", ["inv": inv, "from": a, "to": b, "label": label]) }
+        // a file that waits on its page comes to the graph with its link
+        let waiting = [a, b].filter { current?.tree.flags[$0]?.aside == true }.map { u -> GraphMark in
+            var f = current?.tree.flags[u] ?? CardFlags()
+            f.bring(inFolder: item(u)?.folder != nil)
+            return .flags(of: u, f)
+        }
+        write { h in
+            try h.call("link", ["inv": inv, "from": a, "to": b, "label": label])
+            if !waiting.isEmpty { try self.put(waiting, h, inv) }
+        }
     }
 
     func unlink(_ a: UUID, _ b: UUID) {
