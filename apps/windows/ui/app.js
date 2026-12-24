@@ -22,7 +22,6 @@ function tr(key, ...args) {
 }
 /** The core writes « kind : detail » for some errors: both halves are looked up. */
 function wrong(e) {
-  if (e?.code === "not_a_vault") return tr("Ce fichier est un partage ou une sauvegarde. Cette version n'ouvre que les coffres.");
   const m = e?.message ?? String(e);
   if (texts[m]) return texts[m];
   const cut = m.indexOf(" : "), kind = m.slice(0, cut + 3) + "%@";
@@ -112,6 +111,8 @@ let path = null, header = null, keyfile = null, busy = false;
 function choose(p) {
   return attempt(async () => {
     const i = await invoke("info", { path: p });
+    // not a vault to work in: its projects are added to one
+    if (i.header.purpose !== "vault") return arrive(i);
     path = p; header = i.header; keyfile = null;
     if (!header.encrypted) return await open(null);
     $("file").textContent = i.name;
@@ -132,6 +133,7 @@ async function open(password) {
     home(await invoke("open", { path, password, keyfile }));
     account = await invoke("account");
     reset();
+    arrived();
   } finally {
     $("open").disabled = false;
     $("open").textContent = tr("Ouvrir");

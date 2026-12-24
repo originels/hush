@@ -1,7 +1,7 @@
 // no console window behind the app
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use hush_view::{Device, Fail, KdfParams, Session, Step};
+use hush_view::{Device, Fail, KdfParams, Pick, Session, Step};
 use serde_json::Value;
 use tauri::{ipc::Response, AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
@@ -84,6 +84,16 @@ fn create_project(session: State<'_, Session>, title: String) -> Result<Uuid, Fa
 }
 
 #[tauri::command(async)]
+fn look_into(session: State<'_, Session>, path: String, secret: String) -> Result<Value, Fail> {
+    session.look_into(&path, &secret)
+}
+
+#[tauri::command(async)]
+fn receive(session: State<'_, Session>, path: String, secret: String, picks: Vec<Pick>) -> Result<Value, Fail> {
+    session.receive(&path, &secret, picks)
+}
+
+#[tauri::command(async)]
 fn change(session: State<'_, Session>, inv: Uuid, steps: Vec<Step>) -> Result<Value, Fail> {
     session.change(inv, steps)
 }
@@ -103,7 +113,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Session::new(Device::standard().expect("no folder for this user")))
         .invoke_handler(tauri::generate_handler![
-            pick, pick_files, place, given, info, open, project, picture, account, create_account, create, projects, create_project, change, unsaved, close
+            pick, pick_files, place, given, info, open, project, picture, account, create_account, create, projects, create_project, look_into, receive, change, unsaved, close
         ])
         .run(tauri::generate_context!())
         .expect("Hush could not start");

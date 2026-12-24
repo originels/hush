@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use hush_core::{Credentials, CreateOptions, Device, Field, KdfParams, NewItem, Vault};
+use hush_core::{Credentials, CreateOptions, Device, Field, KdfParams, NewItem, Unlock, Vault};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -29,6 +29,20 @@ pub fn file(vault: &str) -> String {
     let p = Path::new(vault).with_file_name("notes.txt");
     std::fs::write(&p, "Un fichier ajouté pour essayer.\n").unwrap();
     p.to_str().unwrap().into()
+}
+
+pub const BACKUP: &str = "essai-sauvegarde";
+
+/// Beside a vault made here, its projects in a backup (opened by `BACKUP`) and in a share: their paths,
+/// and the code of the share.
+#[allow(dead_code)]
+pub fn files(vault: &Path, device: Device) -> (String, String, String) {
+    let mut v = Vault::open_on(vault, Unlock::Credentials(Credentials::password(PASSWORD)), "", device).unwrap();
+    let (b, s) = (vault.with_file_name("Sauvegarde.hush"), vault.with_file_name("Partage.hush"));
+    let all: Vec<_> = v.investigations().iter().map(|i| i.uuid).collect();
+    v.back_up(&[], &b, BACKUP, KdfParams::insecure_fast()).unwrap();
+    let code = v.share_many(&all, &s, KdfParams::insecure_fast()).unwrap();
+    (b.to_str().unwrap().into(), s.to_str().unwrap().into(), code)
 }
 
 /// Projects of someone this device does not know; `make_on` gives them to an account.

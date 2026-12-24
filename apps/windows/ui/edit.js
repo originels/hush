@@ -146,7 +146,7 @@ $("new").onclick = async () => {
       const path = await invoke("place", { name: name.replace(/[\\/:*?"<>|]/g, " ").trim() || "Hush" });
       return path && await invoke("create", { path, name, password });
     });
-  if (v) { $("wrong").textContent = ""; home(v); }
+  if (v) { $("wrong").textContent = ""; home(v); arrived(); }
 };
 $("add-project").append(icon("plus", 14), tr("Nouveau projet"));
 $("add-project").onclick = async () => {
@@ -660,6 +660,3 @@ function editing(e) {
 button("plus", "plus", tr("Ajouter"), () => { const r = $("plus").getBoundingClientRect(); menu(r.left, r.top - 196, [kinds()]); });
 button("undo", "undo", tr("Annuler"), () => step("undo"));
 button("redo", "redo", tr("Rétablir"), () => step("redo"));
-
-show("welcome");
-invoke("given").then(p => p && choose(p));

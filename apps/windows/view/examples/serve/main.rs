@@ -28,10 +28,14 @@ window.__TAURI__ = { core: { invoke: async (cmd, args) => {
 fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'static str), Fail> {
     let text = |k: &str| a[k].as_str().map(String::from);
     let id = |k: &str| a[k].as_str().and_then(|s| s.parse().ok()).unwrap_or_default();
+    // a bare name is a file beside the vault
+    let file = Path::new(vault).with_file_name(text("path").unwrap_or_default()).to_string_lossy().into_owned();
     let v = match cmd {
+        // a vault first, then its backup
+        "pick" if s.projects().is_ok() => json!(Path::new(vault).with_file_name("Sauvegarde.hush")),
         "pick" => json!(vault),
         "given" => Value::Null,
-        "info" => Session::info(vault)?,
+        "info" => Session::info(&file)?,
         // a file made for the occasion, in the folder of the vault
         "pick_files" => json!([demo::file(vault)]),
         "place" => json!(Path::new(vault).with_file_name(format!("{}.hush", text("name").unwrap_or_default()))),
@@ -41,8 +45,10 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "projects" => s.projects()?,
         "create_project" => json!(s.create_project(&text("title").unwrap_or_default())?),
         "change" => s.change(id("inv"), serde_json::from_value(a["steps"].clone())?)?,
+        "look_into" => s.look_into(&file, &text("secret").unwrap_or_default())?,
+        "receive" => s.receive(&file, &text("secret").unwrap_or_default(), serde_json::from_value(a["picks"].clone())?)?,
         "unsaved" => json!(s.unsaved()),
-        "open" => s.open(vault, text("password"), text("keyfile"))?,
+        "open" => s.open(&file, text("password"), text("keyfile"))?,
         "project" => s.project(id("inv"))?,
         "picture" => return Ok((s.picture(id("inv"), id("item"))?, "application/octet-stream")),
         _ => {
@@ -100,12 +106,14 @@ fn listen(port: u16, owner: bool) {
     let path = dir.path().join("Essai.hush");
     // the accounts are forgotten at the end
     let device = Device::memory();
-    demo::make_on(&path, true, if owner { device.clone() } else { Device::memory() });
+    let maker = if owner { device.clone() } else { Device::memory() };
+    demo::make_on(&path, true, maker.clone());
+    let (_, _, code) = demo::files(&path, maker);
     let vault = path.to_str().unwrap().to_string();
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
     let s = Session::new(device);
     let l = TcpListener::bind(("127.0.0.1", port)).unwrap();
-    println!("http://127.0.0.1:{port}  ·  {}", demo::PASSWORD);
+    println!("http://127.0.0.1:{port}  ·  {}  ·  Sauvegarde.hush: {}  ·  Partage.hush: {code}", demo::PASSWORD, demo::BACKUP);
     for c in l.incoming().flatten() {
         if let Err(e) = answer(c, &s, &vault, &ui) {
             eprintln!("{e}");

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use hush_core::{clean_fields, CreateOptions, Credentials, Error, Field, HeaderInfo, Item, ItemKind, NewItem, Role, Unlock, Vault};
-pub use hush_core::{Device, KdfParams};
+pub use hush_core::{Device, KdfParams, Pick};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -213,6 +213,21 @@ impl Session {
             v.save()?;
             Ok(inv)
         })
+    }
+
+    /// The projects in a file that is not the vault: a backup with its password, or a share with its
+    /// code, and what would become of each here. Changes nothing.
+    pub fn look_into(&self, path: &str, secret: &str) -> R<Value> {
+        self.signed()?;
+        header(Path::new(path))?;
+        self.with(|v| Ok(json!(v.look_into(Path::new(path), secret)?)))
+    }
+
+    /// Takes the projects chosen. From one's own backup, one's place in them comes too.
+    pub fn receive(&self, path: &str, secret: &str, picks: Vec<Pick>) -> R<Value> {
+        self.signed()?;
+        header(Path::new(path))?;
+        self.with(|v| Ok(json!(v.receive_picked(Path::new(path), secret, &picks)?)))
     }
 
     pub fn project(&self, inv: Uuid) -> R<Value> {

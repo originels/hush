@@ -19,6 +19,7 @@
   </svg>
   <h1>Hush</h1>
   <p class="soft" data-tr="Tes projets, rangés, reliés et gardés secrets."></p>
+  <p id="arriving" hidden></p>
   <div class="row" id="start"><button class="button main" id="pick" data-tr="Ouvrir un fichier…"></button><button class="button" id="new" data-tr="Nouveau coffre…"></button></div>
   <form id="unlock" hidden>
     <strong id="file"></strong>
@@ -30,7 +31,7 @@
 </main>
 
 <main id="home" hidden>
-  <header><div><h1 id="vault"></h1><p class="soft" id="about"></p></div><div class="row"><button class="button main" id="add-project"></button><button class="button" id="lock"></button></div></header>
+  <header><div><h1 id="vault"></h1><p class="soft" id="about"></p></div><div class="row"><button class="button main" id="add-project"></button><button class="button" id="receive"></button><button class="button" id="lock"></button></div></header>
   <div class="grid" id="projects"></div>
 </main>
 
@@ -50,5 +51,6 @@
 <script src="icons.js"></script>
 <script src="app.js"></script>
 <script src="edit.js"></script>
+<script src="receive.js"></script>
 </body>
 </html>
