@@ -468,6 +468,7 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             let mut n = NewItem::new(kind, s(r, "title")?);
             n.text = os(r, "text");
             n.url = os(r, "url");
+            n.url_at = r.get("url_at").and_then(Value::as_u64).map(|n| n as u32);
             n.entity_type = os(r, "entity_type");
             n.source = os(r, "source");
             n.folder = ou(r, "folder")?;
@@ -497,6 +498,9 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
                 }
                 if let Some(t) = patch.get("url") {
                     i.url = t.as_str().map(str::to_string);
+                }
+                if let Some(t) = patch.get("url_at") {
+                    i.url_at = t.as_u64().map(|n| n as u32);
                 }
                 if let Some(t) = patch.get("source") {
                     i.source = t.as_str().filter(|s| !s.is_empty()).map(str::to_string);

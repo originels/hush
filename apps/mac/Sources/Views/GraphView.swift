@@ -1613,7 +1613,8 @@ struct GraphCard: View {
             let face = faces[""] ?? ValueFace()
             let web = face.masked == true ? nil : item.url.flatMap { WebLink($0, expected: true) }
             let shown = FieldCatalog.shown(FieldCatalog.link, value: c)
-            out.append(Row(name: nil, label: face.name ?? shown.label, value: c, face: face, web: web, symbol: shown.symbol))
+            let place = item.file == nil ? item.urlAt ?? out.count : out.count
+            out.insert(Row(name: nil, label: face.name ?? shown.label, value: c, face: face, web: web, symbol: shown.symbol), at: min(max(place, 0), out.count))
         }
         out.removeAll { $0.face.hidden == true }
         return out.filter { $0.face.key == true } + out.filter { $0.face.key != true }

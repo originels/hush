@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The members of one investigation, beside the sidebar: who is in and with which role, the invitation links,
-// the waiting room, alerts, the rules (two admins, successor) and the history of decisions.
+// The members of one investigation, beside the sidebar, in four tabs: who is in (and who waits at the door),
+// the invitation links, the rules (two admins, successor) and the history of decisions.
 // Every change is a decision signed with this vault's key for the investigation.
 
 struct MembersPanel: View {
@@ -13,6 +13,23 @@ struct MembersPanel: View {
     @State private var confirm: Confirm?
     @State private var allDecisions = false
     @State private var oldLinks = false
+    @State private var formerMembers = false
+    @State private var tab: Tab = .people
+    /// The member whose line is unfolded.
+    @State private var unfolded: String?
+
+    private enum Tab: CaseIterable {
+        case people, links, rules, decisions
+
+        var label: String {
+            switch self {
+            case .people: tr("Membres")
+            case .links: tr("Invitations")
+            case .rules: tr("Règles")
+            case .decisions: tr("Décisions")
+            }
+        }
+    }
 
     static let width: CGFloat = 500
 
@@ -20,24 +37,32 @@ struct MembersPanel: View {
         let d = store.membersData
         VStack(alignment: .leading, spacing: 0) {
             PanelTitle(title: tr("Membres"), detail: subtitle(d)) { trailing(d) }
+            if let d { tabs(d) }
             PanelLine()
-            PanelScroll(max: room - 50) {
+            ScrollView {
                 if let d {
                     VStack(alignment: .leading, spacing: 18) {
-                        banners(d)
-                        if !d.requests.isEmpty { waitingRoom(d) }
-                        membersSection(d)
-                        linksSection(d)
-                        rulesSection(d)
-                        decisionsSection(d)
+                        switch tab {
+                        case .people:
+                            banners(d)
+                            if !d.requests.isEmpty { waitingRoom(d) }
+                            membersSection(d)
+                        case .links: linksSection(d)
+                        case .rules: rulesSection(d)
+                        case .decisions: decisionsSection(d)
+                        }
                     }
                     .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     EmptyState(title: "Aucun projet ouvert", detail: "Ouvre un projet pour voir ses membres.", symbol: "person.2")
                         .frame(height: 220)
                 }
             }
+            .id(tab)
         }
+        // always as tall: the tabs stay under the mouse from one to the next
+        .frame(height: min(room, 500))
         .modifier(PanelFrame(width: Self.width, close: close))
         .sheet(isPresented: $newLink) { LinkSheet().environmentObject(store) }
         .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible, presenting: confirm) { c in
@@ -52,9 +77,7 @@ struct MembersPanel: View {
 
     private func subtitle(_ d: MembersPageData?) -> String {
         guard let d else { return tr("Qui travaille sur ce projet") }
-        let n = d.view.members.filter { $0.status == "in" }.count
-        let you = d.view.myRole.map { tr(" · tu es \($0.label.lowercased())") } ?? ""
-        return tr("\(n) membres") + you
+        return d.view.myRole.map { tr("Tu es \($0.label.lowercased())") } ?? ""
     }
 
     @ViewBuilder
@@ -80,6 +103,49 @@ struct MembersPanel: View {
             }
         }
     }
+
+    private func tabs(_ d: MembersPageData) -> some View {
+        HStack(spacing: 4) {
+            ForEach(Tab.allCases, id: \.self) { t in
+                Button { tab = t } label: {
+                    HStack(spacing: 5) {
+                        Text(verbatim: t.label).font(.system(size: 12, weight: tab == t ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                        if t == .people, waiting(d) {
+                            Circle().fill(HushTheme.amber).frame(width: 6, height: 6)
+                                .accessibilityLabel(tr("Quelque chose attend une réponse"))
+                        } else if let n = count(t, d) {
+                            Text(verbatim: "\(n)").font(.system(size: 10.5, weight: .semibold)).monospacedDigit().foregroundColor(HushTheme.muted)
+                        }
+                    }
+                    .foregroundColor(tab == t ? HushTheme.text : HushTheme.secondary)
+                    .frame(maxWidth: .infinity).frame(height: 28)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(tab == t ? 0.11 : 0)))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(tab == t ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 10)
+        .frame(height: 38, alignment: .top)
+    }
+
+    /// Someone at the door, an exclusion to accept, a claim or an alert.
+    private func waiting(_ d: MembersPageData) -> Bool {
+        !d.requests.isEmpty || !d.view.pending.isEmpty || d.view.claim != nil || !d.alerts.isEmpty
+    }
+
+    private func count(_ t: Tab, _ d: MembersPageData) -> Int? {
+        let n = switch t {
+        case .people: d.view.members.filter { $0.status == "in" }.count
+        case .links: d.links.filter(live).count
+        default: 0
+        }
+        return n > 0 ? n : nil
+    }
+
+    private func live(_ l: LinkInfo) -> Bool { l.valid || (l.locked && !l.revoked) }
 
     // MARK: - Who may do what (the same rules as the core, which checks again)
 
@@ -115,7 +181,7 @@ struct MembersPanel: View {
             if isOwner(d) {
                 banner(color: HushTheme.amber, symbol: "exclamationmark.triangle.fill",
                        title: "\(who) réclame le projet",
-                       text: "Elle passera à \(who) le \(when) si tu ne dis rien d'ici là.") {
+                       text: "Il passera à \(who) le \(when) si tu ne dis rien d'ici là.") {
                     Button("Je suis toujours là") { store.stillHere() }
                         .buttonStyle(HushButtonStyle(primary: true))
                 }
@@ -183,8 +249,8 @@ struct MembersPanel: View {
 
     private func waitingRoom(_ d: MembersPageData) -> some View {
         section("Salle d'attente", count: d.requests.count) {
-            ForEach(d.requests) { r in
-                row {
+            group(d.requests) { r in
+                line {
                     avatar(r.name, color: HushTheme.amber)
                     VStack(alignment: .leading, spacing: 3) {
                         Pseudo.text(r.handle)
@@ -210,15 +276,13 @@ struct MembersPanel: View {
     // MARK: - Members
 
     private func membersSection(_ d: MembersPageData) -> some View {
-        let inside = d.view.members.filter { $0.status == "in" }
         let gone = d.view.members.filter { $0.status != "in" }
-        return section("Dans le projet", count: inside.count) {
-            ForEach(inside) { m in memberRow(m, d) }
+        return VStack(alignment: .leading, spacing: 10) {
+            group(d.view.members.filter { $0.status == "in" }) { m in memberRow(m, d) }
             if !gone.isEmpty {
-                HushLabel("Ne font plus partie du projet").padding(.top, 8)
-                ForEach(gone) { m in memberRow(m, d).opacity(0.55) }
+                fold(tr("\(gone.count) anciens membres"), $formerMembers)
+                if formerMembers { group(gone) { m in memberRow(m, d).opacity(0.55) } }
             }
-            hint("Chaque membre a une clé à lui dans ce projet, différente de celles de ses autres projets. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.")
         }
     }
 
@@ -227,42 +291,63 @@ struct MembersPanel: View {
     }
 
     private func memberRow(_ m: MemberInfo, _ d: MembersPageData) -> some View {
-        row {
-            if m.me, store.photo != nil {
-                ProfilePhoto(size: 34)
-            } else if !m.me, m.photo != nil {
-                MemberPhoto(member: m, size: 34)
-            } else {
-                avatar(m.name, color: m.me ? HushTheme.accent : HushTheme.amber)
+        let open = unfolded == m.key
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Button {
+                    withAnimation(HushMotion.snap) { unfolded = open ? nil : m.key }
+                } label: {
+                    HStack(spacing: 12) {
+                        if m.me, store.photo != nil {
+                            ProfilePhoto(size: 34)
+                        } else if !m.me, m.photo != nil {
+                            MemberPhoto(member: m, size: 34)
+                        } else {
+                            avatar(m.name, color: m.me ? HushTheme.accent : HushTheme.amber)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Pseudo.text(m.handle)
+                                    .font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(1)
+                                if m.me {
+                                    Text("toi").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.onPrimary)
+                                        .padding(.horizontal, 6).frame(height: 16).background(Capsule().fill(HushTheme.text)).fixedSize()
+                                }
+                            }
+                            let notes = [onion(m.key) != nil && !m.me ? tr("Adresse Tor connue") : nil, d.view.successor?.key == m.key ? tr("successeur") : nil].compactMap { $0 }
+                            if !notes.isEmpty {
+                                Text(verbatim: notes.joined(separator: " · ")).font(.system(size: 11)).foregroundColor(HushTheme.secondary)
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        rolePill(m)
+                        Image(systemName: "chevron.right").font(.system(size: 9.5, weight: .bold)).foregroundColor(HushTheme.muted)
+                            .rotationEffect(.degrees(open ? 90 : 0))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(open ? tr("Déplié") : tr("Replié"))
+                memberMenu(m, d)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Pseudo.text(m.handle)
-                        .font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
+            if open {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(Fingerprint.long(m.key))
+                        .font(.system(size: 11.5, design: .monospaced)).foregroundColor(HushTheme.text)
+                        // never cut: it is there to be compared
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .textSelection(.enabled)
                     if m.me {
-                        Text("toi").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.onPrimary)
-                            .padding(.horizontal, 6).frame(height: 16).background(Capsule().fill(HushTheme.text))
-                    }
-                    if let o = onion(m.key) {
-                        Label("Tor", systemImage: "network")
-                            .font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.accent)
-                            .help("Joignable par Tor : \(o)")
-                    }
-                    if d.view.successor?.key == m.key {
-                        Label("successeur", systemImage: "arrow.turn.down.right")
-                            .font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.secondary)
+                        PersonaForm(me: d.me)
+                    } else {
+                        hint("Pour être sûr que c'est la bonne personne, comparez de vive voix ses 4 caractères. Sa clé n'est valable que dans ce projet.")
                     }
                 }
-                Text(Fingerprint.long(m.key))
-                    .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
-                    // never cut: it is there to be compared
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .textSelection(.enabled)
+                .padding(.leading, 46)
+                .padding(.top, 10)
             }
-            Spacer()
-            rolePill(m)
-            memberMenu(m, d)
         }
+        .padding(12)
     }
 
     private func rolePill(_ m: MemberInfo) -> some View {
@@ -329,7 +414,8 @@ struct MembersPanel: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-        } else {
+        } else if isAdmin(d), d.view.members.count > 1 {
+            // the roles stay aligned
             Color.clear.frame(width: 18, height: 1)
         }
     }
@@ -337,37 +423,26 @@ struct MembersPanel: View {
     // MARK: - Invitation links
 
     private func linksSection(_ d: MembersPageData) -> some View {
-        let live = d.links.filter { $0.valid || ($0.locked && !$0.revoked) }
-        let old = d.links.filter { !($0.valid || ($0.locked && !$0.revoked)) }
-        return section("Liens d'invitation", count: live.count, trailing: {
-            if canInvite(d) {
-                Button { newLink = true } label: { Label("Nouveau lien…", systemImage: "link.badge.plus") }
-                    .buttonStyle(HushButtonStyle())
-            }
-        }) {
-            if live.isEmpty {
+        let current = d.links.filter(live)
+        let old = d.links.filter { !live($0) }
+        return VStack(alignment: .leading, spacing: 10) {
+            if current.isEmpty {
                 Text(canInvite(d) ? "Aucun lien en cours. Un lien laisse entrer une ou plusieurs personnes, avec le rôle que tu choisis."
                                   : "Seuls les admins peuvent inviter dans ce projet.")
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                group(current) { l in linkRow(l, d) }
             }
-            ForEach(live) { l in linkRow(l, d) }
             if !old.isEmpty {
-                Button {
-                    withAnimation(HushMotion.snap) { oldLinks.toggle() }
-                } label: {
-                    Label("\(old.count) liens terminés", systemImage: oldLinks ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 11.5, weight: .medium)).foregroundColor(HushTheme.secondary)
-                }
-                .buttonStyle(.plain)
-                if oldLinks {
-                    ForEach(old) { l in linkRow(l, d).opacity(0.55) }
-                }
+                fold(tr("\(old.count) liens terminés"), $oldLinks)
+                if oldLinks { group(old) { l in linkRow(l, d).opacity(0.55) } }
             }
         }
     }
 
     private func linkRow(_ l: LinkInfo, _ d: MembersPageData) -> some View {
-        row {
+        line {
             Image(systemName: l.locked ? "lock.fill" : "link")
                 .font(.system(size: 14)).foregroundColor(l.locked ? HushTheme.red : HushTheme.accent)
                 .frame(width: 34, height: 34)
@@ -421,85 +496,61 @@ struct MembersPanel: View {
     // MARK: - Rules
 
     private func rulesSection(_ d: MembersPageData) -> some View {
-        section("Règles et identité") {
-            HushCard(padding: 14) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Deux admins pour exclure").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
-                        Text("Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.")
-                            .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    Toggle("", isOn: Binding(get: { d.view.twoAdmins }, set: { store.setTwoAdmins($0) }))
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 0) {
+                SettingsRow(symbol: "person.2.badge.key", title: Text("Deux admins pour exclure"),
+                            detail: Text("Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.")) {
+                    Toggle("Deux admins pour exclure", isOn: Binding(get: { d.view.twoAdmins }, set: { store.setTwoAdmins($0) }))
                         .toggleStyle(.switch).labelsHidden().controlSize(.small)
                         .disabled(!isOwner(d))
                         .help(isOwner(d) ? "" : "Seul le propriétaire change cette règle")
-                }
+                } more: {}
+                PanelLine()
+                successorRow(d)
             }
-            successorCard(d)
-            PersonaCard(me: d.me)
+            .background(frame)
             if let r = mine(d), r != .owner, !d.view.open {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Quitter le projet").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
-                        Text("Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.")
-                            .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-                    }
-                    Spacer()
+                SettingsRow(symbol: "rectangle.portrait.and.arrow.right", title: Text("Quitter le projet"),
+                            detail: Text("Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.")) {
                     Button("Quitter…") {
                         confirm = Confirm(title: tr("Quitter le projet ?"), message: tr("Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation."), button: tr("Quitter")) {
                             store.leave()
                         }
                     }
                     .buttonStyle(HushButtonStyle(danger: true))
-                }
-                .padding(.horizontal, 14)
+                } more: {}
+                .background(frame)
             }
         }
     }
 
-    private func successorCard(_ d: MembersPageData) -> some View {
-        HushCard(padding: 14) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Successeur").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
-                    if let s = d.view.successor {
-                        Text("\(Pseudo.tagged(s.name, s.key)) pourra réclamer le projet après \(s.days) jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.")
-                            .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text(isOwner(d) ? "Personne. Si tu disparais, le projet reste sans propriétaire : désigne un successeur depuis le menu d'un membre."
-                                        : "Aucun successeur désigné.")
-                            .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let last = d.view.lastOwner {
-                        Text("Dernière nouvelle du propriétaire : \(last.formatted(date: .abbreviated, time: .omitted))")
-                            .font(.system(size: 11)).foregroundColor(HushTheme.muted)
-                    }
-                }
-                Spacer()
-                if isOwner(d), d.view.successor != nil {
-                    Button("Retirer") { store.setSuccessor(nil, days: 90) }.buttonStyle(HushButtonStyle())
-                }
-                if let s = d.view.successor, s.key == d.view.myKey, d.view.claim == nil {
-                    Button("Réclamer le projet…") {
-                        confirm = Confirm(title: tr("Réclamer le projet ?"), message: tr("Si le propriétaire ne donne pas de nouvelles dans les 7 jours, le projet sera à toi. S'il répond, rien ne change."), button: tr("Réclamer")) {
-                            store.claimInvestigation()
-                        }
-                    }
-                    .buttonStyle(HushButtonStyle())
-                }
-            }
+    private func successorRow(_ d: MembersPageData) -> some View {
+        let detail = if let s = d.view.successor {
+            Text("\(Pseudo.tagged(s.name, s.key)) pourra réclamer le projet après \(s.days) jours sans nouvelles du propriétaire. Le propriétaire a encore 7 jours pour répondre.")
+        } else {
+            Text(isOwner(d) ? "Personne. Si tu disparais, le projet reste sans propriétaire : désigne un successeur depuis le menu d'un membre."
+                            : "Aucun successeur désigné.")
         }
+        return SettingsRow(symbol: "arrow.turn.down.right", title: Text("Successeur"), detail: detail,
+                           state: d.view.lastOwner.map { (Text("Dernière nouvelle du propriétaire : \($0.formatted(date: .abbreviated, time: .omitted))"), HushTheme.muted) }) {
+            if isOwner(d), d.view.successor != nil {
+                Button("Retirer") { store.setSuccessor(nil, days: 90) }.buttonStyle(HushButtonStyle())
+            } else if let s = d.view.successor, s.key == d.view.myKey, d.view.claim == nil {
+                Button("Réclamer le projet…") {
+                    confirm = Confirm(title: tr("Réclamer le projet ?"), message: tr("Si le propriétaire ne donne pas de nouvelles dans les 7 jours, le projet sera à toi. S'il répond, rien ne change."), button: tr("Réclamer")) {
+                        store.claimInvestigation()
+                    }
+                }
+                .buttonStyle(HushButtonStyle())
+            }
+        } more: {}
     }
 
     // MARK: - Decisions
 
     private func decisionsSection(_ d: MembersPageData) -> some View {
-        let shown = allDecisions ? d.decisions : Array(d.decisions.prefix(6))
-        return section("Historique des décisions", count: d.decisions.count) {
+        let shown = allDecisions ? d.decisions : Array(d.decisions.prefix(10))
+        return VStack(alignment: .leading, spacing: 10) {
             VStack(spacing: 0) {
                 ForEach(shown) { x in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -521,7 +572,7 @@ struct MembersPanel: View {
             }
             .padding(.horizontal, 12)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.03)))
-            if d.decisions.count > 6 {
+            if d.decisions.count > 10 {
                 Button(allDecisions ? "Moins" : "Tout voir (\(d.decisions.count))") {
                     withAnimation(HushMotion.snap) { allDecisions.toggle() }
                 }
@@ -563,29 +614,46 @@ struct MembersPanel: View {
 
     // MARK: - Pieces
 
-    private func section<C: View, T: View>(_ title: LocalizedStringKey, count: Int? = nil, @ViewBuilder trailing: () -> T, @ViewBuilder content: () -> C) -> some View {
+    private func section<C: View>(_ title: LocalizedStringKey, count: Int, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 HushLabel(title)
-                if let count, count > 0 {
-                    Text("\(count)").font(.system(size: 10.5, weight: .semibold)).foregroundColor(HushTheme.muted)
-                }
-                Spacer()
-                trailing()
+                Text(verbatim: "\(count)").font(.system(size: 10.5, weight: .semibold)).foregroundColor(HushTheme.muted)
             }
             content()
         }
     }
 
-    private func section<C: View>(_ title: LocalizedStringKey, count: Int? = nil, @ViewBuilder content: () -> C) -> some View {
-        section(title, count: count, trailing: { EmptyView() }, content: content)
+    private var frame: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.03))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
     }
 
-    private func row<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: 12) { content() }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.03)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75))
+    /// One frame around several lines.
+    private func group<T: Identifiable, C: View>(_ list: [T], @ViewBuilder _ each: @escaping (T) -> C) -> some View {
+        VStack(spacing: 0) {
+            ForEach(list) { x in
+                each(x)
+                if x.id != list.last?.id { PanelLine() }
+            }
+        }
+        .background(frame)
+    }
+
+    private func line<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        HStack(spacing: 12) { content() }.padding(12)
+    }
+
+    /// What is over, folded under its count.
+    private func fold(_ title: String, _ open: Binding<Bool>) -> some View {
+        Button {
+            withAnimation(HushMotion.snap) { open.wrappedValue.toggle() }
+        } label: {
+            Label(title, systemImage: open.wrappedValue ? "chevron.down" : "chevron.right")
+                .font(.system(size: 11.5, weight: .medium)).foregroundColor(HushTheme.secondary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func avatar(_ name: String, color: Color) -> some View {
@@ -628,21 +696,15 @@ private struct CopyButton: View {
     }
 }
 
-/// Your face in this investigation: its own key and a name for here only.
-private struct PersonaCard: View {
+/// Your name for this investigation only.
+private struct PersonaForm: View {
     @EnvironmentObject var store: VaultStore
     let me: IdentityInfo?
     @State private var name = ""
 
     var body: some View {
-        HushCard(padding: 14) {
-            Text("Toi dans ce projet").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+        VStack(alignment: .leading, spacing: 8) {
             if let me {
-                Pseudo.text(me.handle).textSelection(.enabled)
-                    .font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text)
-                Text(me.fingerprintLong)
-                    .font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
-                    .textSelection(.enabled)
                 HStack {
                     HushField(placeholder: "Pseudo dans ce projet (sinon celui du coffre)", text: $name)
                         .onSubmit(save)
@@ -653,8 +715,8 @@ private struct PersonaCard: View {
                         .disabled(name.trimmingCharacters(in: .whitespaces) == me.name)
                 }
             }
-            Text("Cette clé et l'adresse Tor du projet ne servent qu'ici : les membres de tes autres projets ne peuvent pas savoir que c'est toi.")
-                .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+            Text("Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton compte, ta photo n'y est pas partagée.")
+                .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { name = me?.name ?? "" }

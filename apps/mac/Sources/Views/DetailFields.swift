@@ -566,6 +566,8 @@ struct DetailRow: View {
 struct DetailValues {
     var source: String?
     var url: String?
+    /// How many details come before the link. None: it is the last.
+    var urlAt: Int?
     var tags: [String] = []
     var fields: [Field] = []
 
@@ -586,7 +588,7 @@ struct DetailValues {
             guard !value.isEmpty, !name.isEmpty else { continue }
             switch FieldCatalog.stored(name) {
             case FieldCatalog.source: source = value
-            case FieldCatalog.link: url = value
+            case FieldCatalog.link: url = value; urlAt = fields.count
             case FieldCatalog.tags:
                 tags += value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             case let key:
@@ -595,6 +597,7 @@ struct DetailValues {
                 fields.append(Field(name: name, value: value))
             }
         }
+        if urlAt == fields.count { urlAt = nil }
     }
 
     var asArgs: [[String: String]] { fields.map { ["name": $0.name, "value": $0.value] } }

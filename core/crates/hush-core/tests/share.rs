@@ -287,3 +287,33 @@ fn details_are_cleaned_on_the_way_in() {
     ]);
     assert_eq!(got, vec![Field::new("Pays", "BE")], "trimmed, empty ones dropped, one per name");
 }
+
+#[test]
+fn the_order_of_the_details_follows_who_moved_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut a, inv, d, _) = setup(dir.path(), Some("pw renard"));
+    let f = |l: &[(&str, &str)]| l.iter().map(|(n, v)| Field::new(*n, *v)).collect::<Vec<_>>();
+    a.update_item(inv, d, |i| i.fields = f(&[("Pays", "FR"), ("Ville", "Lyon"), ("ASN", "1")])).unwrap();
+    a.save().unwrap();
+    let p1 = dir.path().join("aller.hush");
+    let code = a.share(inv, &p1, KdfParams::insecure_fast()).unwrap();
+    let mut b = vault(&dir.path().join("hibou.hush"), Some("pw hibou"), "hibou");
+    b.receive(&p1, &code).unwrap();
+    let_in(&mut a, &mut b, inv, dir.path());
+
+    // hibou moves them, and the link; renard changes one and adds one meanwhile
+    b.update_item(inv, d, |i| {
+        i.fields = f(&[("ASN", "1"), ("Pays", "FR"), ("Ville", "Lyon")]);
+        i.url_at = Some(0);
+    }).unwrap();
+    b.save().unwrap();
+    a.update_item(inv, d, |i| i.fields = f(&[("Pays", "FR"), ("Ville", "Paris"), ("ASN", "1"), ("FAI", "x")])).unwrap();
+    a.save().unwrap();
+    let p2 = dir.path().join("retour.hush");
+    let code = b.share(inv, &p2, KdfParams::insecure_fast()).unwrap();
+    let got = a.receive(&p2, &code).unwrap();
+    assert_eq!(got[0].conflicts, 0, "an order is not worth a question");
+    let i = a.item(inv, d).unwrap();
+    assert_eq!(i.fields, f(&[("ASN", "1"), ("Pays", "FR"), ("Ville", "Paris"), ("FAI", "x")]));
+    assert_eq!(i.url_at, Some(0));
+}

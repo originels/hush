@@ -109,7 +109,10 @@ pub struct Item {
     /// The card's colour on the graph: blue, violet, green, amber, red, grey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
-    /// Free details, in the order they were added: « Telegram → @x », « Pays → FR ».
+    /// How many details come before the link on the card. None: it comes after them all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url_at: Option<u32>,
+    /// Free details, in the order chosen: « Telegram → @x », « Pays → FR ».
     /// One value per name; merged name by name when two members change different ones.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<Field>,

@@ -807,7 +807,7 @@ fn quoted_ids(json: &[u8]) -> Vec<(usize, Id)> {
 
 /// The free details of an item, three ways, name by name. A name only one side changed (added,
 /// changed or removed) takes that side; a name both changed differently is a conflict, named after
-/// the detail. Order: ours, then the names only theirs has, in their order.
+/// the detail. Order: that of the only side that moved them, else ours; then the other's own names.
 fn merge_fields(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Result<(Vec<Field>, Vec<Field>, Vec<String>)> {
     let list = |v: Option<&Value>| -> Result<Vec<Field>> {
         Ok(match v {
@@ -820,8 +820,15 @@ fn merge_fields(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Resu
         l.iter().find(|f| f.name.eq_ignore_ascii_case(n)).map(|f| f.extra.clone()).unwrap_or_default()
     };
     let get = |l: &[Field], n: &str| l.iter().find(|f| f.name.eq_ignore_ascii_case(n)).map(|f| f.value.clone());
+    let moved = |l: &[Field]| {
+        let shared = |x: &[Field], y: &[Field]| -> Vec<String> {
+            x.iter().map(|f| f.name.to_ascii_lowercase()).filter(|n| get(y, n).is_some()).collect()
+        };
+        shared(l, &lb) != shared(&lb, l)
+    };
+    let (first, then) = if moved(&lt) && !moved(&lo) { (&lt, &lo) } else { (&lo, &lt) };
     let mut names: Vec<String> = Vec::new();
-    for f in lo.iter().chain(lt.iter()).chain(lb.iter()) {
+    for f in first.iter().chain(then.iter()).chain(lb.iter()) {
         if !names.iter().any(|n| n.eq_ignore_ascii_case(&f.name)) {
             names.push(f.name.clone());
         }
@@ -878,6 +885,9 @@ fn merge_item(b: Option<&Item>, o: &Item, t: &Item) -> Result<(Item, Item, Vec<S
             (vo, vo)
         } else if vo == vb {
             (vt, vt)
+        } else if k == "url_at" {
+            // where the link sits is not worth a question
+            (vo, vo)
         } else if k == "text" {
             // both wrote in the note: if each only added at the end, keep both additions
             let s = |v: Option<&Value>| v.and_then(|x| x.as_str()).unwrap_or("").to_string();

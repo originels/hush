@@ -362,14 +362,9 @@ struct GraphDetails: View {
             Rectangle().fill(Color.white.opacity(0.11)).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
-                    ForEach(item.known, id: \.name) { f in
+                    ForEach(item.facts, id: \.name) { f in
                         let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value, among: item.fields ?? [])
                         line(shown.label, f.value, shown.symbol, web)
-                    }
-                    if let u = item.url, !u.isEmpty {
-                        let web = WebLink(u, expected: true)
-                        let shown = FieldCatalog.shown(FieldCatalog.link, value: u)
-                        line(shown.label, u, shown.symbol, web)
                     }
                     if let s = item.source, !s.isEmpty { line(tr("Source"), s, "quote.bubble") }
                     if let f = item.file { line(tr("Fichier"), f.name, "doc") }
@@ -442,8 +437,7 @@ extension Item {
     /// Everything the card knows, as Markdown.
     var asText: String {
         var out = ["## \(title)", "*\(shownType)*"]
-        var facts = known.map { "- **\(FieldCatalog.label($0.name, among: fields ?? []))** : \($0.value)" }
-        if let u = url, !u.isEmpty { facts.append("- **\(tr("Lien"))** : \(u)") }
+        var facts = self.facts.map { "- **\(FieldCatalog.label($0.name, among: fields ?? []))** : \($0.value)" }
         if let f = file { facts.append("- **\(tr("Fichier"))** : \(f.name)") }
         if let s = source, !s.isEmpty { facts.append("- **\(tr("Source"))** : \(s)") }
         if let t = tags, !t.isEmpty { facts.append("- **\(tr("Étiquettes"))** : \(t.joined(separator: ", "))") }

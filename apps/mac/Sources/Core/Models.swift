@@ -81,6 +81,8 @@ struct Item: Decodable, Identifiable, Hashable {
     let title: String
     let text: String?
     let url: String?
+    /// How many details come before the link. None: it is the last.
+    let urlAt: Int?
     let entityType: String?
     let file: FileRef?
     let folder: UUID?

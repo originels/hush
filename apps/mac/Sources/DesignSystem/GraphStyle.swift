@@ -65,6 +65,14 @@ extension Item {
     /// The details that have a value.
     var known: [Field] { (fields ?? []).filter { !$0.value.isEmpty } }
 
+    /// The details and the link among them, in the order chosen on the card.
+    var facts: [Field] {
+        guard let url, !url.isEmpty else { return known }
+        var out = known
+        out.insert(Field(name: FieldCatalog.link, value: url), at: min(max(urlAt ?? out.count, 0), out.count))
+        return out
+    }
+
     /// One line under the title.
     var caption: String? {
         if let f = file { return "\(f.size.humanSize) · \(f.name.split(separator: ".").last.map { $0.uppercased() } ?? f.mime)" }

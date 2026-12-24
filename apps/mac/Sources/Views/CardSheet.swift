@@ -47,16 +47,22 @@ struct CardSheet: View {
             let twin = FieldCatalog.number(f.name, among: fields) != nil
             return DetailDraft(name: twin ? FieldCatalog.label(FieldCatalog.base(f.name)) : FieldCatalog.label(f.name, among: fields), value: f.value, key: f.name)
         }
+        if let item, item.kind != .link, let url = item.url, !url.isEmpty {
+            let place = item.urlAt.map { min(max($0, 0), list.count) } ?? list.count
+            list.insert(DetailDraft(name: FieldCatalog.label(FieldCatalog.link), value: url), at: place)
+        }
         if let item {
             func add(_ key: String, _ value: String?) {
                 if let value, !value.isEmpty { list.append(DetailDraft(name: FieldCatalog.label(key), value: value)) }
             }
-            if item.kind != .link { add(FieldCatalog.link, item.url) }
             add(FieldCatalog.source, item.source)
             add(FieldCatalog.tags, item.tags?.joined(separator: ", "))
         }
         _drafts = State(initialValue: list.isEmpty ? [DetailDraft(name: "", value: "")] : list)
     }
+
+    /// The detail being dragged, and how far from its place.
+    @State private var dragged: (id: UUID, dy: CGFloat)?
 
     private var isEntity: Bool { editing.map { $0.kind == .entity } ?? true }
 
@@ -329,6 +335,10 @@ struct CardSheet: View {
                     detailFocus = nil
                     withAnimation(.easeOut(duration: 0.15)) { drafts.removeAll { $0.id == id } }
                 }
+                .overlay(alignment: .leading) { if movable(d) { grip(d).offset(x: -22) } }
+                .offset(y: shift(d))
+                .animation(dragged == nil || dragged?.id == id ? nil : .easeOut(duration: 0.15), value: shift(d))
+                .zIndex(dragged?.id == id ? 5 : 0)
             }
             WrapLayout(spacing: 8) {
                 ForEach(chips, id: \.self) { key in
@@ -337,6 +347,63 @@ struct CardSheet: View {
                 chip(tr("Autre champ…"), accent: true) { open("") }
             }
         }
+    }
+
+    // MARK: Order
+
+    /// A line and the space under it.
+    private static let step: CGFloat = 46
+
+    /// The source and the tags have a place of their own, under the others.
+    private func fixed(_ d: DetailDraft) -> Bool {
+        [FieldCatalog.source, FieldCatalog.tags].contains(FieldCatalog.stored(d.name))
+    }
+
+    private func movable(_ d: DetailDraft) -> Bool { !fixed(d) && drafts.filter { !fixed($0) }.count > 1 }
+
+    /// Where the dragged line is, and where it would land.
+    private var trip: (from: Int, to: Int)? {
+        guard let dragged, let from = drafts.firstIndex(where: { $0.id == dragged.id }) else { return nil }
+        let to = from + Int((dragged.dy / Self.step).rounded())
+        return (from, min(max(to, 0), max(from, drafts.lastIndex { !fixed($0) } ?? from)))
+    }
+
+    /// The dragged line follows the mouse; the others make room.
+    private func shift(_ d: DetailDraft) -> CGFloat {
+        guard let dragged, let trip, let i = drafts.firstIndex(where: { $0.id == d.id }) else { return 0 }
+        if i == trip.from { return min(max(dragged.dy, CGFloat(-i) * Self.step), CGFloat(drafts.count - 1 - i) * Self.step) }
+        if i > trip.from, i <= trip.to { return -Self.step }
+        if i < trip.from, i >= trip.to { return Self.step }
+        return 0
+    }
+
+    private func move(_ id: UUID, to: Int) {
+        guard let from = drafts.firstIndex(where: { $0.id == id }), drafts.indices.contains(to), from != to else { return }
+        drafts.insert(drafts.remove(at: from), at: to)
+    }
+
+    private func grip(_ d: DetailDraft) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundColor(dragged?.id == d.id ? HushTheme.accent : HushTheme.muted)
+            .frame(width: 18, height: 36)
+            .contentShape(Rectangle())
+            .onHover { $0 ? NSCursor.openHand.push() : NSCursor.pop() }
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { g in
+                    if dragged == nil { detailFocus = nil }
+                    dragged = (d.id, g.translation.height)
+                }
+                .onEnded { _ in
+                    if let trip { move(d.id, to: trip.to) }
+                    dragged = nil
+                })
+            .help(tr("Glisser pour changer l'ordre"))
+            .accessibilityLabel(tr("Glisser pour changer l'ordre"))
+            .accessibilityAdjustableAction { way in
+                guard let i = drafts.firstIndex(where: { $0.id == d.id }) else { return }
+                move(d.id, to: way == .increment ? i - 1 : i + 1)
+            }
     }
 
     private func chip(_ label: String, symbol: String = "", accent: Bool, _ action: @escaping () -> Void) -> some View {
@@ -371,7 +438,9 @@ struct CardSheet: View {
             drafts[i].name = d.name
             d = drafts[i]
         } else {
-            withAnimation(.easeOut(duration: 0.15)) { drafts.append(d) }
+            // above the source and the tags
+            let end = (drafts.lastIndex { !fixed($0) } ?? -1) + 1
+            withAnimation(.easeOut(duration: 0.15)) { drafts.insert(d, at: fixed(d) ? drafts.count : end) }
         }
         DispatchQueue.main.async { detailFocus = key.isEmpty ? .name(d.id) : .value(d.id) }
     }
@@ -466,7 +535,7 @@ struct CardSheet: View {
         guard valid else { return }
         let d = DetailValues(drafts)
         let body = clean(text).isEmpty ? nil : text
-        store.addItem(kind: .entity, title: clean(value), text: body, url: d.url, entityType: entityType,
+        store.addItem(kind: .entity, title: clean(value), text: body, url: d.url, urlAt: d.urlAt, entityType: entityType,
                       source: d.source, tags: d.tags, fields: d.asArgs, at: at)
         dismiss()
     }
@@ -482,6 +551,7 @@ struct CardSheet: View {
         if (d.source ?? "") != (old.source ?? "") { f["source"] = d.source ?? "" }
         let url = old.kind == .link ? clean(address) : d.url ?? ""
         if url != (old.url ?? "") { f.updateValue(url.isEmpty ? nil : url, forKey: "url") }
+        if old.kind != .link, d.urlAt != old.urlAt { f.updateValue(d.urlAt, forKey: "url_at") }
         if d.tags != (old.tags ?? []) { f["tags"] = d.tags }
         if d.fields != (old.fields ?? []) { f["fields"] = d.asArgs }
         dismiss()

@@ -12,6 +12,7 @@
   "%lld heures": {"one": "%lld heure", "other": "%lld heures"},
   "%lld jours": {"one": "%lld jour", "other": "%lld jours"},
   "%lld liens": {"one": "%lld lien", "other": "%lld liens"},
+  "%lld anciens membres": {"one": "%lld ancien membre", "other": "%lld anciens membres"},
   "%lld liens terminés": {"one": "%lld lien terminé", "other": "%lld liens terminés"},
   "%lld membres": {"one": "%lld membre", "other": "%lld membres"},
   "%lld minutes": {"one": "%lld minute", "other": "%lld minutes"},

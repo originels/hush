@@ -8,9 +8,10 @@ extension VaultStore {
     var shownInvestigation: UUID? { current?.tree.uuid }
 
     /// Who one is here: in an investigation, the name and key used there; the vault's otherwise.
-    var myHandle: String {
-        (shownInvestigation == nil ? nil : membersData?.me)?.handle ?? identity?.handle ?? author
-    }
+    var myHandle: String { (meHere ?? identity)?.handle ?? author }
+
+    /// The name and key used in the open investigation.
+    var meHere: IdentityInfo? { shownInvestigation == nil ? nil : membersData?.me }
 
     func loadMembers() {
         guard let h = handle, let inv = shownInvestigation else {
@@ -66,7 +67,7 @@ extension VaultStore {
     func setPersonaName(_ name: String) {
         guard let inv = shownInvestigation else { return }
         let n = name.trimmingCharacters(in: .whitespaces)
-        write { try $0.call("set_persona_name", ["inv": inv, "name": n.isEmpty ? nil : n]) }
+        write { try $0.call("set_persona_name", ["inv": inv, "name": n.isEmpty || n == account?.identity.name ? nil : n]) }
     }
 
     /// A new invitation link. Waits for nothing: the link works once Tor is online.

@@ -1,4 +1,3 @@
- · tu es %@
 %@ : %@, avec %@
 %@ Donne-lui tes 4 caractères pour qu'il te reconnaisse, puis réessaie.
 %@ a réclamé le projet : il lui reviendra le %@ si le propriétaire ne répond pas.
@@ -16,6 +15,7 @@
 %@ — partage.hush
 %@ — sauvegarde.hush
 %lld ajoutés
+%lld anciens membres
 %lld ans
 %lld fichiers
 %lld heures
@@ -46,6 +46,7 @@ Admin
 Adresse
 Adresse IP
 Adresse MAC
+Adresse Tor connue
 Adresse du portefeuille
 Adresse onion
 Adresse ou nom du lieu
@@ -124,13 +125,13 @@ Ce lien a un mot de passe
 Ce lien n'est plus valable
 Ce mot de passe n'ouvre pas ce fichier.
 Ce mot de passe ou ce code n'ouvre pas ce fichier.
+Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton compte, ta photo n'y est pas partagée.
 Ce que la flèche veut dire
 Ce que tu as changé
 Ce qui a été retiré du projet reste récupérable.
 Centrer sur le graphe
 Certificat SSL
 Cet élément n'existe plus.
-Cette clé et l'adresse Tor du projet ne servent qu'ici : les membres de tes autres projets ne peuvent pas savoir que c'est toi.
 Cette image ne peut pas être lue.
 Cette version a été modifiée après avoir été signée, ou la signature n'est pas celle de son auteur.
 Change ce que tu veux, puis enregistre.
@@ -141,7 +142,6 @@ Changer la photo
 Changer le mot de passe…
 Changer le pseudo
 Chaque décision est signée et part avec le projet : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.
-Chaque membre a une clé à lui dans ce projet, différente de celles de ses autres projets. Pour être sûr de qui est qui, comparez les 4 caractères de vive voix.
 Chaque personne attend que tu la laisses entrer.
 Chaque relais ne connaît que le précédent et le suivant. Ton côté s'arrête au point de rendez-vous ; l'autre membre y arrive par trois relais à lui, que personne ne voit. Tor change de chemin régulièrement.
 Chercher les nouveautés
@@ -212,7 +212,6 @@ Créer mon coffre
 Créer mon compte
 Créer une autre copie
 DNS inverse
-Dans le projet
 Dans « %@ »
 Date
 Date d'expiration
@@ -238,12 +237,14 @@ Dossier
 Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
 Débloquer
 Décision %@, signée par %@
+Décisions
 Déjà dans ton coffre : il reçoit ce qui lui manque.
 Déjà à jour : rien de nouveau
 Délivrable
 Délivré le
 Déplacement
 Déplacer la vue
+Déplié
 Désactiver
 Désigner comme successeur
 Détails (facultatif)
@@ -253,7 +254,6 @@ E-mail
 E-mail secondaire
 Effacer
 Effectif
-Elle passera à %@ le %@ si tu ne dis rien d'ici là.
 Ellipse
 Employeur
 Empreinte (hash)
@@ -312,6 +312,7 @@ Garder ma copie
 Genre
 Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
 Glisse pour agrandir la carte, double-clic pour sa taille d'origine
+Glisser pour changer l'ordre
 Grand
 Graphe
 Gravité
@@ -319,7 +320,6 @@ Grille
 Gris
 Heure
 Historique
-Historique des décisions
 Hiérarchie horizontale
 Hiérarchie verticale
 Hors ligne
@@ -330,10 +330,12 @@ Identité
 Il faut l'accord d'un second admin ou du propriétaire.
 Il n'existe aucun moyen de récupérer un mot de passe oublié. Garde aussi une sauvegarde de tes projets.
 Il n'y a plus de conflit dans ce projet.
+Il passera à %@ le %@ si tu ne dis rien d'ici là.
 Image
 Inscrit sur
 Inverser
 Invitation
+Invitations
 Invite, change les rôles, exclut les lecteurs et rédacteurs.
 Inviter…
 Isoler ses liens
@@ -341,7 +343,6 @@ J'ai mon mot de passe
 Je suis toujours là
 Jetable
 Jeux vidéo
-Joignable par Tor : %@
 Kilométrage
 L'adresse d'un portefeuille
 L'app
@@ -380,7 +381,6 @@ Lien du profil
 Lien prêt
 Lien retiré
 Liens
-Liens d'invitation
 Liens de « %@ »
 Liens, dessins ou placement
 Lieu
@@ -430,7 +430,6 @@ Musique
 Métadonnées
 Nationalité
 Navigateur
-Ne font plus partie du projet
 Ne plus être successeur
 Nom
 Nom affiché
@@ -456,7 +455,6 @@ Notes
 Nouveau coffre
 Nouveau coffre…
 Nouveau lien d'invitation
-Nouveau lien…
 Nouveau mot de passe
 Nouveau projet
 Nouveau projet, %lld éléments
@@ -526,6 +524,7 @@ Poser un pense-bête
 Pour la rouvrir : double-clique dessus, ou « Ajouter un projet » sur l'accueil. Elle ne se met pas à jour toute seule : refais-en une de temps en temps.
 Pour toi. Tu retrouves ton rôle sur un autre appareil.
 Pour travailler à plusieurs sur le même projet, invite-la plutôt depuis les membres.
+Pour être sûr que c'est la bonne personne, comparez de vive voix ses 4 caractères. Sa clé n'est valable que dans ce projet.
 Première apparition
 Prendre celle de %@
 Preuve
@@ -546,6 +545,7 @@ Publications
 Qu'est-ce que tu ajoutes ?
 Quartier
 Quelqu'un, par son nom
+Quelque chose attend une réponse
 Qui travaille sur ce projet
 Quitter
 Quitter le projet
@@ -575,6 +575,7 @@ Renommer, partager, sauvegarder ou supprimer le projet
 Renommer…
 Repasser en automatique
 Repasser en automatique ?
+Replié
 Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus.
 Reprend la synchronisation par Tor avec les autres membres
 Retirer
@@ -596,7 +597,7 @@ Rien n'a été retiré de ce projet.
 Rien n'est partagé avec les autres membres.
 Rien trouvé
 Rouge
-Règles et identité
+Règles
 Réclamer
 Réclamer le projet ?
 Réclamer le projet…
@@ -667,6 +668,8 @@ Sécurité
 Sélectionner
 Sélectionner les résultats
 Séparés par des virgules
+Ta clé dans le projet « %@ »
+Ta clé de compte. Dans chaque projet, tu en as une autre.
 Ta copie : tu en fais ce que tu veux, l'original ne change pas.
 Ta copie d'un projet reçu en fichier : elle est à toi, à part de l'original.
 Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
@@ -692,7 +695,6 @@ Titre du projet
 Titre, résumé ou étiquettes modifiés
 Titulaire
 Toi
-Toi dans ce projet
 Ton coffre est prêt.
 Ton compte reste sur ce Mac, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur.
 Ton pseudo
@@ -723,6 +725,7 @@ Trouver sur le graphe
 Trouvé le
 Tu en as déjà une copie.
 Tu en es membre : il s'ajoute à ton coffre.
+Tu es %@
 Tu n'en es pas membre : il devient ton projet à toi, à part de l'original.
 Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation.
 Tu peux garder ta copie pour continuer à part, ou la supprimer. Le détail de ses versions n'existe que dans la copie.

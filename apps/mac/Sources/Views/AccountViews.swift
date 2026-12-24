@@ -173,7 +173,7 @@ private struct SectionButton: View {
     }
 }
 
-private struct SettingsGroup<Content: View>: View {
+struct SettingsGroup<Content: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder let content: () -> Content
 
@@ -333,7 +333,7 @@ private struct SidebarSettingsRow: View {
 }
 
 /// A line of the settings: what it is, its button, and under them what the button opens.
-private struct SettingsRow<Action: View, More: View>: View {
+struct SettingsRow<Action: View, More: View>: View {
     /// nil: Tor's onion.
     let symbol: String?
     let title: Text
@@ -379,7 +379,8 @@ private struct AccountIdentity: View {
     @FocusState private var writing: Bool
 
     var body: some View {
-        if let id = store.identity {
+        // in a project, the key its members see, as in the sidebar
+        if let id = store.meHere ?? store.identity {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(spacing: 22) {
                     ProfilePhotoButton(size: 96)
@@ -416,6 +417,14 @@ private struct AccountIdentity: View {
                         Text(verbatim: id.fingerprintLong)
                             .font(.system(size: 11.5, design: .monospaced)).foregroundColor(HushTheme.secondary)
                             .textSelection(.enabled)
+                        Group {
+                            if store.meHere != nil, let title = store.current?.tree.title {
+                                Text("Ta clé dans le projet « \(title) »")
+                            } else {
+                                Text("Ta clé de compte. Dans chaque projet, tu en as une autre.")
+                            }
+                        }
+                        .font(.system(size: 11.5)).foregroundColor(HushTheme.muted).lineLimit(1)
                         HStack(spacing: 14) {
                             word(store.photo == nil ? tr("Choisir une photo") : tr("Changer la photo")) { store.choosePhoto() }
                             if store.photo != nil { word(tr("Retirer la photo")) { store.setPhoto(nil) } }
@@ -464,7 +473,12 @@ private struct AccountIdentity: View {
 
     private func save() {
         guard !typed.isEmpty else { return }
-        if typed != store.identity?.name { store.setIdentityName(typed) }
+        if let here = store.meHere, here.name != store.identity?.name {
+            // a name for this project only: that is the one shown
+            if typed != here.name { store.setPersonaName(typed) }
+        } else if typed != store.identity?.name {
+            store.setIdentityName(typed)
+        }
         renaming = false
     }
 }
