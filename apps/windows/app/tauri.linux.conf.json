@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb", "rpm"],
+    "category": "Productivity",
+    "resources": { "../THIRD_PARTY_LICENSES.txt": null, "linux/THIRD_PARTY_LICENSES.txt": "THIRD_PARTY_LICENSES.txt" },
+    "fileAssociations": [
+      { "ext": ["hush"], "name": "Hush vault", "description": "Hush vault", "role": "Viewer", "mimeType": "application/x-hush" }
+    ],
+    "linux": {
+      "deb": { "section": "utils", "files": { "/usr/share/mime/packages/io.github.originels.hush.xml": "linux/mime.xml" } },
+      "rpm": { "files": { "/usr/share/mime/packages/io.github.originels.hush.xml": "linux/mime.xml" } }
+    }
+  }
+}

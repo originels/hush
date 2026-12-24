@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Linux learns here what a .hush file is, so that a double-click opens it with Hush. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-hush">
+    <comment>Hush vault</comment>
+    <comment xml:lang="fr">Coffre Hush</comment>
+    <comment xml:lang="es">Bóveda de Hush</comment>
+    <comment xml:lang="de">Hush-Tresor</comment>
+    <glob pattern="*.hush"/>
+  </mime-type>
+</mime-info>

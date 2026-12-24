@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes THIRD_PARTY_LICENSES.txt: every Rust library that ends up in Hush, with its licence.
-One file for the Mac app and the command, one in apps/windows for the Windows app.
+One file for the Mac app and the command, one in apps/windows for the Windows app, one beside it for Linux.
 
     python3 scripts/licenses.py          write the file (needs cargo, and the libraries already downloaded)
     python3 scripts/licenses.py check    fail if a list no longer matches its Cargo.lock
@@ -17,6 +17,7 @@ WINDOWS = os.path.join(ROOT, "apps", "windows")
 APPS = [
     (ROOT, os.path.join(ROOT, "core"), ["hush-ffi", "hush-cli"], "aarch64-apple-darwin"),
     (WINDOWS, WINDOWS, ["hush-windows"], "x86_64-pc-windows-msvc"),
+    (os.path.join(WINDOWS, "app", "linux"), WINDOWS, ["hush-windows"], "x86_64-unknown-linux-gnu"),
 ]
 LINE = "=" * 78
 # Not a Rust library, but in the Windows app: Microsoft's loader for WebView2, from its SDK.
@@ -100,7 +101,7 @@ def write(out, folder, crates, target):
     ]
     if silent:
         parts.append("LIBRARIES THAT COME WITHOUT A LICENCE FILE (licence and authors as they declare them)\n\n" + "\n".join(silent))
-    if folder == WINDOWS:
+    if "windows" in target:
         parts.append(WEBVIEW2)
     for text, users in sorted(by_text.items(), key=lambda x: (-len(x[1]), x[1])):
         parts.append("Licence of: " + ", ".join(users) + "\n\n" + text)

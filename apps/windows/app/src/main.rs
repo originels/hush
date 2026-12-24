@@ -1,3 +1,5 @@
+// The Windows app, and the Linux one: only their packages differ (tauri.linux.conf.json).
+
 // no console window behind the app
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -29,10 +31,12 @@ fn pick_files(app: AppHandle) -> Vec<String> {
 #[tauri::command(async)]
 fn place(app: AppHandle, name: String) -> Option<String> {
     let f = app.dialog().file().add_filter("Hush", &["hush"]).set_file_name(format!("{name}.hush"));
-    f.blocking_save_file()?.into_path().ok()?.into_os_string().into_string().ok()
+    let p = f.blocking_save_file()?.into_path().ok()?.into_os_string().into_string().ok()?;
+    // Linux gives the name as typed: without its ending, a double-click would not open it
+    Some(if p.to_lowercase().ends_with(".hush") { p } else { p + ".hush" })
 }
 
-/// The vault double-clicked in the Explorer, given to the app as an argument.
+/// The vault double-clicked in the files of the system, given to the app as an argument.
 #[tauri::command]
 fn given() -> Option<String> {
     std::env::args_os().nth(1)?.into_string().ok().filter(|a| a.to_lowercase().ends_with(".hush"))

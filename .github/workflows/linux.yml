@@ -1,0 +1,50 @@
+# The app of apps/windows on Linux, compiled, tested and opened on a real Ubuntu. The packages and pictures of
+# the app at work are kept with the run ("Artifacts").
+name: Linux
+on:
+  workflow_dispatch:
+  push:
+    # `linux`: to try things there before they reach main
+    branches: [main, linux]
+    paths: ["apps/windows/**", "core/**", "i18n/**", ".github/workflows/linux.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest Ubuntu with what Tauri needs: what is built here runs on the later ones
+        include:
+          - { on: ubuntu-22.04, name: x64 }
+          - { on: ubuntu-22.04-arm, name: arm64 }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - name: What Tauri needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev rpm xvfb openbox xdotool imagemagick xdg-utils desktop-file-utils libglib2.0-bin
+      - name: Tests, on this Linux
+        working-directory: apps/windows
+        run: cargo test --locked -p hush-view
+      - name: Logos, types and translations shared with the Mac app
+        run: python3 apps/windows/prepare.py
+      - name: Packages
+        working-directory: apps/windows/app
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          cargo tauri build -- --locked
+      - name: Install the package and open a vault with it
+        run: bash apps/windows/app/linux/try.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Hush-linux-${{ matrix.name }}
+          path: |
+            apps/windows/target/release/bundle/deb/*.deb
+            apps/windows/target/release/bundle/rpm/*.rpm
+            apps/windows/target/try/*.png
+          if-no-files-found: error

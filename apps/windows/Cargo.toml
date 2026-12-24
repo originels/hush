@@ -1,4 +1,4 @@
-# The Windows app, apart from core/: Tauri is only downloaded and built for those who build it.
+# The Windows and Linux app, apart from core/: Tauri is only downloaded and built for those who build it.
 [workspace]
 resolver = "2"
 members = ["view", "app"]
