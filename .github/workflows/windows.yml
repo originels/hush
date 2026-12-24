@@ -20,19 +20,24 @@ jobs:
         working-directory: apps/windows
         run: cargo test --locked -p hush-view
       - name: Logos, types and translations shared with the Mac app
+        # a failed test keeps the run red, but the app is still built and tried
+        if: ${{ !cancelled() }}
         run: python apps/windows/prepare.py
       - name: Installer
+        if: ${{ !cancelled() }}
         working-directory: apps/windows/app
         run: |
           cargo install tauri-cli --version "^2" --locked
           cargo tauri build --config windows/try.json -- --locked
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: Hush-windows
           path: apps/windows/target/release/bundle/nsis/*.exe
           if-no-files-found: error
   try:
     needs: build
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:

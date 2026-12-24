@@ -128,6 +128,12 @@ await check("cards, links and files", () => a.run(`
   fit();
   if (items.length !== 4) throw new Error(items.length + " cards instead of 4");
   return items.length + " cards";`));
+let secret = "essai-hush";
+await check("the password of the vault changes", async () => {
+  const next = "sept girafes traversent lentement un pont rouge";
+  await a.run(`await invoke("change_password", { password: ${q(next)} })`);
+  secret = next;
+});
 await wait(1500);
 await check("the project on the screen", () => screen("2-graph"));
 await check("a PDF is shown", async () => {
@@ -219,7 +225,7 @@ await check("a double-click on the vault opens it", async () => {
   execFileSync("powershell", ["-NoProfile", "-Command", `Invoke-Item '${vault}'`], { env: inspected(9224), timeout: 60000 });
   const p = await Page.of(9224);
   await until(() => p.run("return !!$('password')"), 60, "it does not ask for the password");
-  await p.run("$('password').value = 'essai-hush'; $('password').form.requestSubmit();");
+  await p.run("$('password').value = " + q(secret) + "; $('password').form.requestSubmit();");
   await until(() => p.run("return shelf.length === 1"), 30, "the password did not open it");
   await p.run("await project(shelf[0])");
   const n = await p.run("return items.length");
