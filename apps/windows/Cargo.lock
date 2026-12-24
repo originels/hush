@@ -1488,12 +1488,14 @@ dependencies = [
 name = "hush-windows"
 version = "0.1.0"
 dependencies = [
+ "gtk",
  "hush-view",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

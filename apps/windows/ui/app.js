@@ -1,11 +1,20 @@
-// Hush for Windows: opens a vault and shows its projects; edit.js changes them. The graph follows the Mac app
-// (apps/mac/Sources/Views/GraphView.swift): same sizes, same places, same links.
+// Hush for Windows and Linux: the page's small pieces, and the graph of a project. It follows the Mac app
+// (apps/mac/Sources/Views): same sizes, same places, same links. welcome.js and projects.js come before a project;
+// edit.js, files.js and graph.js change it; side.js and settings.js are around it.
 // What a vault holds is always written with textContent: never read as HTML.
 const { invoke } = window.__TAURI__.core;
 const $ = id => document.getElementById(id);
 
-// ── Texts, in the language of the system ──
+/** What this device remembers of the screens: never what a vault holds. */
+const memory = {
+  get(k, other = null) { try { return JSON.parse(localStorage.getItem(k)) ?? other; } catch { return other; } },
+  set(k, v) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); },
+};
+
+// ── Texts, in the language chosen in the settings, else the system's ──
 const lang = (() => {
+  const own = memory.get("lang");
+  if (own === "fr" || DATA.lang[own]) return own;
   for (const l of navigator.languages) {
     const [a] = l.toLowerCase().split("-");
     const code = a === "pt" ? "pt-BR" : a === "zh" ? "zh-Hans" : a;
@@ -29,7 +38,6 @@ function wrong(e) {
 }
 document.documentElement.lang = lang;
 document.documentElement.dir = lang === "ar" || lang === "fa" ? "rtl" : "ltr";
-document.querySelectorAll("[data-tr]").forEach(e => { e.textContent = tr(e.dataset.tr); });
 
 // ── Small pieces ──
 function el(tag, name, ...inside) {
@@ -65,12 +73,13 @@ function button(id, symbol, help, action) {
  *  It leaves the page as soon as it closes: the browser may tell of it much later. `left`: called then, once. */
 function sheet(name, left, ...inside) {
   const d = el("dialog", "sheet " + name, ...inside), shut = d.close;
-  const gone = () => { if (d.isConnected) { d.remove(); left(d.returnValue); } };
+  const gone = () => { if (d.isConnected) { carryFrame(); d.remove(); left(d.returnValue); } };
   d.close = value => { shut.call(d, value); gone(); };
   d.addEventListener("cancel", e => { e.preventDefault(); d.close(); });
   d.addEventListener("close", gone);
   document.body.append(d);
   d.showModal();
+  carryFrame();
   return d;
 }
 function action(text, name, act) {
@@ -79,15 +88,37 @@ function action(text, name, act) {
   b.onclick = act;
   return b;
 }
-function closer(act) {
-  const b = el("button", "tool", icon("close", 13));
+/** A button that is only an icon. */
+function tool(symbol, help, act, size = 13) {
+  const b = el("button", "tool", icon(symbol, size));
   b.type = "button";
-  b.title = tr("Fermer");
-  b.setAttribute("aria-label", tr("Fermer"));
+  b.title = help;
+  b.setAttribute("aria-label", help);
   b.onclick = act;
   return b;
 }
-function show(page) { for (const p of ["welcome", "home", "project"]) $(p).hidden = p !== page; }
+const closer = act => tool("close", tr("Fermer"), act, 12);
+/** A button of the app: its icon, if any, then its text. */
+function push(symbol, text, name, act) {
+  const b = action("", name, act);
+  b.append(icon(symbol, 13), text);
+  return b;
+}
+const heading = text => el("h3", "caps", text);
+/** Hush's mark (HushLogo.swift): thicker when small, or the cards would fade away. */
+let logos = 0;
+function logo(size) {
+  const w = size < 32 ? 6 : 4, n = ++logos, s = svg("svg", { class: "logo", width: size, height: size, viewBox: "0 0 100 100", "aria-hidden": "true" });
+  const light = (id, x1, x2) => { const g = svg("linearGradient", { id, x1, x2, gradientUnits: "userSpaceOnUse" }); g.append(svg("stop", { "stop-color": "#fff", "stop-opacity": 0.12 }), svg("stop", { offset: 1, "stop-color": "#fff" })); return g; };
+  s.append(light(`a${n}`, 73, 42), light(`b${n}`, 27, 58), svg("path", { fill: `url(#a${n})`, d: "M35 34.25h38v5.5H35z" }), svg("path", { fill: `url(#b${n})`, d: "M27 60.25h38v5.5H27z" }),
+    ...[8, 73].map(x => svg("rect", { x: x + w / 2, y: 8 + w / 2, width: 19 - w, height: 84 - w, rx: 9.5 - w / 2, fill: "#101114", stroke: "#8a9099", "stroke-width": w })),
+    svg("path", { fill: "#fff", d: "M26 27.5h3a7 7 0 0 1 7 7v5a7 7 0 0 1-7 7h-3zM74 53.5h-3a7 7 0 0 0-7 7v5a7 7 0 0 0 7 7h3z" }));
+  return s;
+}
+function show(page) {
+  for (const p of ["welcome", "home", "project"]) $(p).hidden = p !== page;
+  $("toast").hidden = true;
+}
 const plainText = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 function size(n) {
   const units = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
@@ -103,84 +134,9 @@ function ago(date) {
   return f.format(Math.trunc(s), "second");
 }
 
-// ── Opening ──
-/** This device's account, which signs the changes. None until the first one. */
-let account = null;
-let path = null, header = null, keyfile = null, busy = false;
+/** This device's account, which signs the changes; the open vault, as it last listed itself. */
+let account = null, vault = null, busy = false;
 
-function choose(p) {
-  return attempt(async () => {
-    const i = await invoke("info", { path: p });
-    // not a vault to work in: its projects are added to one
-    if (i.header.purpose !== "vault") return arrive(i);
-    path = p; header = i.header; keyfile = null;
-    if (!header.encrypted) return await open(null);
-    $("file").textContent = i.name;
-    $("password").placeholder = tr("Mot de passe");
-    $("password").setAttribute("aria-label", tr("Mot de passe"));
-    $("password").value = "";
-    $("keyfile").hidden = !header.keyfile;
-    $("keyfile").textContent = tr("Choisir le fichier clé…");
-    $("start").hidden = true;
-    $("unlock").hidden = false;
-    $("password").focus();
-  });
-}
-async function open(password) {
-  $("open").disabled = true;
-  $("open").textContent = tr("Ouverture…");
-  try {
-    home(await invoke("open", { path, password, keyfile }));
-    account = await invoke("account");
-    reset();
-    arrived();
-  } finally {
-    $("open").disabled = false;
-    $("open").textContent = tr("Ouvrir");
-  }
-}
-function reset() {
-  $("password").value = "";
-  $("unlock").hidden = true;
-  $("start").hidden = false;
-  $("wrong").textContent = "";
-}
-async function attempt(what) {
-  if (busy) return;
-  busy = true;
-  $("wrong").textContent = "";
-  try { await what(); } catch (e) {
-    $("wrong").textContent = e?.code === "bad_credentials" && !header?.keyfile ? tr("Ce mot de passe n'ouvre pas ce fichier.") : wrong(e);
-    $("password").select();
-  } finally { busy = false; }
-}
-$("pick").onclick = async () => { const p = await invoke("pick", { keyfile: false }); if (p) choose(p); };
-$("keyfile").onclick = async () => {
-  const p = await invoke("pick", { keyfile: true });
-  if (p) { keyfile = p; $("keyfile").textContent = p.split(/[\\/]/).pop(); }
-};
-$("cancel").onclick = reset;
-$("unlock").onsubmit = e => { e.preventDefault(); attempt(() => open($("password").value)); };
-
-// ── Projects ──
-function home(vault) {
-  $("vault").textContent = vault.name;
-  $("about").textContent = `${vault.encrypted ? tr("chiffré") : tr("non chiffré")} · ${vault.projects.length ? tr("%lld projets.", vault.projects.length) : tr("Aucun projet pour l'instant")}`;
-  const list = [...vault.projects].sort((a, b) => (b.overview?.changed ?? "").localeCompare(a.overview?.changed ?? ""));
-  $("projects").replaceChildren(...list.map(p => {
-    const o = p.overview, about = el("div", "about", el("strong", "", p.title));
-    if (o) {
-      const what = [tr("%lld éléments", o.items.length)];
-      if (o.tree.links?.length) what.push(tr("%lld liens", o.tree.links.length));
-      if (o.members > 1) what.push(tr("%lld membres", o.members));
-      about.append(el("span", "", what.join(" · ")), el("em", "", tr("Modifié %@", ago(o.changed))));
-    }
-    const tile = el("button", "tile", el("div", "map", o ? preview(o) : ""), about);
-    tile.onclick = () => project(p);
-    return tile;
-  }));
-  show("home");
-}
 /** The shape of a project's graph: its cards where they are, and the links between them. */
 function preview(o) {
   const t = read(o.tree), cards = shown(t, o.items);
@@ -200,23 +156,14 @@ function preview(o) {
   }
   return s;
 }
-$("lock").append(icon("lock", 14), tr("Verrouiller"));
-$("lock").onclick = async () => {
-  if (await invoke("unsaved") && !await ask(tr("Des changements ne sont pas enregistrés"), tr("Ils seront perdus si tu continues."), tr("Verrouiller"))) return;
-  await invoke("close");
-  // nothing of the vault stays behind
-  $("projects").replaceChildren();
-  $("vault").textContent = $("about").textContent = "";
-  path = header = keyfile = null;
-  show("welcome");
-};
-
 // ── What the project says of its graph (Tree, in Models.swift) ──
 const SETTINGS = ["picture", "size", "faces", "flags", "report"];
+/** The settings of a card on the graph, by the name the file gives them. */
+const markOf = (type, u) => tree.ids.get(type + u) ?? `${type}-${u}`;
 const DRAWN = ["ink", "marker", "label", "sticky", "area", "box", "oval"];
 const LEAST = { w: 170, h: 73 };
 function read(tree) {
-  const t = { links: tree.links ?? [], layout: new Map(Object.entries(tree.layout ?? {})), sizes: new Map(), faces: new Map(), flags: new Map(), marks: [], pictures: new Map() };
+  const t = { links: tree.links ?? [], layout: new Map(Object.entries(tree.layout ?? {})), sizes: new Map(), faces: new Map(), flags: new Map(), marks: [], pictures: new Map(), ids: new Map(), report: null };
   const good = m => m && typeof m.type === "string" && [m.x, m.y, m.w, m.h].every(Number.isFinite);
   const all = Object.values(tree.board ?? {}).filter(good).sort((a, b) => (a.z ?? 0) - (b.z ?? 0) || (a.id < b.id ? -1 : 1));
   for (const m of all) {
@@ -224,6 +171,8 @@ function read(tree) {
     if (!m.item || !SETTINGS.includes(m.type)) continue;
     // the Mac writes identifiers in capitals
     const u = m.item.toLowerCase();
+    t.ids.set(m.type + u, m.id);
+    if (m.type === "report") t.report = u;
     if (m.type === "size") t.sizes.set(u, { w: m.w, h: m.h });
     if (m.type === "faces") t.faces.set(u, m.faces ?? {});
     if (m.type === "flags") t.flags.set(u, { ...t.flags.get(u), ...m.flags });
@@ -270,7 +219,7 @@ const types = lower(DATA.types), fields = lower(DATA.fields);
 for (const [a, b] of [["domain", "domaine"], ["email", "e-mail"], ["phone", "téléphone"], ["place", "lieu"]]) types.set(a, types.get(b));
 const names = new Map([...Object.keys(DATA.types), ...Object.keys(DATA.fields), ...Object.keys(DATA.brands)].map(k => [k.toLowerCase(), k]));
 
-function look(f) {
+function lookOf(f) {
   const end = f.name.includes(".") ? f.name.split(".").pop().toLowerCase() : "";
   for (const k in ENDINGS) if (ENDINGS[k].split(" ").includes(end)) return LOOKS[k];
   if (f.mime.startsWith("image/")) return LOOKS.image;
@@ -278,11 +227,11 @@ function look(f) {
   return LOOKS[["text", "audio", "video"].find(k => f.mime.startsWith(k + "/"))] ?? LOOKS.other;
 }
 function tint(i) {
-  return COLORS[i.color] ?? { link: "#5ec8e5", image: LOOKS.image[1], text: "#f5b544", file: i.file ? look(i.file)[1] : LOOKS.other[1] }[i.kind] ?? COLORS.blue;
+  return COLORS[i.color] ?? { link: "#5ec8e5", image: LOOKS.image[1], text: "#f5b544", file: i.file ? lookOf(i.file)[1] : LOOKS.other[1] }[i.kind] ?? COLORS.blue;
 }
 const isCustom = i => i.kind === "entity" && (!i.entity_type || i.entity_type.toLowerCase() === "autre");
 function symbol(i) {
-  if (i.kind === "file" && i.file) return look(i.file)[0];
+  if (i.kind === "file" && i.file) return lookOf(i.file)[0];
   if (i.kind !== "entity") return { folder: "folder", image: "photo", file: "doc", text: "text", link: "link" }[i.kind];
   const t = (i.entity_type ?? "autre").toLowerCase();
   return types.get(t) ?? brands.get(t) ?? "nodes";
@@ -359,7 +308,8 @@ function round(i, size) { return el("span", "round", icon(symbol(i), size)); }
 function card(i) {
   const s = cardSize(i, tree), at = place.get(i.uuid), faces = tree.faces.get(i.uuid) ?? {}, words = summary(i);
   const links = tree.links.filter(l => l.from === i.uuid || l.to === i.uuid).length;
-  const extra = [i.starred ? el("span", "star", "★") : "", links ? el("span", "count", String(links)) : ""];
+  const away = tree.links.filter(l => (l.from === i.uuid || l.to === i.uuid) && tree.flags.get(l.from === i.uuid ? l.to : l.from)?.hidden).length;
+  const extra = [tree.flags.get(i.uuid)?.locked ? icon("lock", 10) : "", i.starred ? el("span", "star", "★") : "", links ? el("span", "count", String(links)) : ""];
   const title = el("strong", "", i.title);
   title.dir = "auto";
   let e;
@@ -370,11 +320,11 @@ function card(i) {
       return el("div", r.face.style === "large" ? "line large" : "line", r.face.key ? el("span", "star", "★") : icon(r.icon, 9), el("span", "label", r.label), v);
     });
     e = el("button", "card entity",
-      el("span", "head", round(i, 12), el("span", "words", title, el("small", "", typeName(i))), extra[0]),
+      el("span", "head", round(i, 12), el("span", "words", title, el("small", "", typeName(i))), ...extra.slice(0, 2)),
       el("div", "lines", ...lines, words ? el("div", "words-of", words) : ""),
-      el("div", "foot", tr("Personnalisé")));
+      el("div", "foot", el("span", "", tr("Personnalisé")), edits[i.uuid] ? el("span", "", tr("Modifié · %lld", edits[i.uuid])) : "", el("span", "gap"), away ? el("span", "away", icon("eyeoff", 9), String(away)) : ""));
   } else if (i.kind === "folder" || i.file) {
-    const face = el("div", "face", icon(symbol(i), 34)), files = items.filter(x => x.folder === i.uuid && x.file);
+    const face = el("div", "face", icon(symbol(i), 34)), files = i.kind === "folder" ? held(i.uuid) : [];
     const about = i.kind === "folder" ? (files.length ? `${tr("%lld fichiers", files.length)} · ${size(files.reduce((n, x) => n + x.file.size, 0))}` : tr("Aucun fichier")) : caption(i);
     e = el("button", "card file", face, el("div", "under", el("span", "words", title, el("small", "", about)), ...extra));
     if (i.file?.mime.startsWith("image/")) picture(i, face);
@@ -411,7 +361,9 @@ function picture(i, face) {
 }
 
 // ── The graph ──
-let current = null, tree, items = [], cards = [], place = new Map(), selected = null, arrow = null, zoom = 1, pan = { x: 0, y: 0 };
+let current = null, called = "", tree, items = [], cards = [], place = new Map(), edits = {}, me = null, selected = null, arrow = null, zoom = 1, pan = { x: 0, y: 0 };
+/** Several cards at once, with the drawings that go along; the card whose links alone are seen. */
+let picked = new Set(), pickedMarks = new Set(), focusOn = null;
 const board = $("board"), world = $("world");
 const byId = u => items.find(i => i.uuid === u);
 
@@ -422,19 +374,23 @@ async function project(p) {
     const d = await invoke("project", { inv: p.uuid });
     leave();
     current = p.uuid;
-    $("name").textContent = p.title;
+    called = p.title;
     show("project");
+    turn("graph");
     begin(d);
     paint(d);
     board.focus();
     fit();
   } catch (e) {
-    $("about").textContent = wrong(e);
+    toast(wrong(e));
   } finally { busy = false; }
 }
 /** Draws the project as the vault says it is, without moving the view. */
 function paint(d) {
   items = d.items;
+  trash = d.trash;
+  edits = d.edits;
+  me = d.me;
   tree = read(d.tree);
   // the file keeps the arrows of a card in the trash, for when it comes back
   tree.links = tree.links.filter(l => byId(l.from) && byId(l.to));
@@ -449,15 +405,22 @@ function paint(d) {
   $("empty").textContent = writable ? tr("Double-clique n'importe où pour ajouter une carte.") : tr("Vide pour l'instant");
   $("empty").hidden = cards.length + tree.marks.length > 0;
   if (arrow && !tree.links.some(l => same(l, arrow))) arrow = null;
-  select(byId(selected) ? selected : null, arrow);
+  for (const u of picked) if (!place.has(u)) picked.delete(u);
+  for (const u of pickedMarks) if (!tree.marks.some(m => m.id === u)) pickedMarks.delete(u);
+  if (!byId(focusOn)) focusOn = null;
+  select(byId(selected) ? selected : null, arrow, true);
+  around();
 }
 const cardOf = u => $("cards").querySelector(`[data-id="${u}"]`);
 const same = (a, b) => a && b && a.from === b.from && a.to === b.to;
 function leave() {
   made.forEach(url => URL.revokeObjectURL(url));
   made = new Map();
-  current = selected = arrow = null;
-  items = []; cards = [];
+  current = selected = arrow = focusOn = me = null;
+  picked.clear();
+  pickedMarks.clear();
+  forgetAround();
+  items = []; cards = []; trash = [];
   for (const id of ["cards", "behind", "front", "names", "links", "details"]) $(id).replaceChildren();
 }
 
@@ -469,6 +432,7 @@ function smooth(pts) {
 }
 function mark(m) {
   const stroke = m.type === "ink" || m.type === "marker", e = el("div", "mark " + m.type);
+  e.dataset.id = m.id;
   Object.assign(e.style, { left: m.x + "px", top: m.y + "px", width: m.w + "px", height: m.h + "px" });
   e.style.setProperty("--tint", COLORS[m.color] ?? { sticky: COLORS.amber, marker: COLORS.amber, area: COLORS.grey }[m.type] ?? "#e1e3e6");
   if (stroke) {
@@ -514,7 +478,8 @@ function drawLinks() {
     if (!a || !b || a === b) return;
     const g = geometry(a, b, tree.links.some(o => o.from === l.to && o.to === l.from));
     if (!g) return;
-    const some = selected || arrow, on = arrow ? same(l, arrow) : selected && (l.from === selected || l.to === selected), light = some ? (on ? 0.9 : 0.35) : 0.85;
+    const some = selected || arrow, lit = !focusOn || l.from === focusOn || l.to === focusOn;
+    const on = lit && (arrow ? same(l, arrow) : selected && (l.from === selected || l.to === selected)), light = !lit ? 0.08 : some ? (on ? (arrow ? 1 : 0.9) : 0.35) : 0.85;
     const from = on ? tint(byId(l.from)) : "#fff", to = on ? tint(byId(l.to)) : "#fff";
     // dark where it leaves, brighter all the way to a small plug on the card where it arrives
     const fade = (id, x, y) => {
@@ -526,18 +491,21 @@ function drawLinks() {
     if (on) out.push(svg("path", { d: g.d, stroke: fade("h" + n, 0.03, 0.2), "stroke-width": 8 * k }));
     out.push(svg("path", { d: g.d, stroke: fade("g" + n, light * (on ? 0.35 : 0.2), light), "stroke-width": (on ? 1.8 : 1.4) * k }),
       svg("path", { d: g.plug, stroke: to, "stroke-opacity": light, "stroke-width": 7 * k }));
+    // light runs along what is selected
+    if (on) { const run = svg("path", { d: g.d, class: "run", stroke: "#fff", "stroke-opacity": 0.9, "stroke-width": 2.4 * k, "stroke-dasharray": `0.001 ${16 * k}` }); run.style.setProperty("--gap", -16 * k); out.push(run); }
     // wider than what is seen, to be easy to click
     hits.push(svg("path", { d: g.d, class: "hit", "data-link": n, stroke: "transparent", "stroke-width": 16 / zoom }));
     if (l.label) {
       const e = el("button", on ? "on" : "", l.label);
-      Object.assign(e.style, { left: g.mid.x + "px", top: g.mid.y + "px", opacity: some && !on ? 0.35 : 1 });
+      Object.assign(e.style, { left: g.mid.x + "px", top: g.mid.y + "px", opacity: !lit ? 0.15 : some && !on ? 0.35 : 1 });
       e.dataset.link = n;
       e.tabIndex = -1;
       labels.push(e);
-    }
+    } else hits.push(svg("circle", { class: "dot", cx: g.mid.x, cy: g.mid.y, r: 4.5 / zoom, fill: "#000", stroke: "#fff", "stroke-width": 1.2 / zoom }));
   });
   all.replaceChildren(defs, ...out, ...hits);
   $("names").replaceChildren(...labels);
+  drawMap();
 }
 
 let drawn = 0;
@@ -549,7 +517,8 @@ function view() {
   board.style.backgroundSize = `${step * 5}px ${step * 5}px, ${step}px ${step}px`;
   board.style.backgroundPosition = `${pan.x - step * 2.5}px ${pan.y - step * 2.5}px, ${pan.x - step / 2}px ${pan.y - step / 2}px`;
   // the links keep their thickness on screen
-  if (drawn !== zoom) { drawn = zoom; drawLinks(); }
+  if (drawn !== zoom) { drawn = zoom; drawLinks(); } else drawMap();
+  world.style.setProperty("--k", 1 / zoom);
 }
 function setZoom(z, x = board.clientWidth / 2, y = board.clientHeight / 2) {
   const n = Math.min(2.5, Math.max(0.3, z));
@@ -563,75 +532,44 @@ function fit() {
   for (const c of cards) { const p = place.get(c.uuid), s = cardSize(c, tree); add(p.x - s.w / 2, p.y - s.h / 2, s.w, s.h); }
   for (const m of tree.marks) add(m.x, m.y, m.w, m.h);
   if (x0 === Infinity) { zoom = 1; pan = { x: 0, y: 0 }; return view(); }
-  const W = board.clientWidth, H = board.clientHeight;
+  // the middle of what the sidebar leaves free
+  const { l, r } = lanes(), W = board.clientWidth - l - r, H = board.clientHeight;
   zoom = Math.min(1.15, Math.max(0.3, Math.min((W - 140) / Math.max(1, x1 - x0), (H - 140) / Math.max(1, y1 - y0))));
-  pan = { x: W / 2 - (x0 + x1) / 2 * zoom, y: H / 2 - (y0 + y1) / 2 * zoom };
+  pan = { x: l + W / 2 - (x0 + x1) / 2 * zoom, y: H / 2 - (y0 + y1) / 2 * zoom };
   view();
 }
 
-/** Selects a card, an arrow, or nothing. */
-function select(u, link = null) {
+/** Selects a card, an arrow, or nothing. `keep`: what was picked together stays. */
+function select(u, link = null, keep = false) {
+  if (!keep) { picked.clear(); pickedMarks.clear(); }
   selected = u;
   arrow = link;
-  const near = new Set(link ? [link.from, link.to] : [u]);
-  if (u) for (const l of tree.links) { if (l.from === u) near.add(l.to); if (l.to === u) near.add(l.from); }
+  // an item in a folder is seen by the folder's card
+  const seen = u && anchor(u), near = new Set([focusOn, ...tree.links.flatMap(l => l.from === focusOn ? [l.to] : l.to === focusOn ? [l.from] : [])]);
   for (const c of $("cards").children) {
-    c.classList.toggle("on", c.dataset.id === u);
-    c.classList.toggle("dim", (u !== null || link !== null) && !near.has(c.dataset.id));
+    const id = c.dataset.id;
+    c.classList.toggle("on", id === seen || picked.has(id));
+    c.classList.toggle("dim", !!focusOn && !near.has(id));
   }
+  for (const m of world.querySelectorAll(".mark")) m.classList.toggle("on", pickedMarks.has(m.dataset.id));
   drawLinks();
-  if (link) arrowDetails(tree.links.find(l => same(l, link)));
-  else details(u && byId(u));
+  selectedNow();
 }
-function details(i) {
-  const box = $("details");
-  box.hidden = !i;
-  box.classList.remove("link");
-  if (!i) return box.replaceChildren();
-  const close = closer(() => select(null)), list = el("dl", ""), part = (t, ...x) => [el("h3", "", t), ...x];
-  const line = (n, v, code) => { if (v) list.append(el("div", "", el("dt", "", n), el("dd", code ? "code" : "", v))); };
-  const facts = (i.fields ?? []).filter(f => f.value);
-  for (const f of facts) line(fieldName(f.name, facts), f.value);
-  line(tr("Lien"), i.url);
-  line(tr("Source"), i.source);
-  line(tr("Étiquettes"), (i.tags ?? []).join(", "));
-  if (i.file) { line(tr("Fichier"), `${i.file.name} · ${size(i.file.size)}`); line("SHA-256", i.file.sha256, true); }
-  const title = el("h2", "", i.title);
-  title.dir = "auto";
-  box.replaceChildren(el("header", "", el("div", "", title, el("span", "soft", typeName(i))), close), list);
-  if (i.text) { const t = el("p", "text", i.text); t.dir = "auto"; box.append(...part(tr("Note"), t)); }
-  const links = tree.links.filter(l => l.from === i.uuid || l.to === i.uuid);
-  if (links.length) box.append(...part(tr("Liens"), ...links.map(l => {
-    const o = byId(l.from === i.uuid ? l.to : l.from), b = el("button", "other", el("span", "", l.from === i.uuid ? "→" : "←"), el("span", "to", o?.title ?? "?"), el("small", "", l.label));
-    b.onclick = () => o && reveal(o.uuid);
-    return b;
-  })));
-  if (writable) box.append(el("footer", "", action(tr("Modifier"), "main", () => editCard(i)), action(tr("Relier"), "", () => connect(i.uuid)), remove(() => toTrash(i.uuid), tr("Mettre à la corbeille"))));
-  box.scrollTop = 0;
-}
+/** Brings a card to the middle and selects it. */
 function reveal(u) {
   const p = place.get(u);
-  // an item in a folder has no card here
   if (!p) return;
-  pan = { x: (board.clientWidth - 334) / 2 - p.x * zoom, y: board.clientHeight / 2 - p.y * zoom };
-  view();
+  look({ x: p.x, y: p.y });
   select(u);
 }
-
-button("back", "back", tr("Projets"), async () => {
-  // what is being written is waited for: the list shows it
-  await pending;
-  leave();
-  home(await invoke("projects"));
-});
-button("less", "minus", tr("Réduire"), () => setZoom(zoom / 1.2));
-button("more", "plus", tr("Agrandir"), () => setZoom(zoom * 1.2));
-button("fit", "fit", tr("Tout voir"), fit);
-$("percent").title = tr("Revenir à 100 %");
-$("percent").onclick = () => setZoom(1);
+/** Brings a place of the graph to the middle of the view. */
+function look(p) {
+  pan = { x: board.clientWidth / 2 - p.x * zoom, y: board.clientHeight / 2 - p.y * zoom };
+  view();
+}
 
 // a card reached with the keyboard
-$("cards").addEventListener("click", e => { const c = e.target.closest(".card"); if (!c || e.detail !== 0) return; if (selected === c.dataset.id && writable) editCard(byId(selected)); else select(c.dataset.id); });
+$("cards").addEventListener("click", e => { const c = e.target.closest(".card"); if (!c || e.detail !== 0) return; if (selected === c.dataset.id) openCard(selected); else select(c.dataset.id); });
 board.addEventListener("wheel", e => {
   e.preventDefault();
   const r = board.getBoundingClientRect(), unit = e.deltaMode ? 16 : 1;
@@ -646,13 +584,12 @@ board.addEventListener("wheel", e => {
 board.addEventListener("scroll", () => board.scrollTo(0, 0));
 addEventListener("keydown", e => {
   // a window over the graph, or a box being typed in, keeps its own keys
-  if ($("project").hidden || document.querySelector("dialog[open]")) return;
-  if (e.target.matches("input, textarea")) { if (e.key === "Escape") board.focus(); return; }
-  if (e.key === "Escape") return editing(e) || (selected || arrow ? select(null) : $("back").click());
-  if (editing(e)) return e.preventDefault();
+  if ($("project").hidden || e.defaultPrevented || document.querySelector("dialog[open]") || e.target.matches("input, textarea")) return;
+  if (e.key === "Escape") return void editing(e);
+  if (reading(e) || editing(e)) return e.preventDefault();
   if (!e.ctrlKey && !e.metaKey) return;
-  const act = { "+": () => setZoom(zoom * 1.2), "=": () => setZoom(zoom * 1.2), "-": () => setZoom(zoom / 1.2), 0: () => setZoom(1), 9: fit }[e.key];
-  if (act) { e.preventDefault(); act(); }
+  const act = { "+": () => setZoom(zoom * 1.2), "=": () => setZoom(zoom * 1.2), "-": () => setZoom(zoom / 1.2), 0: () => setZoom(1) }[e.key];
+  if (act && page === "graph") { e.preventDefault(); act(); }
 });
 // the web view's own menu (reload, save as…) has nothing to do here
 addEventListener("contextmenu", e => { if (!e.target.closest("input, textarea, #details")) e.preventDefault(); });

@@ -1,9 +1,14 @@
 //! What the Windows app does with a vault: shows its projects, and changes them. Every change is saved
 //! at once, signed with this device's account, like on the Mac.
 
-use std::path::Path;
+pub mod copies;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use copies::Copies;
+use hush_core::strength::{estimate, Strength};
 use hush_core::{clean_fields, CreateOptions, Credentials, Error, Field, HeaderInfo, Item, ItemKind, NewItem, Role, Unlock, Vault};
 pub use hush_core::{Device, KdfParams, Pick};
 use serde::{Deserialize, Serialize};
@@ -12,6 +17,9 @@ use uuid::Uuid;
 
 /// Larger files are not read just to show a small picture.
 const PICTURE_MAX: u64 = 40 << 20;
+/// Nor longer texts, to read them in the app.
+const TEXT_MAX: u64 = 8 << 20;
+const PDF_MAX: u64 = 128 << 20;
 
 /// An error as the screen receives it: a stable code, and the core's French message to translate.
 #[derive(Debug, Serialize)]
@@ -85,6 +93,7 @@ pub struct Patch {
     color: Option<Option<String>>,
     tags: Option<Vec<String>>,
     fields: Option<Vec<Field>>,
+    starred: Option<bool>,
 }
 
 impl Patch {
@@ -110,6 +119,9 @@ impl Patch {
         if let Some(x) = self.tags {
             i.tags = x;
         }
+        if let Some(x) = self.starred {
+            i.starred = x;
+        }
         if let Some(x) = self.fields {
             i.fields = clean_fields(x);
             // the place of the link goes with the list of details
@@ -124,15 +136,20 @@ impl Patch {
 pub enum Step {
     /// A new card, at its place, reached from another one when `from` says so.
     Add { kind: ItemKind, patch: Patch, x: f64, y: f64, from: Option<Uuid> },
-    AddFile { path: String, x: f64, y: f64 },
+    /// On the graph, or in a folder.
+    AddFile { path: String, #[serde(default)] x: f64, #[serde(default)] y: f64, folder: Option<Uuid> },
     Update { item: Uuid, patch: Patch },
     /// To the trash.
     Delete { item: Uuid },
+    /// Out of the trash.
+    Undelete { item: Uuid },
     Move { item: Uuid, x: f64, y: f64 },
     Link { from: Uuid, to: Uuid },
     Relabel { from: Uuid, to: Uuid, label: String },
     Reverse { from: Uuid, to: Uuid },
     Unlink { from: Uuid, to: Uuid },
+    /// At the end of the project's report, the note where cards are gathered; the first one makes it.
+    Report { title: String, text: String, x: f64, y: f64 },
     BoardPut { elements: Vec<Value> },
     BoardRemove { ids: Vec<String> },
     /// Back to an earlier version, as a new one: how undoing works.
@@ -143,11 +160,12 @@ pub enum Step {
 pub struct Session {
     device: Device,
     vault: Mutex<Option<Vault>>,
+    copies: Mutex<Option<Copies>>,
 }
 
 impl Session {
     pub fn new(device: Device) -> Self {
-        Self { device, vault: Mutex::default() }
+        Self { device, vault: Mutex::default(), copies: Mutex::default() }
     }
 
     /// The account of this device. None: nothing can be changed before one is made.
@@ -157,10 +175,7 @@ impl Session {
 
     pub fn create_account(&self, name: &str) -> R<Value> {
         self.device.create_account(name)?;
-        if let Some(v) = self.held().as_mut() {
-            v.reload_account()?;
-        }
-        self.account()
+        self.account_changed()
     }
 
     /// What the file says of itself before any password.
@@ -169,11 +184,13 @@ impl Session {
         Ok(json!({
             "path": path,
             "name": p.file_stem().map(|s| s.to_string_lossy()),
+            "folder": folder(p),
             "header": header(p)?,
         }))
     }
 
-    pub fn open(&self, path: &str, password: Option<String>, keyfile: Option<String>) -> R<Value> {
+    /// `pieces`: of the recovery code, in the place of the password.
+    pub fn open(&self, path: &str, password: Option<String>, keyfile: Option<String>, pieces: Option<Vec<String>>) -> R<Value> {
         let mut held = self.held();
         // the file of the vault on screen is let go first: it may be the same one
         *held = None;
@@ -181,25 +198,94 @@ impl Session {
         if header(Path::new(path))?.purpose != "vault" {
             return Err(Fail::new("not_a_vault", "ce fichier n'est pas un coffre"));
         }
-        let unlock = match password {
-            Some(pw) => Unlock::Credentials(credentials(pw, keyfile)?),
-            None => Unlock::None,
+        let unlock = match (pieces, password) {
+            (Some(p), _) => Unlock::Recovery(p),
+            (None, Some(pw)) => Unlock::Credentials(credentials(pw, keyfile)?),
+            (None, None) => Unlock::None,
         };
-        let v = held.insert(Vault::open_on(Path::new(path), unlock, "", self.device.clone())?);
-        Ok(list(v))
+        let v = Vault::open_on(Path::new(path), unlock, "", self.device.clone())?;
+        if v.is_backup() {
+            // working in it would leave the only copy open to changes
+            return Err(Fail::new("not_a_vault", "ce fichier n'est pas un coffre"));
+        }
+        Ok(list(held.insert(v)))
     }
 
-    /// A new vault, always encrypted, opened at once.
-    pub fn create(&self, path: &str, name: &str, password: String, kdf: KdfParams) -> R<Value> {
+    /// A new vault, opened at once. No password: compressed and versioned, but anyone can read it.
+    pub fn create(&self, path: &str, name: &str, password: Option<String>, kdf: KdfParams) -> R<Value> {
         let me = self.device.account()?.ok_or_else(no_account)?;
-        if password.is_empty() {
+        if password.as_ref().is_some_and(|p| p.is_empty()) {
             return Err(Error::Invalid("mot de passe vide".into()).into());
         }
         let mut held = self.held();
         *held = None;
-        let o = CreateOptions { name: name.into(), credentials: Some(credentials(password, None)?), kdf, author: me.identity.name };
+        let o = CreateOptions { name: name.into(), credentials: password.map(|p| credentials(p, None)).transpose()?, kdf, author: me.identity.name };
         let v = held.insert(Vault::create_on(Path::new(path), o, self.device.clone())?);
         Ok(list(v))
+    }
+
+    /// One's name, the same key and past.
+    pub fn set_name(&self, name: &str) -> R<Value> {
+        self.device.set_name(name)?;
+        self.account_changed()
+    }
+
+    pub fn photo(&self) -> R<Vec<u8>> {
+        Ok(self.device.photo()?.unwrap_or_default())
+    }
+
+    /// A small JPEG, drawn again by the screen so that nothing else of the file comes along. Empty: none.
+    pub fn set_photo(&self, photo: &[u8]) -> R<Value> {
+        if !photo.is_empty() && !photo.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            return Err(Error::Invalid("photo illisible".into()).into());
+        }
+        self.device.set_photo(Some(photo).filter(|p| !p.is_empty()))?;
+        self.account_changed()
+    }
+
+    pub fn share_photo(&self, on: bool) -> R<Value> {
+        self.device.set_photo_shared(on)?;
+        self.account_changed()
+    }
+
+    fn account_changed(&self) -> R<Value> {
+        if let Some(v) = self.held().as_mut() {
+            v.reload_account()?;
+        }
+        self.account()
+    }
+
+    /// One's name in this project only.
+    pub fn set_name_here(&self, inv: Uuid, name: &str) -> R<Value> {
+        self.with(|v| {
+            v.set_persona_name(inv, Some(name.into()))?;
+            v.save()?;
+            Ok(json!(v.identity_for(inv)?))
+        })
+    }
+
+    pub fn rename_vault(&self, name: &str) -> R<Value> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::Invalid("nom vide".into()).into());
+        }
+        self.with(|v| {
+            v.rename(name);
+            v.save()?;
+            Ok(list(v))
+        })
+    }
+
+    /// Only for a vault that already has one: the rest of the file stays as it is.
+    pub fn change_password(&self, password: String) -> R<()> {
+        if !estimate(&password).acceptable {
+            return Err(Error::Invalid("mot de passe trop faible".into()).into());
+        }
+        self.with(|v| {
+            let h = v.header_info();
+            let kdf = KdfParams { mem_kib: h.kdf_mem_kib, passes: h.kdf_passes, lanes: h.kdf_lanes };
+            Ok(v.change_credentials(&Credentials::password(password), kdf)?)
+        })
     }
 
     pub fn projects(&self) -> R<Value> {
@@ -228,6 +314,47 @@ impl Session {
         self.signed()?;
         header(Path::new(path))?;
         self.with(|v| Ok(json!(v.receive_picked(Path::new(path), secret, &picks)?)))
+    }
+
+    pub fn rename_project(&self, inv: Uuid, title: &str) -> R<Value> {
+        self.signed()?;
+        self.with(|v| {
+            v.set_investigation(inv, Some(title.into()), None, None, None)?;
+            v.save()?;
+            Ok(list(v))
+        })
+    }
+
+    /// Out of this vault only: the other members keep their copy.
+    pub fn delete_project(&self, inv: Uuid) -> R<Value> {
+        self.with(|v| {
+            v.delete_investigation(inv)?;
+            v.save()?;
+            Ok(list(v))
+        })
+    }
+
+    /// Writes projects, with this account's place in each, into a file `password` opens.
+    pub fn back_up(&self, invs: &[Uuid], path: &str, password: &str, kdf: KdfParams) -> R<()> {
+        self.signed()?;
+        // the core takes « none » for « all »
+        if invs.is_empty() {
+            return Err(Error::Invalid("choisis au moins un projet".into()).into());
+        }
+        if !estimate(password).acceptable {
+            return Err(Error::Invalid("mot de passe trop faible".into()).into());
+        }
+        self.with(|v| Ok(v.back_up(invs, Path::new(path), password, kdf).map(|_| ())?))
+    }
+
+    /// Writes projects into a file for someone else, and gives the code that opens it, kept nowhere.
+    pub fn share(&self, invs: &[Uuid], path: &str, kdf: KdfParams) -> R<String> {
+        self.signed()?;
+        self.with(|v| Ok(v.share_many(invs, Path::new(path), kdf)?))
+    }
+
+    pub fn strength(password: &str) -> Strength {
+        estimate(password)
     }
 
     pub fn project(&self, inv: Uuid) -> R<Value> {
@@ -270,7 +397,10 @@ impl Session {
     pub fn picture(&self, inv: Uuid, item: Uuid) -> R<Vec<u8>> {
         self.with(|v| {
             let f = v.item(inv, item)?.file.ok_or_else(|| Fail::new("not_found", "cet élément n'a pas de fichier"))?;
-            if !f.mime.starts_with("image/") || f.size > PICTURE_MAX {
+            if f.size > PICTURE_MAX {
+                return Err(Fail::new("too_big", "fichier trop gros pour un aperçu"));
+            }
+            if !f.mime.starts_with("image/") {
                 return Err(Fail::new("invalid", "pas d'aperçu pour ce fichier"));
             }
             let mut out = Vec::with_capacity(f.size as usize);
@@ -279,8 +409,64 @@ impl Session {
         })
     }
 
+    /// The bytes of a text or a PDF, to read it in the app. Kept in memory only.
+    pub fn content(&self, inv: Uuid, item: Uuid) -> R<Vec<u8>> {
+        self.with(|v| {
+            let f = v.item(inv, item)?.file.ok_or_else(|| Fail::new("not_found", "cet élément n'a pas de fichier"))?;
+            if f.size > if f.mime == "application/pdf" { PDF_MAX } else { TEXT_MAX } {
+                return Err(Fail::new("too_big", "fichier trop gros pour un aperçu"));
+            }
+            let mut out = Vec::with_capacity(f.size as usize);
+            v.read_file(inv, item, &mut out)?;
+            Ok(out)
+        })
+    }
+
+    /// A copy to open with its own app, removed when the vault closes.
+    pub fn copy(&self, inv: Uuid, item: Uuid) -> R<PathBuf> {
+        self.with(|v| {
+            let f = v.item(inv, item)?.file.ok_or_else(|| Fail::new("not_found", "cet élément n'a pas de fichier"))?;
+            let name = copies::safe_name(&f.name);
+            if !copies::only_shows(&name) {
+                return Err(Fail::new("may_run", "ce type de fichier ne s'ouvre pas depuis Hush"));
+            }
+            let mut c = self.copies.lock().unwrap_or_else(|p| p.into_inner());
+            if c.is_none() {
+                *c = Some(Copies::new()?);
+            }
+            let to = c.as_ref().unwrap().place(&name)?;
+            write_out(v, inv, item, &to)?;
+            Ok(to)
+        })
+    }
+
+    /// The name to propose for an exported file.
+    pub fn file_name(&self, inv: Uuid, item: Uuid) -> R<String> {
+        self.with(|v| {
+            let i = v.item(inv, item)?;
+            Ok(copies::safe_name(&i.file.map_or(i.title, |f| f.name)))
+        })
+    }
+
+    /// Writes a file out of the vault. What was at `path` is replaced only once all is written.
+    pub fn export(&self, inv: Uuid, item: Uuid, path: &str) -> R<()> {
+        let to = Path::new(path);
+        self.with(|v| {
+            if let (Ok(a), Ok(b)) = (to.canonicalize(), v.path().canonicalize()) {
+                if a == b {
+                    return Err(Error::Invalid("choisis un autre nom : c'est le fichier du coffre ouvert".into()).into());
+                }
+            }
+            let part = to.with_file_name(format!(".hush-{}.tmp", Uuid::new_v4()));
+            write_out(v, inv, item, &part).and_then(|()| Ok(std::fs::rename(&part, to)?)).inspect_err(|_| {
+                let _ = std::fs::remove_file(&part);
+            })
+        })
+    }
+
     pub fn close(&self) {
         *self.held() = None;
+        *self.copies.lock().unwrap_or_else(|p| p.into_inner()) = None;
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, Option<Vault>> {
@@ -301,18 +487,51 @@ impl Session {
     }
 }
 
+/// The folder a file is in, with « ~ » for one's own.
+fn folder(p: &Path) -> String {
+    let dir = p.parent().unwrap_or(p);
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).filter(|h| !h.is_empty());
+    match home.and_then(|h| dir.strip_prefix(h).ok().map(Path::to_path_buf)) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => Path::new("~").join(rest).to_string_lossy().into(),
+        None => dir.to_string_lossy().into(),
+    }
+}
+
 fn no_account() -> Fail {
     Fail::new("no_account", "pas de compte sur cet appareil")
 }
 
+fn write_out(v: &mut Vault, inv: Uuid, item: Uuid, to: &Path) -> R<()> {
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(to)?;
+    v.read_file(inv, item, &mut f)?;
+    f.sync_all()?;
+    drop(f);
+    copies::from_elsewhere(to);
+    Ok(())
+}
+
+/// Only a page of the web is ever handed to the browser. An onion address would be looked up in clear.
+pub fn web_address(url: &str) -> R<&str> {
+    let lower = url.to_ascii_lowercase();
+    let host = lower.strip_prefix("https://").or(lower.strip_prefix("http://")).map(|r| r.split(['/', '?', '#']).next().unwrap_or_default());
+    // the address may start with a name and end with a port
+    let host = host.map(|h| h.rsplit('@').next().unwrap_or_default().split(':').next().unwrap_or_default().trim_end_matches('.'));
+    match host {
+        Some(h) if h.contains('.') && !h.ends_with(".onion") && !url.contains(|c: char| c.is_whitespace() || c.is_control() || "\"\\<>^`{|}".contains(c)) => Ok(url),
+        _ => Err(Fail::new("no_app", "cette adresse ne s'ouvre pas dans le navigateur")),
+    }
+}
+
 fn list(v: &mut Vault) -> Value {
+    let copies: Vec<Uuid> = v.copies().unwrap_or_default().iter().map(|c| c.investigation).collect();
     let mut projects = Vec::new();
     for i in v.investigations() {
         // one project that cannot be read does not hide the others
         let overview = v.overview(i.uuid).ok();
-        projects.push(json!({ "uuid": i.uuid, "title": i.title, "overview": overview }));
+        projects.push(json!({ "uuid": i.uuid, "title": i.title, "overview": overview, "copy": copies.contains(&i.uuid) }));
     }
-    json!({ "name": v.name(), "encrypted": !v.is_plain(), "projects": projects })
+    json!({ "name": v.name(), "encrypted": !v.is_plain(), "header": v.header_info(), "path": v.path(), "folder": folder(v.path()), "projects": projects })
 }
 
 fn writable(v: &mut Vault, inv: Uuid) -> R<bool> {
@@ -322,8 +541,18 @@ fn writable(v: &mut Vault, inv: Uuid) -> R<bool> {
 
 /// Without an account yet, nobody knows: the project is offered for changes, and asks for one first.
 fn state(v: &mut Vault, inv: Uuid, someone: bool) -> R<Value> {
-    let head = v.history(inv)?.first().map(|h| h.id);
-    Ok(json!({ "tree": v.investigation(inv)?, "items": v.items(inv)?, "head": head, "writable": !someone || writable(v, inv)? }))
+    let history = v.history(inv)?;
+    // how many times each card was changed since it was added
+    let mut edits: BTreeMap<String, u32> = BTreeMap::new();
+    for a in json!(history.iter().map(|h| &h.actions).collect::<Vec<_>>()).as_array().into_iter().flatten().flat_map(|l| l.as_array().into_iter().flatten()) {
+        if let ("edit", Some(u)) = (a["op"].as_str().unwrap_or_default(), a["item"].as_str()) {
+            *edits.entry(u.into()).or_default() += 1;
+        }
+    }
+    // the name and the key one has here, which are not those of other projects
+    let me = if someone { Some(v.identity_for(inv)?) } else { None };
+    Ok(json!({ "tree": v.investigation(inv)?, "items": v.items(inv)?, "trash": v.trash(inv)?, "head": history.first().map(|h| h.id), "edits": edits, "me": me,
+        "writable": !someone || writable(v, inv)? }))
 }
 
 fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
@@ -344,19 +573,35 @@ fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
                 v.link(inv, f, u, "")?;
             }
         }
-        Step::AddFile { path, x, y } => {
-            let u = v.add_path(inv, Path::new(&path), None)?;
+        Step::AddFile { path, x, y, folder } => {
+            let u = v.add_path(inv, Path::new(&path), folder)?;
             added.push(u);
-            v.move_card(inv, u, x, y)?;
+            if folder.is_none() {
+                v.move_card(inv, u, x, y)?;
+            }
         }
         Step::Update { item, patch } => v.update_item(inv, item, |i| patch.apply(i))?,
         Step::Delete { item } => v.delete_item(inv, item)?,
+        Step::Undelete { item } => v.restore_item(inv, item)?,
         Step::Move { item, x, y } => v.move_card(inv, item, x, y)?,
         Step::Link { from, to } if from == to => {}
         Step::Link { from, to } => v.link(inv, from, to, "")?,
         Step::Relabel { from, to, label } => v.relabel_link(inv, from, to, label)?,
         Step::Reverse { from, to } => v.reverse_link(inv, from, to)?,
         Step::Unlink { from, to } => v.unlink(inv, from, to)?,
+        Step::Report { title, text, x, y } => {
+            let mark = v.investigation(inv)?.board.into_values().find(|m| m["type"] == "report");
+            let note = mark.and_then(|m| m["item"].as_str()?.parse::<Uuid>().ok()).filter(|u| v.items(inv).is_ok_and(|l| l.iter().any(|i| i.uuid == *u)));
+            if let Some(u) = note {
+                return Ok(v.update_item(inv, u, |i| i.text = Some([i.text.take().unwrap_or_default(), text].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n")))?);
+            }
+            let mut n = NewItem::new(ItemKind::Text, title);
+            n.text = Some(text);
+            let u = v.add_item(inv, n)?;
+            added.push(u);
+            v.move_card(inv, u, x, y)?;
+            v.board_put(inv, vec![json!({ "id": "report", "type": "report", "x": 0, "y": 0, "w": 0, "h": 0, "item": u })])?;
+        }
         Step::BoardPut { elements } => v.board_put(inv, elements)?,
         Step::BoardRemove { ids } => v.board_remove(inv, &ids)?,
         Step::Restore { version } => {

@@ -1,0 +1,191 @@
+// The bar beside a project, what it opens, and the page of its files (Sidebar.swift, AccountPanel.swift, OtherPages.swift
+// and InvestigationPage.swift, on the Mac).
+
+let page = "graph", panel = null, face = null;
+const side = $("side");
+const sideNow = () => memory.get("sidebarSide") ?? (document.documentElement.dir === "rtl" ? "right" : "left");
+/** What the bar takes on each side; opened by the pointer, it goes over the page. */
+function lanes() {
+  const lane = 10 + (memory.get("sidebarPinned", false) ? 236 : 54);
+  return sideNow() === "left" ? { l: lane, r: 0 } : { l: 0, r: lane };
+}
+function turn(p) {
+  if (page === p) return;
+  page = p;
+  closeMenu();
+  closeQuick();
+  closePicker();
+  if (p === "files") { closeFind(); closeDetails(); }
+  $("files").hidden = p !== "files";
+  board.style.visibility = p === "files" ? "hidden" : "";
+  $("over").classList.toggle("files", p === "files");
+  drawSide();
+  if (p === "files") { drawFiles(); $("files").focus(); } else board.focus();
+}
+
+/** One's own picture, or the first letter of the name. */
+function portrait(size, corner) {
+  const e = el("span", "portrait", face ? "" : (account?.name ?? "?").slice(0, 1).toLocaleUpperCase(lang));
+  Object.assign(e.style, { width: size + "px", height: size + "px", fontSize: size * 0.42 + "px", borderRadius: corner ? corner + "px" : "50%" });
+  if (face) { const i = new Image(); i.alt = ""; i.src = face; e.append(i); }
+  return e;
+}
+/** « renard#7F3A »: the four characters come from the key, not from the name. */
+function handle(who) {
+  const [name, end] = [who?.name ?? "", who?.fingerprint ?? ""], e = el("span", "handle", el("bdi", "", name));
+  if (end) e.append(el("i", "", "#" + end));
+  return e;
+}
+async function readFace() {
+  if (face) URL.revokeObjectURL(face);
+  const bytes = await invoke("photo").catch(() => []), n = bytes.byteLength ?? bytes.length;
+  face = n ? URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" })) : null;
+}
+const lockLine = v => el("span", "locked", icon(v?.encrypted ? "lock" : "unlock", 10), el("span", "", [v?.name, v?.encrypted ? tr("Chiffré") : tr("Non chiffré")].join(" · ")));
+
+function drawSide() {
+  if (!current) return;
+  const { l, r } = lanes(), page_ = $("project");
+  page_.style.setProperty("--l", l + "px");
+  page_.style.setProperty("--r", r + "px");
+  side.dataset.side = sideNow();
+  side.classList.toggle("open", memory.get("sidebarPinned", false) || !!panel || side.matches(".hover"));
+  const row = (symbol, text, act, on, count) => {
+    const b = el("button", on ? "on" : "", icon(symbol, 16), el("span", "", text), count ? el("small", "", count.toLocaleString(lang)) : "");
+    b.title = text;
+    b.setAttribute("aria-current", !!on);
+    b.onclick = act;
+    return b;
+  };
+  const title = el("strong", "", called), who = el("button", panel === "account" ? "who lit" : "who", portrait(28), el("span", "words", handle(me ?? account), el("span", "locked", icon(vault?.encrypted ? "lock" : "unlock", 9), el("span", "", vault?.name ?? ""))), icon("up", 10));
+  title.dir = "auto";
+  who.title = tr("Mon compte");
+  who.onclick = () => openPanel("account");
+  const bin = row("trash", tr("Corbeille"), () => openPanel("trash"), false, trash.length);
+  bin.classList.toggle("lit", panel === "trash");
+  const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
+  side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
+    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), bin, el("hr"), who);
+  if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
+}
+// opens under the pointer, not when it only goes by
+let hovering;
+function hover(on) {
+  clearTimeout(hovering);
+  hovering = setTimeout(() => { side.classList.toggle("hover", on); side.classList.toggle("open", on || !!panel || memory.get("sidebarPinned", false)); }, on ? 90 : 220);
+}
+side.onpointerenter = () => hover(true);
+side.onpointerleave = () => hover(false);
+side.addEventListener("focusin", () => { if (side.querySelector(":focus-visible")) hover(true); });
+side.addEventListener("focusout", e => { if (!side.contains(e.relatedTarget)) hover(false); });
+/** Where the bar is, kept on this device. */
+function setSide(k, v) {
+  memory.set(k, v);
+  drawSide();
+  if (current) view();
+}
+const sideMenu = () => [[["left", tr("À gauche"), () => setSide("sidebarSide", "left"), { key: sideNow() === "left" ? "✓" : "" }], ["right", tr("À droite"), () => setSide("sidebarSide", "right"), { key: sideNow() === "right" ? "✓" : "" }]],
+  [["sidebar", tr("Garder la barre dépliée"), () => setSide("sidebarPinned", !memory.get("sidebarPinned", false)), { key: memory.get("sidebarPinned", false) ? "✓" : "" }]]];
+side.oncontextmenu = e => menu(e.clientX || 60, e.clientY || 60, sideMenu(), [tr("Barre latérale")]);
+
+// ── What opens beside the bar ──
+function openPanel(kind) {
+  if (panel === kind) return closePanel();
+  panel = kind;
+  drawPanel();
+  drawSide();
+}
+function closePanel() {
+  if (!panel) return false;
+  panel = null;
+  $("panel").hidden = true;
+  $("panel").replaceChildren();
+  drawSide();
+  return true;
+}
+function drawPanel() {
+  const box = $("panel");
+  box.className = `float ${panel}`;
+  box.replaceChildren(...panel === "account" ? accountPanel() : trashPanel());
+  box.dataset.side = sideNow();
+  box.hidden = false;
+  // its foot is level with the bar's
+  box.style.bottom = Math.max(10, innerHeight - side.getBoundingClientRect().bottom) + "px";
+}
+addEventListener("pointerdown", e => { if (panel && !e.target.closest("#panel, #side, #menu, dialog, #toast")) closePanel(); }, true);
+function accountPanel() {
+  const line = (symbol, text, act, danger) => { const b = el("button", danger ? "line danger" : "line", icon(symbol, 14), el("span", "", text)); b.onclick = act; return b; };
+  const out = line("exit", tr("Sortir du projet"), backHome, true);
+  out.title = tr("Revient à la liste de tes projets. Rien n'est supprimé.");
+  return [el("header", "", portrait(38, 9), el("div", "words", handle(me ?? account), lockLine(vault))), el("hr"), line("gear", tr("Réglages"), () => { closePanel(); settings(); }), el("hr"), out];
+}
+async function backHome() {
+  closePanel();
+  closeDetails();
+  // what is being written is waited for: the list shows it
+  await pending;
+  if (await invoke("unsaved") && !await ask(tr("Des changements ne sont pas enregistrés"), tr("Ils seront perdus si tu continues."), tr("Sortir du projet"))) return;
+  const v = await invoke("projects");
+  leave();
+  home(v);
+}
+
+// ── The trash ──
+let trash = [];
+function trashPanel() {
+  const said = el("div", "list", ...trash.length ? trash.map(i => {
+    const back = action(tr("Récupérer"), "", async () => {
+      back.disabled = true;
+      // a card alone would stay hidden in a folder that is still in the trash
+      const steps = [{ op: "undelete", item: i.uuid }];
+      for (let u = trash.find(x => x.uuid === i.folder); u && steps.length < 64 && !steps.some(s => s.item === u.uuid); u = trash.find(x => x.uuid === u.folder)) steps.push({ op: "undelete", item: u.uuid });
+      await change(steps);
+      if (panel === "trash") drawPanel();
+    }), name = el("strong", "", i.title), up = i.folder && [...items, ...trash].find(x => x.uuid === i.folder), sign = el("span", "round", icon(symbol(i), 13));
+    name.dir = "auto";
+    back.title = tr("Remet la carte dans le projet");
+    back.hidden = !writable;
+    const e = el("div", "lost", sign, el("div", "words", name, el("small", "", [typeName(i), up && tr("Dans « %@ »", up.title)].filter(Boolean).join(" · "))), back);
+    e.style.setProperty("--tint", tint(i));
+    return e;
+  }) : [nothing("trash", tr("La corbeille est vide"), tr("Rien n'a été retiré de ce projet."))]);
+  return [el("header", "title", el("strong", "", tr("Corbeille")), trash.length ? el("small", "", tr("Tout reste récupérable")) : ""), el("hr"), said];
+}
+
+// ── The project's files ──
+let chosenFile = null, overFile = null;
+const filesOf = () => items.filter(i => i.file);
+const fileHere = () => overFile ?? chosenFile;
+function chooseFile(u) {
+  chosenFile = u;
+  for (const t of $("files").querySelectorAll(".shelf")) t.classList.toggle("on", t.dataset.id === u);
+}
+function drawFiles() {
+  if (panel) drawPanel();
+  if (page !== "files") return;
+  const list = filesOf(), add = () => push("plus", tr("Ajouter des fichiers"), "main", () => pickFiles()), box = $("files"), top = box.scrollTop;
+  if (!byId(chosenFile)) chosenFile = null;
+  overFile = null;
+  const about = list.length ? [tr("%lld fichiers", list.length), size(sum(list, i => i.file.size)), called, tr("Espace pour un aperçu")].join(" · ") : called;
+  box.replaceChildren(hero(tr("Fichiers"), about, writable ? add() : ""), list.length ? el("div", "shelves", ...list.map(i => {
+    const picture_ = el("div", "face", icon(symbol(i), 34)), name = el("strong", "", i.title), t = el("button", i.uuid === chosenFile ? "shelf on" : "shelf", picture_, name, el("small", "", size(i.file.size)));
+    name.dir = "auto";
+    t.dataset.id = i.uuid;
+    t.style.setProperty("--tint", tint(i));
+    if (i.file.mime.startsWith("image/")) picture(i, picture_);
+    // a second press of Enter opens it, as on the graph
+    t.onclick = e => { if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else chooseFile(i.uuid); };
+    t.ondblclick = () => openCard(i.uuid);
+    t.onpointerenter = () => { overFile = i.uuid; };
+    t.onpointerleave = () => { overFile = null; };
+    t.oncontextmenu = e => { chooseFile(i.uuid); const r = t.getBoundingClientRect(); fileMenu(i, e.clientX || r.left + 20, e.clientY || r.top + 20); };
+    return t;
+  })) : nothing("clip", tr("Aucun fichier"), writable ? tr("Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.") : "", writable ? add() : ""));
+  box.scrollTop = top;
+}
+function fileMenu(i, x, y) {
+  const u = i.uuid, see = [["eye", tr("Aperçu"), () => look_(i)], ["open", tr("Ouvrir"), () => openFile(i)], ["export", tr("Exporter…"), () => exportFile(i)], ["scope", tr("Centrer sur le graphe"), () => bring(u)]];
+  menu(x, y, writable ? [[["pencil", tr("Modifier"), () => editCard(i)], ...see], [swatches(i)], [["bookmark", i.starred ? tr("Retirer des favoris") : tr("Mettre en favori"), () => change([{ op: "update", item: u, patch: { starred: !i.starred } }])]], [["trash", tr("Mettre à la corbeille"), () => toTrash(u), { danger: true }]]] : [see], [typeName(i), i.title]);
+}
+$("files").tabIndex = -1;
+addEventListener("resize", () => { if (current) view(); if (panel) drawPanel(); });

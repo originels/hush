@@ -25,12 +25,12 @@ fn two() -> Two {
     let demo = demo::make_on(&path, true, theirs.clone());
     let (backup, share, code) = demo::files(&path, theirs.clone());
     let mac = Session::new(theirs);
-    mac.open(path.to_str().unwrap(), Some(demo::PASSWORD.into()), None).unwrap();
+    mac.open(path.to_str().unwrap(), Some(demo::PASSWORD.into()), None, None).unwrap();
     let device = Device::memory();
     let pc = Session::new(device.clone());
     pc.create_account("hibou").unwrap();
     let t = Two { dir, mac, pc, device, demo, backup, share, code };
-    t.pc.create(&t.pc_path(), "PC", PW.into(), KdfParams::insecure_fast()).unwrap();
+    t.pc.create(&t.pc_path(), "PC", Some(PW.into()), KdfParams::insecure_fast()).unwrap();
     t
 }
 
@@ -63,7 +63,7 @@ fn a_backup_from_the_mac_is_changed_here_and_the_work_goes_back() {
     // it can be written in, also after another start of the app, and its pictures are there
     t.pc.close();
     let pc = Session::new(t.device.clone());
-    pc.open(&t.pc_path(), Some(PW.into()), None).unwrap();
+    pc.open(&t.pc_path(), Some(PW.into()), None, None).unwrap();
     let before = pc.project(p).unwrap();
     assert_eq!((&before["writable"], before["items"].as_array().unwrap().len()), (&json!(true), t.mac.project(p).unwrap()["items"].as_array().unwrap().len()));
     assert!(!pc.picture(p, t.demo.image).unwrap().is_empty());
@@ -104,5 +104,5 @@ fn nothing_is_taken_without_an_account_or_a_vault() {
     s.create_account("chouette").unwrap();
     assert_eq!(s.look_into(&t.backup, demo::BACKUP).unwrap_err().code, "closed");
     // nor is a backup opened as a vault
-    assert_eq!(s.open(&t.backup, Some(demo::BACKUP.into()), None).unwrap_err().code, "not_a_vault");
+    assert_eq!(s.open(&t.backup, Some(demo::BACKUP.into()), None, None).unwrap_err().code, "not_a_vault");
 }

@@ -1,24 +1,6 @@
 // Taking projects from a file: one's own backup, which gives one's place back, or what someone shared.
 // Same steps as on the Mac (ReceiveSheet, in BackupViews.swift): its secret, what to take, what came.
 
-/** A file opened before any vault: it waits for one. */
-let arriving = null;
-
-/** The first screen says what the file waits for. */
-function arrive(i) {
-  arriving = i;
-  reset();
-  $("arriving").textContent = tr("« %@ » s'ajoute à un coffre. Ouvre le tien, ou crée-en un.", i.name);
-  $("arriving").hidden = false;
-}
-/** A vault is open: the file that waited, if any, is taken up. */
-function arrived() {
-  const i = arriving;
-  arriving = null;
-  $("arriving").hidden = true;
-  if (i) receive(i);
-}
-
 const ROLES = { reader: tr("Lecteur"), writer: tr("Rédacteur"), admin: tr("Admin"), owner: tr("Propriétaire") };
 function offered(o) {
   if (o.member) return o.known ? tr("Déjà dans ton coffre : il reçoit ce qui lui manque.") : o.backup ? tr("Tu reprends ta place dans ce projet.") : tr("Tu en es membre : il s'ajoute à ton coffre.");
@@ -40,7 +22,7 @@ function placed(r) {
 /** `i`: what the file says of itself (Session::info). */
 async function receive(i) {
   // the projects taken are signed with this device's account
-  if (!await signed().catch(e => { $("about").textContent = wrong(e); return false; })) return;
+  if (!await signed().catch(e => { toast(wrong(e)); return false; })) return;
   const kind = i.header.purpose, file = i.path;
   const label = { share: tr("Code du partage"), backup: tr("Mot de passe de la sauvegarde") }[kind] ?? tr("Mot de passe ou code");
   const title = el("h2", "", { share: tr("Un partage"), backup: tr("Ta sauvegarde") }[kind] ?? tr("Ajouter un projet"));
@@ -118,13 +100,3 @@ async function receive(i) {
   d.close = v => { if (!working) shut(v); };
   secret.focus();
 }
-
-$("receive").append(icon("folder", 14), tr("Ouvrir une sauvegarde…"));
-$("receive").onclick = async () => {
-  const p = await invoke("pick", { keyfile: false });
-  if (!p) return;
-  try { receive(await invoke("info", { path: p })); } catch (e) { $("about").textContent = wrong(e); }
-};
-
-show("welcome");
-invoke("given").then(p => p && choose(p));

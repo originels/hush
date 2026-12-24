@@ -20,7 +20,7 @@ fn mine() -> Open {
     let demo = demo::make_on(&path, true, device.clone());
     let path = path.to_str().unwrap().to_string();
     let s = Session::new(device.clone());
-    s.open(&path, Some(demo::PASSWORD.into()), None).unwrap();
+    s.open(&path, Some(demo::PASSWORD.into()), None, None).unwrap();
     Open { _dir: dir, path, demo, device, s }
 }
 
@@ -39,7 +39,7 @@ impl Open {
     fn again(&self) -> Value {
         self.s.close();
         let s = Session::new(self.device.clone());
-        s.open(&self.path, Some(demo::PASSWORD.into()), None).unwrap();
+        s.open(&self.path, Some(demo::PASSWORD.into()), None, None).unwrap();
         s.project(self.demo.project).unwrap()
     }
 }
@@ -114,7 +114,7 @@ fn someone_else_s_project_is_only_read() {
     let d = demo::make(&path, true);
     let before = std::fs::read(&path).unwrap();
     let s = Session::new(Device::memory());
-    s.open(path.to_str().unwrap(), Some(demo::PASSWORD.into()), None).unwrap();
+    s.open(path.to_str().unwrap(), Some(demo::PASSWORD.into()), None, None).unwrap();
     let (a, b) = (d.note, d.image);
     // no account: nothing is signed by a made up one
     let all = [json!([{ "op": "move", "item": a, "x": 1, "y": 1 }]), json!([{ "op": "link", "from": a, "to": b }])];
@@ -139,16 +139,37 @@ fn a_new_vault_and_a_new_project() {
     let path = path.to_str().unwrap();
     let device = Device::Folder(dir.path().join("comptes"));
     let s = Session::new(device.clone());
-    assert_eq!(s.create(path, "Neuf", "secret".into(), KdfParams::insecure_fast()).unwrap_err().code, "no_account");
+    assert_eq!(s.create(path, "Neuf", Some("secret".into()), KdfParams::insecure_fast()).unwrap_err().code, "no_account");
     s.create_account("hibou").unwrap();
-    assert!(s.create(path, "Neuf", String::new(), KdfParams::insecure_fast()).is_err());
-    assert_eq!(s.create(path, "Neuf", "secret".into(), KdfParams::insecure_fast()).unwrap()["encrypted"], true);
+    assert!(s.create(path, "Neuf", Some(String::new()), KdfParams::insecure_fast()).is_err());
+    assert_eq!(s.create(path, "Neuf", Some("secret".into()), KdfParams::insecure_fast()).unwrap()["encrypted"], true);
     let inv: Uuid = s.create_project("Premier").unwrap();
     s.change(inv, steps(json!([{ "op": "add", "kind": "text", "x": 0, "y": 0, "patch": { "title": "Une note" } }]))).unwrap();
     s.close();
     // the account is found again by another start of the app
     let s = Session::new(device);
-    assert_eq!(s.open(path, Some("secret".into()), None).unwrap()["projects"][0]["title"], "Premier");
+    assert_eq!(s.open(path, Some("secret".into()), None, None).unwrap()["projects"][0]["title"], "Premier");
     let p = s.project(inv).unwrap();
     assert_eq!((&p["writable"], &p["items"][0]["title"]), (&json!(true), &json!("Une note")));
+}
+
+#[test]
+fn a_report_gathers_cards_in_one_note() {
+    let o = mine();
+    let one = |text: &str| json!([{ "op": "report", "title": "Rapport", "text": text, "x": 0, "y": 0 }]);
+    let first = o.change(one("un"));
+    let note = first["added"][0].as_str().unwrap().to_string();
+    assert!(o.change(one("deux"))["added"].as_array().unwrap().is_empty());
+    assert_eq!(card(&o.again(), &note)["text"], "un\n\ndeux");
+}
+
+#[test]
+fn a_card_is_a_favourite_and_its_changes_are_counted() {
+    let o = mine();
+    let note = o.demo.note.to_string();
+    let before = o.s.project(o.demo.project).unwrap()["edits"][&note].as_u64().unwrap_or(0);
+    let out = o.change(json!([{ "op": "update", "item": note, "patch": { "starred": true } }]));
+    assert_eq!(card(&out, &note)["starred"], true);
+    assert_eq!(out["edits"][&note], before + 1);
+    assert_eq!(out["me"]["name"], o.s.account().unwrap()["name"]);
 }

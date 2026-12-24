@@ -8,10 +8,10 @@
   "app": {
     "withGlobalTauri": true,
     "windows": [
-      { "title": "Hush", "width": 1180, "height": 760, "minWidth": 720, "minHeight": 480, "backgroundColor": "#000000", "theme": "Dark" }
+      { "create": false, "title": "Hush", "width": 1180, "height": 760, "minWidth": 760, "minHeight": 560, "backgroundColor": "#000000", "theme": "Dark" }
     ],
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src blob:; connect-src ipc: http://ipc.localhost"
     }
   },
   "bundle": {

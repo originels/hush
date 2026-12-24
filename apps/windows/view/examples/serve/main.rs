@@ -10,24 +10,51 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path};
 
-use hush_view::{Device, Fail, KdfParams, Session};
+use hush_view::{web_address, Device, Fail, KdfParams, Session};
 use serde_json::{json, Value};
 
 /// The app's own (app/tauri.conf.json), with this server in the place of Tauri.
-const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'";
+const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-src blob:; connect-src 'self'";
 
-/// Also `?lang=ar`, to see another language.
+/// Also `?lang=ar`, to see another language, and `?frame=ten` or `linux` for the window of another system.
 const BRIDGE: &str = r#"const asked = new URLSearchParams(location.search).get("lang");
 if (asked) Object.defineProperty(navigator, "languages", { value: [asked] });
+const framing = new URLSearchParams(location.search).get("frame"), three = ["minimize", "maximize", "close"];
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
+  if (cmd === "frame") return { style: framing === "linux" ? "linux" : "windows", round: !!framing, maximized: false, start: [], end: three };
+  if (cmd === "maximize_at") return;
   const r = await fetch("/call/" + cmd, { method: "POST", body: JSON.stringify(args || {}) });
   if (!r.ok) throw await r.json();
   return r.headers.get("content-type") === "application/json" ? r.json() : r.arrayBuffer();
 } } };"#;
 
+/// Files of each kind to add, beside the vault.
+fn files(vault: &str) -> Vec<String> {
+    const GUIDE: &str = "# Guide\n\nUn *texte* **mis en forme**, du `code`, un [site](https://originels.github.io/hush/) et <b>rien d'autre</b>.\n\n- un\n  - deux\n1. trois\n\n> cité\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```\nlet x = 1;\n```\n";
+    let page = "BT /F1 40 Tf 40 100 Td (Hush) Tj ET";
+    let objects = ["<</Type/Catalog/Pages 2 0 R>>".into(), "<</Type/Pages/Kids[3 0 R]/Count 1>>".into(),
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>".into(),
+        format!("<</Length {}>>stream\n{page}\nendstream", page.len()), "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".to_string()];
+    let (mut pdf, mut table) = (String::from("%PDF-1.4\n"), String::from("0000000000 65535 f \n"));
+    for (n, o) in objects.iter().enumerate() {
+        table += &format!("{:010} 00000 n \n", pdf.len());
+        pdf += &format!("{} 0 obj{o}endobj\n", n + 1);
+    }
+    let at = pdf.len();
+    pdf += &format!("xref\n0 6\n{table}trailer<</Size 6/Root 1 0 R>>\nstartxref\n{at}\n%%EOF\n");
+    let mut all = vec![demo::file(vault)];
+    for (name, content) in [("guide.md", GUIDE), ("page.pdf", &pdf), ("facture.pdf.exe", "MZ")] {
+        let p = Path::new(vault).with_file_name(name);
+        std::fs::write(&p, content).unwrap();
+        all.push(p.to_string_lossy().into_owned());
+    }
+    all
+}
+
 fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'static str), Fail> {
     let text = |k: &str| a[k].as_str().map(String::from);
     let id = |k: &str| a[k].as_str().and_then(|s| s.parse().ok()).unwrap_or_default();
+    let ids: Vec<_> = a["invs"].as_array().into_iter().flatten().filter_map(|x| x.as_str()?.parse().ok()).collect();
     // a bare name is a file beside the vault
     let file = Path::new(vault).with_file_name(text("path").unwrap_or_default()).to_string_lossy().into_owned();
     let v = match cmd {
@@ -37,18 +64,41 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "given" => Value::Null,
         "info" => Session::info(&file)?,
         // a file made for the occasion, in the folder of the vault
-        "pick_files" => json!([demo::file(vault)]),
+        "pick_files" => json!(files(vault)),
         "place" => json!(Path::new(vault).with_file_name(format!("{}.hush", text("name").unwrap_or_default()))),
         "account" => s.account()?,
         "create_account" => s.create_account(&text("name").unwrap_or_default())?,
-        "create" => s.create(&text("path").unwrap_or_default(), &text("name").unwrap_or_default(), text("password").unwrap_or_default(), KdfParams::insecure_fast())?,
+        "create" => s.create(&text("path").unwrap_or_default(), &text("name").unwrap_or_default(), text("password"), KdfParams::insecure_fast())?,
+        "set_name" => s.set_name(&text("name").unwrap_or_default())?,
+        "set_name_here" => s.set_name_here(id("inv"), &text("name").unwrap_or_default())?,
+        "photo" => return Ok((s.photo()?, "application/octet-stream")),
+        "set_photo" => s.set_photo(&serde_json::from_value::<Vec<u8>>(a["photo"].clone())?)?,
+        "share_photo" => s.share_photo(a["on"] == true)?,
+        "rename_vault" => s.rename_vault(&text("name").unwrap_or_default())?,
+        "change_password" => json!(s.change_password(text("password").unwrap_or_default())?),
+        "show_folder" => json!(println!("folder of {}", text("path").unwrap_or_default())),
         "projects" => s.projects()?,
         "create_project" => json!(s.create_project(&text("title").unwrap_or_default())?),
         "change" => s.change(id("inv"), serde_json::from_value(a["steps"].clone())?)?,
+        "rename_project" => s.rename_project(id("inv"), &text("title").unwrap_or_default())?,
+        "delete_project" => s.delete_project(id("inv"))?,
+        "back_up" => json!(s.back_up(&ids, &text("path").unwrap_or_default(), &text("password").unwrap_or_default(), KdfParams::insecure_fast())?),
+        "share" => json!(s.share(&ids, &text("path").unwrap_or_default(), KdfParams::insecure_fast())?),
+        "strength" => json!(Session::strength(&text("password").unwrap_or_default())),
+        "content" => return Ok((s.content(id("inv"), id("item"))?, "application/octet-stream")),
+        // nothing is opened here: the terminal says what would be
+        "open_file" => json!(println!("open {}", s.copy(id("inv"), id("item"))?.display())),
+        "open_link" => json!(println!("open {}", web_address(&text("url").unwrap_or_default())?)),
+        "export" => {
+            let to = Path::new(vault).with_file_name(s.file_name(id("inv"), id("item"))?);
+            s.export(id("inv"), id("item"), to.to_str().unwrap())?;
+            println!("exported {}", to.display());
+            json!(true)
+        }
         "look_into" => s.look_into(&file, &text("secret").unwrap_or_default())?,
         "receive" => s.receive(&file, &text("secret").unwrap_or_default(), serde_json::from_value(a["picks"].clone())?)?,
         "unsaved" => json!(s.unsaved()),
-        "open" => s.open(&file, text("password"), text("keyfile"))?,
+        "open" => s.open(&file, text("password"), text("keyfile"), serde_json::from_value(a["pieces"].clone())?)?,
         "project" => s.project(id("inv"))?,
         "picture" => return Ok((s.picture(id("inv"), id("item"))?, "application/octet-stream")),
         _ => {

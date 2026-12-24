@@ -7,50 +7,38 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<main id="welcome">
-  <svg class="logo" width="76" height="76" viewBox="0 0 100 100" aria-hidden="true">
-    <defs>
-      <linearGradient id="l1" x1="73" x2="42" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff"/></linearGradient>
-      <linearGradient id="l2" x1="27" x2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff"/></linearGradient>
-    </defs>
-    <path fill="url(#l1)" d="M35 34.25h38v5.5H35z"/><path fill="url(#l2)" d="M27 60.25h38v5.5H27z"/>
-    <g fill="#101114" stroke="#8a9099" stroke-width="4"><rect x="10" y="10" width="15" height="80" rx="7.5"/><rect x="75" y="10" width="15" height="80" rx="7.5"/></g>
-    <path fill="#fff" d="M26 27.500h3a7 7 0 0 1 7 7v5a7 7 0 0 1-7 7h-3zM74 53.500h-3a7 7 0 0 0-7 7v5a7 7 0 0 0 7 7h3z"/>
-  </svg>
-  <h1>Hush</h1>
-  <p class="soft" data-tr="Tes projets, rangés, reliés et gardés secrets."></p>
-  <p id="arriving" hidden></p>
-  <div class="row" id="start"><button class="button main" id="pick" data-tr="Ouvrir un fichier…"></button><button class="button" id="new" data-tr="Nouveau coffre…"></button></div>
-  <form id="unlock" hidden>
-    <strong id="file"></strong>
-    <input type="password" id="password" autocomplete="off" spellcheck="false">
-    <button class="button" type="button" id="keyfile" hidden></button>
-    <div class="row"><button class="button" type="button" id="cancel" data-tr="Annuler"></button><button class="button main" id="open" data-tr="Ouvrir"></button></div>
-  </form>
-  <p class="wrong" id="wrong" role="alert"></p>
-</main>
-
-<main id="home" hidden>
-  <header><div><h1 id="vault"></h1><p class="soft" id="about"></p></div><div class="row"><button class="button main" id="add-project"></button><button class="button" id="receive"></button><button class="button" id="lock"></button></div></header>
-  <div class="grid" id="projects"></div>
-</main>
-
+<div id="frame"></div>
+<main id="welcome"></main>
+<main id="home" hidden></main>
 <main id="project" hidden>
   <div id="board" tabindex="0">
-    <div id="world"><div id="behind"></div><svg id="links"></svg><svg id="pulling"><path id="pulled"/></svg><div id="names"></div><div id="cards"></div><div id="front"></div></div>
+    <div id="world"><div id="behind"></div><svg id="links"></svg><svg id="pulling"><path id="pulled"/></svg><div id="names"></div><div id="cards"></div><div id="front"></div><div id="grip" hidden></div></div>
     <p id="empty" class="soft" hidden></p>
   </div>
-  <div class="float" id="title"><button class="tool" id="back"></button><strong id="name"></strong></div>
-  <button class="float" id="status" role="status"></button>
-  <div class="float" id="zoom"><button class="tool" id="less"></button><button class="tool" id="percent"></button><button class="tool" id="more"></button><i></i><button class="tool" id="fit"></button></div>
-  <div class="float" id="tools"><button class="tool" id="plus"></button><i></i><button class="tool" id="undo"></button><button class="tool" id="redo"></button></div>
-  <div class="float" id="toast" role="status" hidden></div>
-  <aside class="float" id="details" hidden></aside>
+  <section id="files" hidden></section>
+  <div id="over">
+    <div class="float bar" id="tools" role="toolbar"></div>
+    <div class="float" id="find" role="search" hidden><input id="query" autocomplete="off" spellcheck="false" maxlength="200"><span id="found" role="status"></span><button class="tool" id="previous"></button><button class="tool" id="following"></button><button class="tool" id="take"></button><button class="tool" id="unfind"></button></div>
+    <div class="float bar" id="zoom"><button class="tool" id="less"></button><button class="tool" id="percent"></button><button class="tool" id="more"></button><i></i><button class="tool" id="fit"></button><button class="tool" id="search"></button><button class="tool" id="mapped"></button></div>
+    <div id="corner"><div class="float" id="map" hidden><canvas></canvas></div><div class="float bar" id="steps"><button class="tool" id="undo"></button><button class="tool" id="redo"></button></div></div>
+    <button class="float" id="status" role="status" hidden></button>
+    <aside class="float" id="details" hidden></aside>
+  </div>
+  <nav class="float" id="side"></nav>
+  <aside class="float" id="panel" hidden></aside>
 </main>
+<div class="float" id="toast" role="status" hidden></div>
 <script src="gen/data.js"></script>
 <script src="icons.js"></script>
 <script src="app.js"></script>
+<script src="frame.js"></script>
 <script src="edit.js"></script>
+<script src="files.js"></script>
+<script src="graph.js"></script>
+<script src="projects.js"></script>
 <script src="receive.js"></script>
+<script src="side.js"></script>
+<script src="settings.js"></script>
+<script src="welcome.js"></script>
 </body>
 </html>

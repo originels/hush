@@ -13,15 +13,16 @@ function begin(d) {
 function taken(d) {
   head = d.head;
   writable = d.writable;
-  $("tools").hidden = !writable;
+  $("steps").hidden = !writable;
   $("undo").disabled = !undos.length;
   $("redo").disabled = !redos.length;
 }
 function status(s) {
   const e = $("status");
   e.dataset.state = s;
+  // seen only when there is something to know, as nothing says it on the Mac when all is well
+  e.hidden = s === "saved" || s === "saving";
   e.textContent = { saved: tr("Enregistré"), saving: tr("Enregistrement…"), failed: tr("Non enregistré · Réessayer"), reading: tr("Lecture seule") }[s];
-  e.disabled = s === "saved" || s === "saving";
 }
 $("status").onclick = () => $("status").dataset.state === "failed" ? change([]) : toast(NOT_YOURS);
 const NOT_YOURS = tr("Tu peux lire ce projet, pas le modifier : le compte de cet ordinateur n'en a pas le droit.");
@@ -91,20 +92,22 @@ const step = way => change(() => {
 }, way);
 
 // ── Windows ──
-/** Shows for a moment; one at a time. */
+/** A line under the tools, for a moment; one at a time. `stay`: until it is closed, with what closing does. */
 let fading;
-function toast(text, label, act) {
-  const e = $("toast");
+function toast(text, label, act, stay) {
+  const e = $("toast"), gone = () => { e.hidden = true; stay?.(); };
   clearTimeout(fading);
-  e.replaceChildren(el("span", "", text), label ? action(label, "", () => { e.hidden = true; act(); }) : "");
+  e.replaceChildren(el("span", "", text), label ? action(label, "", () => { e.hidden = true; act(); }) : "", tool("close", tr("Fermer"), gone, 10));
+  e.className = $("project").hidden ? "float low" : "float";
+  e.style.setProperty("--shift", $("project").hidden ? "0px" : (lanes().l - lanes().r) / 2 + "px");
   e.hidden = false;
-  fading = setTimeout(() => { e.hidden = true; }, label ? 7000 : 5000);
+  if (!stay) fading = setTimeout(() => { e.hidden = true; }, label ? 7000 : 5000);
 }
 const buttons = (...x) => el("div", "row end", ...x);
 /** One question. True for yes; Escape is no. */
-function ask(title, detail, yes) {
+function ask(title, detail, yes, name = "main") {
   return new Promise(done => {
-    const d = sheet("small", v => done(v === "yes"), el("h2", "", title), el("p", "soft", detail), buttons(action(tr("Annuler"), "", () => d.close()), action(yes, "main", () => d.close("yes"))));
+    const d = sheet("small", v => done(v === "yes"), el("h2", "", title), el("p", "soft", detail), buttons(action(tr("Annuler"), "", () => d.close()), action(yes, name, () => d.close("yes"))));
   });
 }
 /** A small window with boxes to fill: `send` gets their values and may throw. Gives what it returns, or null. */
@@ -133,82 +136,66 @@ function form(title, detail, boxes, yes, send) {
 const createAccount = () => form(tr("Créer mon compte"), tr("Ton compte reste sur cet ordinateur, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur."),
   [{ label: tr("Ton pseudo"), max: 32 }], tr("Créer"), async ([name]) => { account = await invoke("create_account", { name }); return true; });
 
-$("new").onclick = async () => {
-  if (busy) return;
-  try {
-    account ??= await invoke("account");
-    if (!account && !await createAccount()) return;
-  } catch (e) { $("wrong").textContent = wrong(e); return; }
-  const v = await form(tr("Nouveau coffre"), tr("Un fichier chiffré qui garde tous tes projets. Personne ne peut retrouver un mot de passe oublié."),
-    [{ label: tr("Nom du coffre"), value: tr("Mes projets"), max: 80 }, { label: tr("Mot de passe"), type: "password" }, { label: tr("Encore une fois"), type: "password" }], tr("Choisir où le garder…"),
-    async ([name, password, again]) => {
-      if (password !== again) throw new Error(tr("Les deux mots de passe sont différents."));
-      const path = await invoke("place", { name: name.replace(/[\\/:*?"<>|]/g, " ").trim() || "Hush" });
-      return path && await invoke("create", { path, name, password });
-    });
-  if (v) { $("wrong").textContent = ""; home(v); arrived(); }
-};
-$("add-project").append(icon("plus", 14), tr("Nouveau projet"));
-$("add-project").onclick = async () => {
-  if (!await signed().catch(e => { $("about").textContent = wrong(e); return false; })) return;
-  const title = tr("Nouveau projet");
-  const made = await form(title, tr("Un projet rassemble tout ce que tu trouves sur un sujet : notes, liens, fichiers, entités, et les flèches qui les relient."),
-    [{ label: tr("Titre du projet"), max: 120 }], tr("Créer"), async ([title]) => ({ title, uuid: await invoke("create_project", { title }) }));
-  if (made) project(made);
-};
-
 // ── Menus ──
-/** At a point of the window. `groups`: lists of [icon, text, action, danger]; a node is placed as it is. */
-function menu(x, y, groups) {
+/** At a point of the window. `groups`: lists of [icon, text, action, { danger, key, off }]; a node is placed as it is.
+ *  `about`: what the menu is about, over it, with a grip to move it. */
+function menu(x, y, groups, about) {
   closeMenu();
-  const m = el("div", "menu float");
+  const m = el("div", "menu float"), list = el("div", "all"), clamp = (v, most) => Math.max(8, Math.min(v, most - 8));
   m.id = "menu";
   m.setAttribute("role", "menu");
+  if (about) {
+    const grip = el("div", "drag", ...Array.from({ length: 6 }, () => el("i", ""))), title = about[1] && el("strong", "", about[1]);
+    if (title) title.dir = "auto";
+    m.append(grip, el("div", "over", el("small", "", about[0]), title));
+    grip.onpointerdown = e => { grip.setPointerCapture(e.pointerId); grip.from = [e.clientX - m.offsetLeft, e.clientY - m.offsetTop]; };
+    grip.onpointermove = e => { if (grip.hasPointerCapture(e.pointerId)) put(e.clientX - grip.from[0], e.clientY - grip.from[1]); };
+  }
   for (const g of groups.filter(g => g.length)) {
-    m.append(el("div", "group", ...g.map(line => {
+    list.append(el("div", "group", ...g.map(line => {
       if (line instanceof Node) return line;
-      const b = el("button", line[3] ? "danger" : "", icon(line[0], 14), el("span", "", line[1]));
+      const [symbol, text, act, { danger, key, off } = {}] = line;
+      const b = el("button", danger ? "danger" : "", icon(symbol, 14), el("span", "", text), key ? el("kbd", "", key) : "");
       b.setAttribute("role", "menuitem");
-      b.onclick = () => { closeMenu(); line[2](); };
+      b.disabled = !!off;
+      b.onclick = () => { closeMenu(); act(); };
       return b;
     })));
   }
-  $("project").append(m);
-  m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + "px";
-  m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + "px";
-  m.querySelector("button")?.focus({ focusVisible: false });
+  m.append(list);
+  document.body.append(m);
+  const put = (x, y) => { m.style.left = clamp(x, innerWidth - m.offsetWidth) + "px"; m.style.top = clamp(y, innerHeight - m.offsetHeight) + "px"; };
+  put(x + m.offsetWidth + 8 > innerWidth ? x - m.offsetWidth : x, y);
+  m.tabIndex = -1;
+  m.focus({ focusVisible: false });
   m.onkeydown = e => {
-    const all = [...m.querySelectorAll("button")], n = all.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (d) { e.preventDefault(); all[(n + d + all.length) % all.length].focus(); }
+    const all = [...m.querySelectorAll("button:not(:disabled)")], n = all.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(); }
+    if (d) { e.preventDefault(); all[n < 0 ? (d > 0 ? 0 : all.length - 1) : (n + d + all.length) % all.length].focus(); }
   };
+  return m;
 }
 function closeMenu() {
   const m = $("menu");
   if (!m) return false;
+  const mine = m.contains(document.activeElement);
   m.remove();
+  if (mine && !$("project").hidden) board.focus({ focusVisible: false });
   return true;
 }
 addEventListener("pointerdown", e => { if (!e.target.closest("#menu")) closeMenu(); }, true);
 addEventListener("blur", closeMenu);
 
-const kinds = (at, from) => [
-  ["nodes", tr("Entité"), () => editCard(null, "entity", at, from)],
-  ["text", tr("Note"), () => editCard(null, "text", at, from)],
-  ["link", tr("Lien"), () => editCard(null, "link", at, from)],
-  ["folder", tr("Dossier"), () => editCard(null, "folder", at, from)],
-  ...from ? [] : [["doc", tr("Ajouter des fichiers"), () => addFiles(at)]],
-];
-function cardMenu(i, x, y) {
-  const colors = el("div", "colors", ...Object.entries({ blue: tr("Bleu"), violet: tr("Violet"), green: tr("Vert"), amber: tr("Ambre"), red: tr("Rouge"), grey: tr("Gris") }).map(([c, name]) => {
+/** The six colours of a card. The same one again: back to the card's own. */
+function swatches(i) {
+  return el("div", "colors", ...Object.entries({ blue: tr("Bleu"), violet: tr("Violet"), green: tr("Vert"), amber: tr("Ambre"), red: tr("Rouge"), grey: tr("Gris") }).map(([c, name]) => {
     const b = el("button", i.color === c ? "on" : "");
     b.style.setProperty("--own", COLORS[c]);
     b.title = name;
     b.setAttribute("aria-label", name);
-    // the same one again: back to the card's own colour
     b.onclick = () => { closeMenu(); change([{ op: "update", item: i.uuid, patch: { color: i.color === c ? null : c } }]); };
     return b;
   }));
-  menu(x, y, [[["pencil", tr("Modifier"), () => editCard(i)], ["swap", tr("Relier la carte"), () => connect(i.uuid)]], [colors], [["trash", tr("Mettre à la corbeille"), () => toTrash(i.uuid), true]]]);
 }
 
 // ── Cards ──
@@ -230,8 +217,8 @@ function free(w = 230, h = 130) {
 }
 /** From the window to the graph. */
 const world_ = (x, y) => ({ x: (x - pan.x) / zoom, y: (y - pan.y) / zoom });
-async function addFiles(at = free()) {
-  const paths = await invoke("pick_files");
+const pickFiles = async (at, images = false) => addFiles(await invoke("pick_files", { images }), at);
+async function addFiles(paths, at = free()) {
   if (!paths.length) return;
   const made = await change(paths.map((path, n) => ({ op: "add_file", path, x: at.x + n * 24, y: at.y + n * 24 })));
   if (made?.length) select(made.at(-1));
@@ -257,6 +244,46 @@ const stored = n => { const b = base(n.trim()); return names.get(b.toLowerCase()
 const typeLabel = k => k === "autre" ? shownName("autre") : typeName({ kind: "entity", entity_type: k });
 const typeIcon = k => k === "autre" ? "doc" : symbol({ kind: "entity", entity_type: k });
 const isAddress = v => /^(https?:\/\/|www\.)\S+$/i.test(v) || /^([a-z0-9-]+\.)+[a-z]{2,24}\/\S*$/i.test(v);
+
+/** The types of an entity, by family, with a box to find one. */
+function typeMenu(host, under, current, choose) {
+  const find = el("input"), list = el("div", "list");
+  find.placeholder = tr("Rechercher");
+  find.setAttribute("aria-label", tr("Rechercher"));
+  const draw = () => {
+    const q = plainText(find.value.trim()), line = k => {
+      const b = el("button", k === current ? "on" : "", icon(typeIcon(k), 13), el("span", "", k === "autre" ? tr("Personnalisé / autre") : typeLabel(k)));
+      b.type = "button";
+      b.title = tr(DATA.about[k]?.[0] || "");
+      b.onclick = () => { pop.remove(); choose(k); under.focus(); };
+      return b;
+    };
+    if (!q) return list.replaceChildren(line("autre"), ...DATA.groups.flatMap(([g, l]) => [el("h4", "", tr(g)), ...l.map(line)]));
+    const all = DATA.groups.flatMap(([g, l]) => l.map(k => ({ k, name: plainText(typeLabel(k)), more: plainText(tr(g) + " " + tr(DATA.about[k]?.[0] || "")) })));
+    const rank = x => x.name.startsWith(q) ? 0 : x.name.includes(q) ? 1 : x.more.includes(q) ? 2 : 3;
+    const found = all.filter(x => rank(x) < 3).sort((a, b) => rank(a) - rank(b));
+    list.replaceChildren(...found.length ? found.map(x => line(x.k)) : [el("p", "soft", tr("Rien trouvé"))]);
+  };
+  const pop = popup(host, under, find, list);
+  find.oninput = draw;
+  find.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); list.querySelector("button")?.click(); } if (e.key === "ArrowDown") { e.preventDefault(); list.querySelector("button")?.focus(); } };
+  draw();
+  find.focus();
+}
+/** Under a box of a window, gone at the next click elsewhere. */
+function popup(host, under, ...inside) {
+  host.querySelector(".popup")?.remove();
+  const p = el("div", "popup", ...inside), a = under.getBoundingClientRect(), o = host.getBoundingClientRect();
+  host.append(p);
+  p.style.left = Math.max(12, Math.min(a.left - o.left, o.width - p.offsetWidth - 12)) + "px";
+  p.style.top = Math.max(12, Math.min(a.bottom - o.top + 5, o.height - 262)) + "px";
+  p.onkeydown = e => {
+    const all = [...p.querySelectorAll("button")], at = all.indexOf(document.activeElement), way = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); p.remove(); under.focus(); }
+    else if (way && at >= 0) { e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, at + way))].focus(); }
+  };
+  return p;
+}
 
 /** `i`: the card to change; none: a new one of this kind, at this place, reached from `from`. */
 function editCard(i, kind = i?.kind, at = null, from = null) {
@@ -293,7 +320,7 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
     const picked = !MAIN.some(t => t === type.toLowerCase());
     const more = el("button", picked ? "on" : "", picked ? icon(typeIcon(type), 13) : "", el("span", "", picked ? typeLabel(type) : tr("Plus de types")), icon("down", 11));
     more.type = "button";
-    more.onclick = () => typeMenu(more);
+    more.onclick = () => typeMenu(d, more, type, choose);
     grid.replaceChildren(...MAIN.map(t => {
       const b = el("button", t === type.toLowerCase() ? "on" : "", icon(typeIcon(t), 13), el("span", "", typeLabel(t)));
       b.type = "button";
@@ -315,44 +342,6 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
     const t = type.toLowerCase();
     return DATA.suggest[brands.has(t) ? "compte" : t] ?? DATA.suggest[""];
   };
-  function typeMenu(under) {
-    const find = box(tr("Rechercher"), ""), list = el("div", "list");
-    find.placeholder = tr("Rechercher");
-    const draw = () => {
-      const q = plainText(find.value.trim()), line = k => {
-        const b = el("button", k === type ? "on" : "", icon(typeIcon(k), 13), el("span", "", k === "autre" ? tr("Personnalisé / autre") : typeLabel(k)));
-        b.type = "button";
-        b.title = tr(DATA.about[k]?.[0] || "");
-        b.onclick = () => { pop.remove(); choose(k); under.focus(); };
-        return b;
-      };
-      if (!q) return list.replaceChildren(line("autre"), ...DATA.groups.flatMap(([g, l]) => [el("h4", "", tr(g)), ...l.map(line)]));
-      const all = DATA.groups.flatMap(([g, l]) => l.map(k => ({ k, name: plainText(typeLabel(k)), more: plainText(tr(g) + " " + tr(DATA.about[k]?.[0] || "")) })));
-      const rank = x => x.name.startsWith(q) ? 0 : x.name.includes(q) ? 1 : x.more.includes(q) ? 2 : 3;
-      const found = all.filter(x => rank(x) < 3).sort((a, b) => rank(a) - rank(b));
-      list.replaceChildren(...found.length ? found.map(x => line(x.k)) : [el("p", "soft", tr("Rien trouvé"))]);
-    };
-    const pop = popup(under, find, list);
-    find.oninput = draw;
-    find.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); list.querySelector("button")?.click(); } if (e.key === "ArrowDown") { e.preventDefault(); list.querySelector("button")?.focus(); } };
-    draw();
-    find.focus();
-  }
-  /** Under a box of this window, gone at the next click elsewhere. */
-  function popup(under, ...inside) {
-    d.querySelector(".popup")?.remove();
-    const p = el("div", "popup", ...inside), a = under.getBoundingClientRect(), o = d.getBoundingClientRect();
-    d.append(p);
-    p.style.left = Math.max(12, Math.min(a.left - o.left, o.width - p.offsetWidth - 12)) + "px";
-    p.style.top = Math.max(12, Math.min(a.bottom - o.top + 5, o.height - 262)) + "px";
-    p.onkeydown = e => {
-      const all = [...p.querySelectorAll("button")], at = all.indexOf(document.activeElement), way = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); p.remove(); under.focus(); }
-      else if (way && at >= 0) { e.preventDefault(); all[Math.max(0, Math.min(all.length - 1, at + way))].focus(); }
-    };
-    return p;
-  }
-
   const fixed = x => ["Source", "Étiquettes"].includes(stored(x.name));
   function drawLines(focus, which = 1) {
     const twins = x => drafts.filter(o => stored(o.name).toLowerCase() === stored(x.name).toLowerCase());
@@ -373,7 +362,7 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
         d.querySelector(".popup")?.remove();
         // nothing to suggest once the name is exactly a known one
         if (!found.length || found.length === 1 && found[0][1] === q) return;
-        popup(name, el("div", "list", ...found.slice(0, 40).map(([k]) => {
+        popup(d, name, el("div", "list", ...found.slice(0, 40).map(([k]) => {
           const b = el("button", "", icon(known(k), 12), el("span", "", shownName(k)));
           b.type = "button";
           // before the box loses the keyboard, which closes the list
@@ -515,148 +504,3 @@ function remove(act, help) {
   b.setAttribute("aria-label", help);
   return b;
 }
-
-// ── Arrows ──
-const PRESETS = [tr("résout vers"), tr("appartient à"), tr("possède"), tr("a écrit"), tr("connaît"), tr("utilise"), tr("mentionne"), tr("même personne que"), tr("hébergé par"), tr("publié sur")];
-let from = null;
-/** The next click on a card draws the arrow. */
-function connect(u) {
-  from = u;
-  select(u);
-  board.classList.add("linking");
-  toast(tr("Clique sur la carte à relier à « %@ »", byId(u).title), tr("Annuler"), stopLinking);
-  clearTimeout(fading);
-}
-function stopLinking() {
-  if (!from) return false;
-  from = null;
-  board.classList.remove("linking");
-  $("toast").hidden = true;
-  $("pulled").removeAttribute("d");
-  return true;
-}
-async function link(a, b) {
-  stopLinking();
-  if (a === b) return;
-  const l = { from: a, to: b };
-  if (tree.links.some(o => same(o, l)) || await change([{ op: "link", ...l }])) { select(null, l); $("details").querySelector("input")?.focus(); }
-}
-/** What an arrow means, beside the graph. */
-function arrowDetails(l) {
-  const box = $("details"), end = u => { const i = byId(u), b = el("button", "other", icon(symbol(i), 13), el("span", "to", i.title)); b.style.color = tint(i); b.onclick = () => reveal(u); return b; };
-  box.hidden = !l;
-  if (!l) return;
-  box.classList.add("link");
-  const close = closer(() => select(null));
-  box.replaceChildren(el("header", "", el("div", "", el("h2", "", tr("Flèche"))), close), end(l.from), el("p", "soft between", "↓ " + (l.label || tr("sans libellé"))), end(l.to));
-  if (!writable) return;
-  const label = el("input"), say = text => { if (text !== l.label) change([{ op: "relabel", from: l.from, to: l.to, label: text }]); };
-  label.value = l.label;
-  label.dir = "auto";
-  label.maxLength = 120;
-  label.placeholder = tr("résout vers, possède, a écrit…");
-  label.setAttribute("aria-label", tr("Ce que la flèche veut dire"));
-  label.onkeydown = e => { if (e.key === "Enter") { label.blur(); board.focus(); } };
-  label.onchange = () => say(label.value.trim());
-  const both = tree.links.some(o => o.from === l.to && o.to === l.from);
-  const turn = action(tr("Inverser"), "", async () => { if (await change([{ op: "reverse", from: l.from, to: l.to }])) select(null, { from: l.to, to: l.from }); });
-  turn.disabled = both;
-  if (both) turn.title = tr("il y a déjà une flèche dans l'autre sens");
-  box.append(el("h3", "", tr("Ce que la flèche veut dire")), label,
-    el("div", "chips", ...PRESETS.map(p => action(p, p === l.label ? "chip on" : "chip", () => say(p)))),
-    el("footer", "", turn, el("span", "gap"), remove(() => unlink(l), tr("Supprimer"))));
-}
-function unlink(l) {
-  select(null);
-  change([{ op: "unlink", from: l.from, to: l.to }]);
-}
-
-// ── The pointer ──
-// On a card: a click selects, a drag moves, a drag with Alt pulls an arrow. Elsewhere a drag moves the view.
-let grab = null;
-const cardAt = (x, y) => document.elementsFromPoint(x, y).find(e => e.classList?.contains("card"))?.dataset.id ?? null;
-const inside = e => { const r = board.getBoundingClientRect(); return world_(e.clientX - r.left, e.clientY - r.top); };
-function pull(a, p) {
-  const c = place.get(a), s = cardSize(byId(a), tree), g = geometry({ ...c, ...s }, { ...p, w: 2, h: 2 }, false), e = $("pulled");
-  e.setAttribute("d", g?.d ?? "");
-  e.style.strokeWidth = 1.8 / zoom;
-}
-board.addEventListener("pointerdown", e => {
-  if (e.button > 1) return;
-  const card = e.target.closest(".card")?.dataset.id ?? null, n = e.target.closest("[data-link]")?.dataset.link;
-  if (from && e.button === 0) { e.preventDefault(); if (card) link(from, card); else stopLinking(); return; }
-  const free = writable && e.button === 0 && card;
-  grab = { x: e.clientX, y: e.clientY, pan, card, link: n === undefined ? null : tree.links[n], moved: false,
-    way: free && e.altKey ? "pull" : free && !tree.flags.get(card)?.locked ? "card" : "view", at: card && { ...place.get(card) } };
-  board.setPointerCapture(e.pointerId);
-});
-let frame = 0;
-board.addEventListener("pointermove", e => {
-  if (from) return pull(from, inside(e));
-  if (!grab) return;
-  const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
-  if (!grab.moved && Math.hypot(dx, dy) < 4) return;
-  grab.moved = true;
-  if (grab.way === "pull") return pull(grab.card, inside(e));
-  board.classList.add("moving");
-  if (grab.way === "view") {
-    pan = { x: grab.pan.x + dx, y: grab.pan.y + dy };
-    return view();
-  }
-  const p = { x: grab.at.x + dx / zoom, y: grab.at.y + dy / zoom }, c = cardOf(grab.card);
-  place.set(grab.card, p);
-  Object.assign(c.style, { left: p.x + "px", top: p.y + "px", zIndex: 1 });
-  frame ||= requestAnimationFrame(() => { frame = 0; if (current) drawLinks(); });
-});
-board.addEventListener("pointerup", e => {
-  const g = grab;
-  if (!g) return;
-  grab = null;
-  if (!g.moved) { if (g.link) select(null, g.link); else select(g.card); } else if (g.way === "card") {
-    const p = place.get(g.card);
-    late = null;
-    change(moved(g.card, p.x, p.y));
-  } else if (g.way === "pull") {
-    $("pulled").removeAttribute("d");
-    const to = cardAt(e.clientX, e.clientY);
-    // in the void: a new card, already linked
-    if (to) link(g.card, to); else menu(e.clientX, e.clientY, [kinds(inside(e), g.card)]);
-  }
-});
-board.addEventListener("lostpointercapture", () => {
-  // let go by the system in the middle of a drag: the card goes back
-  const stopped = grab?.moved && grab.way === "card" ? grab : null;
-  grab = null;
-  board.classList.remove("moving");
-  $("pulled").removeAttribute("d");
-  if (stopped) { place.set(stopped.card, stopped.at); const c = cardOf(stopped.card); if (c) Object.assign(c.style, { left: stopped.at.x + "px", top: stopped.at.y + "px" }); drawLinks(); }
-  if (late && !waiting) { const d = late; late = null; paint(d); }
-});
-board.addEventListener("dblclick", e => {
-  if (!writable) return;
-  const u = cardAt(e.clientX, e.clientY);
-  if (u) editCard(byId(u));
-  else if (!arrow) editCard(null, "entity", inside(e));
-});
-board.addEventListener("contextmenu", e => {
-  if (!writable) return;
-  stopLinking();
-  const u = e.target.closest(".card")?.dataset.id, n = e.target.closest("[data-link]")?.dataset.link;
-  // with the keyboard, the menu key gives no place
-  const r = e.target.getBoundingClientRect(), x = e.clientX || r.left + 20, y = e.clientY || r.top + 20;
-  if (u) { select(u); cardMenu(byId(u), x, y); } else if (n !== undefined) { const l = tree.links[n]; select(null, l); menu(x, y, [[["pencil", tr("Modifier"), () => $("details").querySelector("input")?.focus()]], [["trash", tr("Supprimer"), () => unlink(l), true]]]); } else menu(x, y, [kinds(inside(e))]);
-});
-/** The keys of the graph that change something. True: done with. */
-function editing(e) {
-  if (e.key === "Escape") return closeMenu() || stopLinking();
-  if (!writable) return false;
-  const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-  if ((e.key === "Delete" || e.key === "Backspace") && !ctrl) { if (selected) toTrash(selected); else if (arrow) unlink(arrow); return true; }
-  if (ctrl && k === "z") { step(e.shiftKey ? "redo" : "undo"); return true; }
-  if (ctrl && k === "y") { step("redo"); return true; }
-  return false;
-}
-
-button("plus", "plus", tr("Ajouter"), () => { const r = $("plus").getBoundingClientRect(); menu(r.left, r.top - 196, [kinds()]); });
-button("undo", "undo", tr("Annuler"), () => step("undo"));
-button("redo", "redo", tr("Rétablir"), () => step("redo"));

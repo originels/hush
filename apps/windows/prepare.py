@@ -61,7 +61,14 @@ suggest = {k: re.findall(STR, l.replace("source", '"Source"').replace("link", '"
 suggest[""] = re.findall(STR, re.search(r"default: \[([^\]]+)\]", fields[fields.index("static func suggestions"):])[1])
 assert len(suggest) > 20, "DetailFields.swift has changed"
 
+# the sites of the known services: « name.com », but for those listed apart
+sites = dict(re.findall(r'"([a-z0-9]+)": "([^"]*)"', re.search(r"sites: \[String: String\] = \[(.*?)\n    \]", read(design, "WebLink.swift"), re.S)[1]))
+assert len(sites) > 100, f"sites: {len(sites)} found, WebLink.swift has changed"
+hosts = sorted({h for l in sites.values() for h in l.split()} | {b + ".com" for b in brands.values() if b not in sites})
+
 data = {
+    "version": json.loads(read(HERE, "app", "tauri.conf.json")).get("version") or re.search(r'^version = "([^"]+)"', read(HERE, "Cargo.toml"), re.M)[1],
+    "hosts": hosts,
     "brands": brands,
     "groups": groups,
     "about": about,
@@ -79,7 +86,7 @@ lost = sorted(s for s in named if re.sub(r"\.fill$", "", s) not in drawn and not
 assert not lost, f"no drawing in ui/icons.js for: {lost}"
 
 # the texts these screens use, and the names of the types and details
-ui = read(HERE, "ui", "app.js") + read(HERE, "ui", "edit.js") + read(HERE, "ui", "receive.js") + read(HERE, "ui", "index.html")
+ui = "".join(read(HERE, "ui", f) for f in ("app.js", "edit.js", "files.js", "frame.js", "graph.js", "projects.js", "receive.js", "side.js", "settings.js", "welcome.js", "index.html"))
 used = set(re.findall(r'tr\("((?:[^"\\]|\\.)+)"', ui)) | set(re.findall(r'data-tr="([^"]+)"', ui))
 used |= {label for label, _ in groups} | {t for pair in about.values() for t in pair}
 used |= set(data["types"]) | set(data["fields"]) | set(re.findall(r'label: tr\("([^"]+)"\)', read(design, "EntityTypes.swift")))
