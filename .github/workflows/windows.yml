@@ -1,9 +1,11 @@
-# The Windows app, compiled and tested on a real Windows. The installer is kept with the run ("Artifacts").
+# The Windows app, compiled and tested on a real Windows, then installed and used there as a person would. The
+# installer and pictures of the app at work are kept with the run ("Artifacts").
 name: Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    # `linux`: to try things there before they reach main
+    branches: [main, linux]
     paths: ["apps/windows/**", "core/**", "i18n/**", ".github/workflows/windows.yml"]
 permissions:
   contents: read
@@ -23,9 +25,37 @@ jobs:
         working-directory: apps/windows/app
         run: |
           cargo install tauri-cli --version "^2" --locked
-          cargo tauri build -- --locked
+          cargo tauri build --config windows/try.json -- --locked
       - uses: actions/upload-artifact@v4
         with:
           name: Hush-windows
           path: apps/windows/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: windows-11-arm, name: windows-11 }
+          - { on: windows-latest, name: windows-server }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hush-windows
+          path: try
+      - name: Install the app and use it
+        run: node apps/windows/app/windows/try.mjs try
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Hush-try-${{ matrix.name }}
+          path: |
+            try/*.png
+            try/*.txt
