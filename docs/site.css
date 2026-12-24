@@ -231,6 +231,8 @@ h2 { margin: 12px 0 0; font-size: clamp(30px, 4.4vw, 42px); line-height: 1.08; l
 .get .card span { display: block; padding: 3px 16px 15px; font-size: 13.5px; color: var(--muted); }
 /* the band at the foot of a card */
 .get .card em { display: block; padding: 10px 16px; border-top: 1px solid var(--soft); background: rgba(255, 255, 255, 0.045); font-style: normal; font-size: 13.5px; color: var(--muted); }
+.get .card em a { margin-right: 18px; color: inherit; text-decoration: none; }
+.get .card em a:hover, .get a.card:hover em { color: var(--ink); }
 /* the selected card of the graph */
 .get .mac { border-color: var(--blue); box-shadow: 0 0 0 0.5px var(--blue), 0 0 28px rgba(76, 155, 255, 0.3); }
 .get .mac em { font-weight: 600; color: var(--ink); }

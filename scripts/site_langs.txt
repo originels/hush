@@ -125,14 +125,9 @@ Share a file, or work together live.|Partage un fichier, ou travaillez ensemble 
 With a file|Avec un fichier|Con un archivo|Mit einer Datei
 Code|Code|Código|Code
 Over Tor|Par Tor|Por Tor|Über Tor
-After the Mac version|Après la version Mac|Después de la versión para Mac|Nach der Mac-Version
-Not yet|Pas encore|Todavía no|Noch nicht
 Try it: open History, Members or Tor from the sidebar.|Essaie : ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
 macOS 15 or later|macOS 15 ou plus récent|macOS 15 o posterior|macOS 15 oder neuer
-Windows in testing|Windows en test|Windows en pruebas|Windows im Test
-Opens and edits, no Tor yet|Ouvre et modifie, pas encore Tor|Abre y modifica, aún sin Tor|Öffnet und bearbeitet, ohne Tor
-In testing, no download yet|En test, pas encore à télécharger|En pruebas, aún sin descarga|Im Test, noch kein Download
-Linux later|Linux plus tard|Linux más adelante|Linux später
+Windows 10 or 11|Windows 10 ou 11|Windows 10 u 11|Windows 10 oder 11
 Copy|Copier|Copiar|Kopieren
 Copied|Copié|Copiado|Kopiert
 =data-words="projects,files,photos,leads"|data-words="projets,fichiers,liens,indices"|data-words="proyectos,archivos,enlaces,datos"|data-words="Projekte,Dateien,Fotos,Notizen"
@@ -146,5 +141,5 @@ Go back to any version|Reviens à chaque version|Vuelve a cualquier versión|Zur
 Share it by file|Partage-le par fichier|Compártelo por archivo|Teile es als Datei
 Sync it over Tor|Synchronise-le par Tor|Sincronízalo por Tor|Synchronisiere über Tor
 Hush writes one file and one code: the other person gets their own copy, with its history.|Hush écrit un fichier et un code : l’autre personne reçoit sa propre copie, avec son historique.|Hush escribe un archivo y un código: la otra persona recibe su propia copia, con su historial.|Hush schreibt eine Datei und einen Code: Die andere Person bekommt ihre eigene Kopie, mit Verlauf.
-Everyone works on the same project, straight from one Mac to the other, with no server in the middle.|Tout le monde travaille sur le même projet, directement d’un Mac à l’autre, sans serveur au milieu.|Todos trabajan en el mismo proyecto, directamente de un Mac a otro, sin servidor en medio.|Alle arbeiten am selben Projekt, direkt von einem Mac zum anderen, ohne Server dazwischen.
+Everyone works on the same project, straight from one computer to the other, with no server in the middle.|Tout le monde travaille sur le même projet, directement d’un ordinateur à l’autre, sans serveur au milieu.|Todos trabajan en el mismo proyecto, directamente de un ordenador a otro, sin servidor en medio.|Alle arbeiten am selben Projekt, direkt von einem Computer zum anderen, ohne Server dazwischen.
 Logos of the apps and sites Hush knows|Logos des applications et des sites que Hush connaît|Logos de las aplicaciones y los sitios que Hush conoce|Logos der Apps und Websites, die Hush kennt

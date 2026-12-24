@@ -6,10 +6,10 @@
 
 **Tes projets, scellés dans un seul fichier.**
 
-Un logiciel libre de recherche en sources ouvertes, pour macOS. Tes fichiers, tes notes et tes pistes tiennent
+Un logiciel libre de recherche en sources ouvertes, pour macOS, Windows et Linux. Tes fichiers, tes notes et tes pistes tiennent
 sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. Partage-le par fichier ou par Tor.
 
-[Site](https://originels.github.io/hush/fr/) · [Télécharger pour Mac](https://github.com/originels/hush/releases/latest/download/Hush.dmg) · [English](README.md)
+[Site](https://originels.github.io/hush/fr/) · [Mac](https://github.com/originels/hush/releases/latest/download/Hush.dmg) · [Windows](https://github.com/originels/hush/releases/latest/download/Hush-Windows.exe) · [Linux](#linux) · [English](README.md)
 
 <img src="docs/assets/graph-fr.png" width="860" alt="Le graphe d'un projet : un pseudo relié à ses projets, un site et un fichier">
 
@@ -24,7 +24,9 @@ Hush ne fait aucune recherche à ta place : il range, relie, suit et protège ce
 
 ## Installer
 
-Pour macOS 15 ou plus récent, sur un Mac à puce Apple :
+### Mac
+
+Pour macOS 15 ou plus récent, avec une puce Apple :
 
 ```bash
 curl -fsSL https://originels.github.io/hush/install.sh | bash
@@ -35,6 +37,23 @@ Le [script](docs/install.sh) télécharge la dernière version, vérifie son SHA
 Tu peux aussi télécharger [Hush.dmg](https://github.com/originels/hush/releases/latest/download/Hush.dmg). Hush n'est
 pas signé avec un certificat de développeur Apple, donc macOS le bloque la première fois : ouvre **Réglages Système ›
 Confidentialité et sécurité**, puis choisis **Ouvrir quand même**.
+
+### Windows
+
+Pour Windows 10 ou 11 : [Hush-Windows.exe](https://github.com/originels/hush/releases/latest/download/Hush-Windows.exe). Il s'installe pour toi seulement, sans droits
+d'administrateur. Hush n'est pas signé, donc Windows peut dire qu'il a protégé ton ordinateur : choisis
+**Informations complémentaires**, puis **Exécuter quand même**.
+
+### Linux
+
+Pour Ubuntu 22.04 ou plus récent, et les autres systèmes qui ont WebKitGTK 4.1 :
+
+| | Intel ou AMD | ARM |
+|---|---|---|
+| Debian, Ubuntu | [Hush-Linux-x64.deb](https://github.com/originels/hush/releases/latest/download/Hush-Linux-x64.deb) | [Hush-Linux-arm64.deb](https://github.com/originels/hush/releases/latest/download/Hush-Linux-arm64.deb) |
+| Fedora, openSUSE | [Hush-Linux-x64.rpm](https://github.com/originels/hush/releases/latest/download/Hush-Linux-x64.rpm) | [Hush-Linux-arm64.rpm](https://github.com/originels/hush/releases/latest/download/Hush-Linux-arm64.rpm) |
+
+Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/originels/hush/releases/latest/download/checksums.txt).
 
 ## Ce qu'il fait
 
@@ -51,13 +70,12 @@ L'app ne va en ligne que pour Tor, afin de synchroniser avec les membres d'un pr
 
 ### Pas encore là
 
-- Les apps Windows et Linux.
 - Le verrouillage automatique, Touch ID et les clés physiques.
 - Une nouvelle clé de projet quand un membre en sort. Un exclu ne reçoit plus rien, mais garde ce qu'il avait.
 
 ## Le construire toi-même
 
-Il faut les outils en ligne de commande de Xcode et [Rust](https://rustup.rs).
+Sur un Mac, il faut les outils en ligne de commande de Xcode et [Rust](https://rustup.rs).
 
 ```bash
 git clone https://github.com/originels/hush.git
@@ -89,6 +107,7 @@ cargo build --release
 | `core/crates/hush-cli` | la commande `hush` |
 | `core/crates/hush-ffi` | ce qui relie le cœur à l'app |
 | `apps/mac` | l'app macOS, en SwiftUI |
+| `apps/windows` | l'app Windows et Linux, avec [Tauri](https://tauri.app) |
 | `i18n` | les traductions de l'app |
 | `docs` | le site et les documents ci-dessous |
 

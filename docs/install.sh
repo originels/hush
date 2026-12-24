@@ -7,7 +7,7 @@ APP="/Applications/Hush.app"
 
 stop() { echo "error: $1" >&2; exit 1; }
 
-[[ "$(uname -s)" == "Darwin" ]] || stop "Hush only runs on macOS for now."
+[[ "$(uname -s)" == "Darwin" ]] || stop "this script is for the Mac. For Windows and Linux: https://originels.github.io/hush/#download"
 [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" == "1" ]] || stop "Hush needs a Mac with Apple silicon."
 [[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ]] || stop "Hush needs macOS 15 or later."
 # Never closed by force: a project may be open.
