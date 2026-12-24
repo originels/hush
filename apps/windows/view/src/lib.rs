@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use hush_core::{Credentials, Device, Error, Unlock, Vault};
+use hush_core::{Credentials, Device, Error, HeaderInfo, Unlock, Vault};
 use serde::Serialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -45,6 +45,15 @@ impl From<serde_json::Error> for Fail {
 
 type R<T> = Result<T, Fail>;
 
+/// What the file says of itself. On Windows a vault opened by another program cannot even be read:
+/// that must not be told as « not a vault ».
+fn header(path: &Path) -> R<HeaderInfo> {
+    match hush_core::info(path) {
+        Err(Error::NotAHush) if matches!(std::fs::File::open(path)?.try_lock_shared(), Err(std::fs::TryLockError::WouldBlock)) => Err(Error::Locked.into()),
+        other => Ok(other?),
+    }
+}
+
 /// The vault on screen, one at a time.
 #[derive(Default)]
 pub struct Session(Mutex<Option<Vault>>);
@@ -56,13 +65,16 @@ impl Session {
         Ok(json!({
             "path": path,
             "name": p.file_stem().map(|s| s.to_string_lossy()),
-            "header": hush_core::info(p)?,
+            "header": header(p)?,
         }))
     }
 
     pub fn open(&self, path: &str, password: Option<String>, keyfile: Option<String>) -> R<Value> {
+        let mut held = self.held();
+        // the file of the vault on screen is let go first: it may be the same one
+        *held = None;
         // a share or a backup is not opened like a vault: its projects are added to one
-        if hush_core::info(Path::new(path))?.purpose != "vault" {
+        if header(Path::new(path))?.purpose != "vault" {
             return Err(Fail::new("not_a_vault", "ce fichier n'est pas un coffre"));
         }
         let unlock = match password {
@@ -75,9 +87,6 @@ impl Session {
             }
             None => Unlock::None,
         };
-        let mut held = self.held();
-        // the file of the vault on screen is let go first: it may be the same one
-        *held = None;
         let mut v = Vault::open_on(Path::new(path), unlock, "", Device::memory())?;
         let mut projects = Vec::new();
         for i in v.investigations() {
