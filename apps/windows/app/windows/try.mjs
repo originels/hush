@@ -13,7 +13,8 @@ mkdirSync(WORK, { recursive: true });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const say = t => { console.log(t); appendFileSync(join(OUT, "result.txt"), t + "\n"); };
 const powershell = (...args) => execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args], { encoding: "utf8", timeout: 120000 }).trim();
-const ps = line => powershell("-Command", line);
+// only an error that stops it counts: PowerShell also fails when its last command found nothing
+const ps = line => powershell("-Command", `$ErrorActionPreference = 'Stop'; ${line}; exit 0`);
 const desk = (...a) => powershell("-File", join(HERE, "desk.ps1"), ...a.map(String));
 const screen = name => desk("screen", join(OUT, name + ".png"));
 
