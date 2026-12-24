@@ -49,7 +49,16 @@ class Page {
     p.asked = new Map();
     p.n = 0;
     await new Promise((ok, no) => { p.socket.onopen = ok; p.socket.onerror = () => no(new Error("no inspector")); });
-    p.socket.onmessage = m => { const d = JSON.parse(m.data); p.asked.get(d.id)?.(d); p.asked.delete(d.id); };
+    p.said = [];
+    p.socket.onmessage = m => {
+      const d = JSON.parse(m.data);
+      if (d.method === "Log.entryAdded") p.said.push(`${d.params.entry.level}: ${d.params.entry.text}`);
+      p.asked.get(d.id)?.(d);
+      p.asked.delete(d.id);
+    };
+    p.socket.onclose = () => { for (const f of p.asked.values()) f({ error: { message: "the page is gone" } }); };
+    await p.send("Log.enable");
+    await p.ready();
     return p;
   }
   send(method, params = {}) {
@@ -59,6 +68,18 @@ class Page {
       this.asked.set(id, d => { clearTimeout(t); d.error ? no(new Error(d.error.message)) : ok(d.result); });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
+  }
+  /** Its scripts have all run. */
+  ready() { return until(() => this.run("return document.readyState === 'complete' && typeof tick === 'function' && $('welcome').childElementCount + $('home').childElementCount > 0").catch(() => false), 60, "nothing on the page"); }
+  /** Loads the page again, with or without its rules on what it may load, and comes back to the first project. */
+  async again(free) {
+    await this.send("Page.enable");
+    await this.send("Page.setBypassCSP", { enabled: free });
+    await this.run("sessionStorage.setItem('back', JSON.stringify({ vault: true }))");
+    await this.send("Page.reload");
+    await wait(2500);
+    await this.ready();
+    await this.run("document.querySelector('dialog[open]')?.close(); await project(shelf[0])");
   }
   /** Runs `code` as the body of an async function of the page. */
   async run(code) {
@@ -74,9 +95,17 @@ class Page {
 /** Before a Hush starts: how WebView2 is told to let its page be inspected, and where to keep its files. By its policies,
  *  as it ignores the variables of the environment when the app runs as an administrator, which is so on these computers. */
 function inspected(port, folder) {
+  // the first three are what Tauri gives by itself
   const policy = "HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2";
   const set = (name, value) => `New-Item -Force '${policy}\\${name}' | Out-Null; Set-ItemProperty '${policy}\\${name}' 'Hush.exe' '${value}'`;
-  ps(`${set("AdditionalBrowserArguments", `--remote-debugging-port=${port} --remote-allow-origins=*`)}; ${set("UserDataFolder", folder)}`);
+  ps(`${set("AdditionalBrowserArguments", `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=${port} --remote-allow-origins=*`)}; ${set("UserDataFolder", folder)}`);
+}
+
+/** The menu of Windows, or whatever else took the keyboard, is closed, and Hush comes to the front. */
+async function front(pid, ...place) {
+  if (/^(Search|Start)/.test(desk("front"))) { desk("keys", "{ESC}"); await wait(800); }
+  desk("place", pid, ...place.length ? place : [0, 0, 1024, 720]);
+  await wait(800);
 }
 
 // ── The installer ──
@@ -109,8 +138,8 @@ await check("the app opens", async () => {
   inspected(9222, join(WORK, "web"));
   app = spawn(exe, [], { stdio: "ignore" });
   a = await Page.of(9222);
-  await until(() => a.run("return !$('welcome').hidden && $('welcome').childElementCount > 0"), 60, "nothing on the page");
   await wait(2000);
+  await front(app.pid);
   return "screen " + screen("1-welcome");
 });
 if (!a) { say("the app did not open: nothing else can be tried"); process.exit(1); }
@@ -138,7 +167,7 @@ await check("cards, links and files", () => a.run(`
   fit();
   if (items.length !== 4) throw new Error(items.length + " cards instead of 4");
   return items.length + " cards";`));
-let secret = "essai-hush";
+let secret = "essai-hush", cards = 4;
 await check("the password of the vault changes", async () => {
   const next = "sept girafes traversent lentement un pont rouge";
   await a.run(`await invoke("change_password", { password: ${q(next)} })`);
@@ -147,13 +176,28 @@ await check("the password of the vault changes", async () => {
 await wait(1500);
 await check("the project on the screen", () => screen("2-graph"));
 await check("a PDF is shown", async () => {
-  await a.run("if (!navigator.pdfViewerEnabled) throw new Error('no PDF viewer'); look_(items.find(i => i.file?.name === 'page.pdf'));");
-  await wait(4000);
-  screen("3-pdf");
-  await a.run("document.querySelector('dialog[open]')?.close()");
+  await a.run("if (!navigator.pdfViewerEnabled) throw new Error('no PDF viewer')");
+  const look = async (name, more = "") => {
+    a.said = [];
+    await a.run(`look_(items.find(i => i.file?.name === 'page.pdf')); await new Promise(r => setTimeout(r, 1000)); ${more}`);
+    let white = 0;
+    for (let i = 0; i < 4 && white < 5; i++) { await wait(2500); screen(name); white = Number(desk("white", join(OUT, name + ".png"))); }
+    const seen = (await (await fetch("http://127.0.0.1:9222/json")).json()).map(t => `${t.type} ${t.url.slice(0, 60)}`).join(", ");
+    await a.run("document.querySelector('dialog[open]')?.close()");
+    say(`        ${name}: ${white} % white · ${seen} · ${a.said.join(" / ").slice(0, 900) || "nothing in the console"}`);
+    return white >= 5;
+  };
+  if (await look("3-pdf")) return;
+  // why not: each of these takes one thing away
+  await look("3-pdf-plain", "const f = document.querySelector('dialog iframe'); f.src = f.src.split('#')[0];");
+  await a.again(true);
+  const free = await look("3-pdf-free");
+  await a.again(false);
+  throw new Error("the page of the PDF does not show; without the rules of the page: " + (free ? "it does" : "neither"));
 });
 await check("a file is exported with the dialog of Windows", async () => {
   const to = join(WORK, "exported.pdf");
+  await front(app.pid);
   const done = a.run("return await invoke('export', { inv: current, item: items.find(i => i.file?.name === 'page.pdf').uuid })");
   done.catch(() => {});
   await wait(4000);
@@ -169,8 +213,7 @@ const spot = async name => {
 };
 await check("the maximize button, and its menu of layouts", async () => {
   // the window may be larger than this screen
-  desk("place", app.pid, 40, 30, 900, 640);
-  await wait(800);
+  await front(app.pid, 40, 30, 900, 640);
   const at = await spot("maximize");
   desk("move", ...at);
   await wait(2500);
@@ -195,16 +238,17 @@ await check("the firewall did not step in", () => {
   return "no rule about Hush, no port open to others";
 });
 let b = null, other = null;
-const code = await check("an invitation", () => a.run("openPanel('tor'); return (await invoke('create_link', { inv: current, options: { name: 'Essai', role: 'writer', password: 'essai-lien', max_uses: 1, days: 1, waiting_room: false } })).code"));
+let code = null;
+await check("an invitation", async () => { code = await a.run("openPanel('tor'); return (await invoke('create_link', { inv: current, options: { name: 'Essai', role: 'writer', password: 'essai-lien', max_uses: 1, days: 1, waiting_room: false } })).code"); });
 await check("a second Hush opens", async () => {
   inspected(9223, join(WORK, "other-web"));
   other = spawn(exe, [], { env: { ...process.env, HUSH_HOME: join(WORK, "other") }, stdio: "ignore" });
   b = await Page.of(9223);
-  await until(() => b.run("return $('welcome').childElementCount > 0"), 60, "nothing on the page");
   await b.run(`account = await invoke("create_account", { name: "martre" });
     entered(await invoke("create", { path: ${q(join(WORK, "Autre.hush"))}, name: "Autre", password: "essai-hush", paranoid: false }));`);
 });
 if (b && code) {
+  let joined = false;
   await check("it joins the project through Tor", async () => {
     await until(async () => (await b.run("return (await invoke('sync_info', { inv: null })).tor.state")) === "online", 240, "not online");
     // a new address takes a moment to be known by the network
@@ -215,11 +259,13 @@ if (b && code) {
     await b.run("home(await invoke('projects')); await project(shelf.find(p => p.title === 'originels'));");
     const n = await b.run("return items.length");
     must(n === 4, n + " cards instead of 4");
+    joined = true;
     return Math.round((Date.now() - from) / 1000) + " s";
   });
-  await check("what one adds reaches the other", async () => {
+  if (joined) await check("what one adds reaches the other", async () => {
     await b.run("await change([{ op: 'add', kind: 'text', x: 0, y: -260, patch: { title: 'De martre' } }]); await invoke('sync', { inv: current });");
     await until(() => a.run("return items.some(i => i.title === 'De martre')"), 60, "it did not arrive");
+    cards = 5;
   });
   await check("the members on the screen", async () => { await a.run("openPanel('members')"); await wait(1500); await a.picture("7-members"); await a.run("openPanel('tor')"); await wait(1500); await a.picture("8-tor"); await b.picture("9-other"); });
 }
@@ -241,13 +287,14 @@ await check("a double-click on the vault opens it", async () => {
   await until(() => p.run("return shelf.length === 1"), 30, "the password did not open it");
   await p.run("await project(shelf[0])");
   const n = await p.run("return items.length");
-  must(n === 5, n + " cards instead of 5");
+  must(n === cards, `${n} cards instead of ${cards}`);
   await wait(1000);
   screen("10-again");
   await p.run("own.close()").catch(() => {});
   await wait(3000);
 });
 await check("it uninstalls, and leaves the vault", async () => {
+  ps("Get-Process Hush -ErrorAction SilentlyContinue | Stop-Process -Force");
   execFileSync(join(home, "uninstall.exe"), ["/S"], { timeout: 120000 });
   await until(() => !existsSync(exe), 60, "Hush.exe is still there");
   must(existsSync(vault), "the vault is gone");

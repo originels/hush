@@ -32,6 +32,14 @@ switch ($do) {
     [void][U.W]::ClientToScreen((Get-Process -Id $a).MainWindowHandle, [ref]$p)
     "$($p.X) $($p.Y)"
   }
+  "white" {
+    # how much of the middle of a picture is white, as a page of paper is: in hundredths
+    $i = [System.Drawing.Bitmap]::FromFile($a); $n = 0; $all = 0
+    for ($x = [int]($i.Width * .1); $x -lt $i.Width * .9; $x += 8) { for ($y = [int]($i.Height * .2); $y -lt $i.Height * .85; $y += 8) {
+      $c = $i.GetPixel($x, $y); $all++; if ($c.R -gt 245 -and $c.G -gt 245 -and $c.B -gt 245) { $n++ }
+    } }
+    $i.Dispose(); [string][int](100 * $n / $all)
+  }
   "move" {
     # in two steps: a window only feels a mouse that moves
     [void][U.W]::SetCursorPos([int]$a - 6, [int]$b + 3); Start-Sleep -Milliseconds 150
