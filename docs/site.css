@@ -207,11 +207,45 @@ h2 { margin: 12px 0 0; font-size: clamp(30px, 4.4vw, 42px); line-height: 1.08; l
 .code { margin-bottom: 12px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; }
 .code code { font-size: clamp(12px, 3.6vw, 17px); font-weight: 600; white-space: nowrap; }
 .overtor { margin-top: 88px; }
-.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 72px; margin: 40px 0 0; }
-.facts div { display: grid; grid-template-columns: 132px 1fr; gap: 16px; padding: 20px 0; border-top: 1px solid var(--soft); }
-.facts dt { font-weight: 600; font-size: 16px; line-height: 1.5; } .facts dd { margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
-.tor { display: block; width: 100%; margin-top: 48px; }
-.slim { display: none; }
+/* the title stays while the cards pile up beside it */
+.stack { display: grid; grid-template-columns: 0.8fr 1fr; gap: 32px 72px; align-items: start; }
+.stack h2 { position: sticky; top: 120px; margin: 0; }
+.facts { margin: 0; }
+.facts div { position: sticky; top: calc(104px + var(--i, 0) * 12px); min-height: 148px; margin-bottom: 18px; padding: 24px 26px; border: 1px solid var(--edge); border-radius: var(--corner); background: #000; }
+.facts dt { font-weight: 600; font-size: 21px; letter-spacing: -0.015em; } .facts dd { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--muted); }
+
+/* What goes in, the file, what comes out */
+.mid { margin: 0 auto; text-align: center; }
+.flow { position: relative; display: grid; grid-template-columns: 250px 1fr 250px; align-items: center; margin-top: 56px; }
+.flow ul { position: relative; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.flow li { display: flex; align-items: center; gap: 12px; padding: 0 18px; min-height: 58px; border: 1px solid var(--edge); border-radius: 16px; background: #000; font-size: 15px; font-weight: 600; }
+.flow li svg { flex: none; color: var(--blue); }
+.hub { position: relative; justify-self: center; width: 168px; height: 168px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--edge); border-radius: 44px; background: #000; box-shadow: 0 0 90px rgba(76, 155, 255, 0.28); }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wires path { fill: none; stroke: rgba(255, 255, 255, 0.24); stroke-width: 1.5; }
+.wires circle { fill: #fff; offset-rotate: 0deg; animation: travel 3.6s linear infinite backwards; }
+.wires .gone { fill: var(--blue); }
+
+/* A service's name, typed, and its logo */
+.seek { display: grid; grid-template-columns: 1fr 1.1fr; gap: 32px 72px; align-items: center; }
+.seek h2 { margin: 0; }
+.seek p { margin: 16px 0 0; font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 52ch; }
+.orbits { position: relative; height: 420px; }
+.field { position: absolute; left: 8%; right: 8%; top: calc(50% - 30px); height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border: 1px solid var(--blue); border-radius: 999px; background: #000; font-size: 18px; font-weight: 500; }
+.slot { width: 22px; height: 22px; display: flex; color: var(--muted); }
+.slot svg { width: 22px; height: 22px; }
+.slot.found { color: var(--ink); animation: pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.field .caret { margin-left: -9px; height: 20px; width: 2px; }
+.bub { position: absolute; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--edge); border-radius: 50%; background: #000; color: #9ca3af; transition: color 0.35s, border-color 0.35s, box-shadow 0.35s, scale 0.35s; animation: bob 6s ease-in-out infinite alternate; }
+.bub svg { width: 30px; height: 30px; }
+.bub.hit { color: #fff; border-color: var(--blue); box-shadow: 0 0 34px rgba(76, 155, 255, 0.45); scale: 1.18; }
+.b0 { left: 6%; top: 12%; } .b1 { left: 30%; top: 2%; animation-delay: -2s; } .b2 { left: 55%; top: 10%; animation-delay: -4s; } .b3 { left: 80%; top: 3%; animation-delay: -1s; }
+.b4 { left: 2%; top: 74%; animation-delay: -3s; } .b5 { left: 27%; top: 80%; animation-delay: -5s; } .b6 { left: 52%; top: 70%; animation-delay: -1.5s; } .b7 { left: 77%; top: 78%; animation-delay: -3.5s; }
+
+/* Half of the Earth at night, rising under the title */
+.globe { display: block; width: 100vw; height: clamp(340px, 33vw, 500px); margin: -24px calc(50% - 50vw) 0; pointer-events: none; }
+.globe[hidden] { display: none; }
+
 .cards { margin: 40px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 /* a card of the graph: a round icon and a name, a rule, then the rest */
 .card { position: relative; border: 1px solid var(--edge); border-radius: var(--corner); background: #000; transition: border-color 0.25s; }
@@ -275,17 +309,31 @@ footer a { color: var(--muted); }
 @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes type { from { width: 0; } }
+@keyframes bob { from { transform: translateY(-7px); } to { transform: translateY(9px); } }
 @keyframes blink { 50% { opacity: 0; } }
 .plug { animation: show 0.5s ease-out backwards; }
 .edge { stroke-dasharray: 400; animation: draw 1.4s ease-out backwards; }
 .node { transform-box: fill-box; transform-origin: center; animation: pop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
-.pkt { offset-rotate: 0deg; animation: travel 3.2s linear infinite backwards; }
 .orbit { transform-box: view-box; transform-origin: 260px 212px; animation: spin 70s linear infinite; }
+/* what rises as it comes into view; the script adds the class, so without it all is there */
+.rise { opacity: 0; translate: 0 34px; transition: opacity 0.7s, translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--late, 0s); }
+.wires.rise { translate: none; transition-delay: 0.6s; }
+.rise.seen { opacity: 1; translate: 0 0; }
+.hero h1 .turn, .hero h1 .rest { display: block; }
+.hero h1 .turn { white-space: nowrap; }
+.hero h1 .turn i { display: inline-block; width: 3px; height: 0.8em; margin-left: 4px; background: var(--blue); vertical-align: -0.06em; animation: blink 1s steps(1) infinite; }
 @media (max-width: 760px) {
   .links { display: none; }
   .hero { padding-top: 48px; }
-  .intro, .byfile, .facts { grid-template-columns: 1fr; }
-  .facts div { grid-template-columns: 1fr; gap: 4px; }
+  .intro, .byfile, .stack, .seek { grid-template-columns: minmax(0, 1fr); }
+  .stack h2 { position: static; }
+  .facts div { min-height: 168px; padding: 20px; top: calc(84px + var(--i, 0) * 9px); }
+  .flow { grid-template-columns: 1fr; gap: 64px; margin-top: 40px; }
+  .flow ul { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .flow li { min-height: 46px; padding: 0 14px; gap: 9px; font-size: 14px; }
+  .hub { width: 128px; height: 128px; border-radius: 34px; } .hub svg { width: 64px; height: 64px; }
+  .orbits { height: 340px; } .bub { width: 54px; height: 54px; } .bub svg { width: 23px; height: 23px; }
+  .globe { height: calc(32.2vw + 64px); margin-top: 0; }
   .overtor { margin-top: 64px; }
   /* the board keeps its size, centred on the middle card; the sidebar stays folded beside its panel */
   .board svg { width: 900px; margin-left: calc(50% - 440px); }
@@ -300,11 +348,10 @@ footer a { color: var(--muted); }
   .p500 [data-wait] .who { flex-basis: 100%; }
   .panel { max-height: calc(100% - 156px); }
   [data-pane] { min-height: 0; }
-  .tor { display: none; }
-  .slim { display: block; }
   .block { padding: 64px 0; }
 }
 @media (max-width: 360px) {
+  .hero h1 { font-size: 36px; }
   .app > * { --u: 0.84px; }
   .panel .line { flex-wrap: wrap; }
   .vers div { flex-wrap: wrap; }

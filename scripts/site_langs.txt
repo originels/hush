@@ -35,11 +35,7 @@ NOTE lead|NOTE piste|NOTA pista|NOTIZ Spur
 LINK url|LIEN url|ENLACE url|LINK URL
 marked version|version marquée|versión marcada|markierte Version
 one key per project|une clé par projet|clave por proyecto|Schlüssel je Projekt
-Changes travel from you to a teammate through three Tor relays|Les changements vont de toi à un coéquipier en passant par trois relais Tor|Los cambios viajan de ti a un compañero a través de tres relés de Tor|Änderungen reisen über drei Tor-Relays von dir zu einem Teammitglied
 You|Toi|Tú|Du
-Teammate|Coéquipier|Compañero|Teammitglied
-relay|relais|relé|Relay
-one onion address per shared project|une adresse onion par projet partagé|una dirección onion por proyecto compartido|eine Onion-Adresse pro geteiltem Projekt
 Share one project|Partage un projet|Comparte un proyecto|Teile ein Projekt
 Only that project leaves your Mac, never the rest of your vault.|Seul ce projet quitte ton Mac, jamais le reste de ton coffre.|Solo ese proyecto sale de tu Mac, nunca el resto de tu bóveda.|Nur dieses Projekt verlässt deinen Mac, nie der Rest deines Tresors.
 Invite, then let in|Invite, puis fais entrer|Invita y deja entrar|Einladen, dann einlassen
@@ -186,3 +182,16 @@ Copy|Copier|Copiar|Kopieren
 Copied|Copié|Copiado|Kopiert
 =data-one="download" data-many="downloads"|data-one="téléchargement" data-many="téléchargements"|data-one="descarga" data-many="descargas"|data-one="Download" data-many="Downloads"
 =data-one="star" data-many="stars"|data-one="étoile" data-many="étoiles"|data-one="estrella" data-many="estrellas"|data-one="Stern" data-many="Sterne"
+=data-words="projects,files,photos,leads"|data-words="projets,fichiers,liens,indices"|data-words="proyectos,archivos,enlaces,datos"|data-words="Projekte,Dateien,Fotos,Notizen"
+Everything you find goes in. Nothing gets lost.|Tout ce que tu trouves y entre. Rien ne se perd.|Todo lo que encuentras entra. Nada se pierde.|Alles, was du findest, kommt hinein. Nichts geht verloren.
+Photos|Photos|Fotos|Fotos
+Notes|Notes|Notas|Notizen
+Web links|Liens web|Enlaces web|Weblinks
+Accounts|Comptes|Cuentas|Konten
+Link it on a graph|Relie-le sur un graphe|Enlázalo en un grafo|Verknüpfe es im Graphen
+Go back to any version|Reviens à chaque version|Vuelve a cualquier versión|Zurück zu jeder Version
+Share it by file|Partage-le par fichier|Compártelo por archivo|Teile es als Datei
+Sync it over Tor|Synchronise-le par Tor|Sincronízalo por Tor|Synchronisiere über Tor
+Name a service. Its logo comes with it.|Nomme un service, son logo arrive avec.|Nombra un servicio y llega su logo.|Nenne einen Dienst, sein Logo kommt mit.
+Over 300 services are in the list, from GitHub to Mastodon. Add an account to a card, and it shows its logo and a short link.|Plus de 300 services sont dans la liste, de GitHub à Mastodon. Ajoute un compte à une carte : elle montre son logo et un lien court.|Hay más de 300 servicios en la lista, de GitHub a Mastodon. Añade una cuenta a una tarjeta y muestra su logo y un enlace corto.|Über 300 Dienste stehen in der Liste, von GitHub bis Mastodon. Füge einer Karte ein Konto hinzu, und sie zeigt sein Logo und einen kurzen Link.
+The logos are inside the app. Showing one asks nothing of the Internet, so no site learns what you are looking at.|Les logos sont dans l’app. En afficher un ne demande rien à Internet : aucun site n’apprend ce que tu regardes.|Los logos están dentro de la app. Mostrar uno no pide nada a Internet: ningún sitio sabe lo que miras.|Die Logos sind in der App. Eines anzuzeigen fragt nichts im Internet ab, also erfährt keine Seite, was du dir ansiehst.
