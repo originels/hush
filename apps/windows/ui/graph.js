@@ -764,6 +764,7 @@ function around() {
   if (!writable && using === "arrow") use("select");
   drawSide();
   drawFiles();
+  drawClash();
 }
 function forgetAround() {
   closeMenu();

@@ -63,9 +63,11 @@ function drawSide() {
   who.onclick = () => openPanel("account");
   const bin = row("trash", tr("Corbeille"), () => openPanel("trash"), false, trash.length);
   bin.classList.toggle("lit", panel === "trash");
+  const before = row("clock", tr("Historique"), () => openPanel("history"), false, versions);
+  before.classList.toggle("lit", panel === "history");
   const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
-    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), bin, el("hr"), who);
+    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, el("hr"), who);
   if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
 }
 // opens under the pointer, not when it only goes by
@@ -106,11 +108,16 @@ function closePanel() {
 function drawPanel() {
   const box = $("panel");
   box.className = `float ${panel}`;
-  box.replaceChildren(...panel === "account" ? accountPanel() : trashPanel());
+  box.replaceChildren(...{ account: accountPanel, history: historyPanel, trash: trashPanel }[panel]());
   box.dataset.side = sideNow();
   box.hidden = false;
   // its foot is level with the bar's
-  box.style.bottom = Math.max(10, innerHeight - side.getBoundingClientRect().bottom) + "px";
+  placePanel();
+}
+/** Level with the bottom of the sidebar, or lower when the panel is too tall to stand there. */
+function placePanel() {
+  const box = $("panel"), under = innerHeight - side.getBoundingClientRect().bottom;
+  box.style.bottom = Math.max(10, Math.min(under, innerHeight - 44 - box.offsetHeight)) + "px";
 }
 addEventListener("pointerdown", e => { if (panel && !e.target.closest("#panel, #side, #menu, dialog, #toast")) closePanel(); }, true);
 function accountPanel() {

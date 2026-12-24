@@ -6,7 +6,7 @@ const LANGUAGES = { fr: "Français", en: "English", es: "Español", "pt-BR": "Po
 function settings(first) {
   if (document.querySelector(".settings")) return;
   const all = [
-    ...current ? [["project", "network", tr("Ce projet"), tr("Son nom, son partage et sa suppression."), projectPart]] : [],
+    ...current ? [["project", "network", tr("Ce projet"), tr("Son nom, ton pseudo, son partage et sa suppression."), projectPart]] : [],
     ["account", "person.crop.circle", tr("Mon compte"), tr("Le même dans tous tes coffres, gardé sur cet ordinateur."), accountPart],
     ...vault ? [["vault", "box", tr("Ce coffre"), tr("Son fichier et sa protection."), vaultPart]] : [],
     ["app", "grid", tr("L'app"), tr("La langue et l'affichage de Hush."), appPart],
@@ -42,13 +42,21 @@ function settings(first) {
   const here = () => shelf.find(p => p.uuid === current) ?? { uuid: current, title: called };
 
   function projectPart() {
+    const mine_ = me && nameRow("person.crop.circle", me.name, tr("Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton compte, ta photo n'y est pas partagée."), tr("Ton pseudo"), 32, async name => {
+      await pending;
+      // the account's own name: this project follows it again
+      await invoke("set_name_here", { inv: current, name: name === account.name ? "" : name });
+      await refresh(current);
+    });
+    if (mine_) mine_.querySelector("strong").replaceChildren(handle(me));
     return [
-      group(tr("Nom"), nameRow("pencil", called, tr("Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro."), tr("Titre du projet"), 120, async title => {
+      group(tr("Nom"), !writable ? row("pencil", called, tr("Lecture seule")) : nameRow("pencil", called, tr("Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro."), tr("Titre du projet"), 120, async title => {
         await pending;
         home(await invoke("rename_project", { inv: current, title }).catch(e => { throw e?.code === "refused" ? { message: NOT_YOURS } : e; }), true);
         called = title;
         await refresh(current);
       })),
+      mine_ ? group(tr("Ton pseudo dans ce projet"), mine_) : "",
       group(tr("Partage et sauvegarde"),
         row("share", tr("Partager"), tr("Une copie du projet dans un fichier, à donner à quelqu'un."), action(tr("Partager…"), "", () => pending.then(() => pack("share", here())))),
         row("disk", tr("Sauvegarde"), tr("Le projet dans un fichier, avec ta place dedans."), action(tr("Sauvegarder…"), "", () => pending.then(() => pack("backup", here()))))),

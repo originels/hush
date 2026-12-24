@@ -100,6 +100,9 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "unsaved" => json!(s.unsaved()),
         "open" => s.open(&file, text("password"), text("keyfile"), serde_json::from_value(a["pieces"].clone())?)?,
         "project" => s.project(id("inv"))?,
+        "history" => s.history(id("inv"))?,
+        "diff" => s.diff(id("inv"), &text("from").unwrap_or_default())?,
+        "item_history" => s.item_history(id("inv"), id("item"))?,
         "picture" => return Ok((s.picture(id("inv"), id("item"))?, "application/octet-stream")),
         _ => {
             s.close();
@@ -157,8 +160,12 @@ fn listen(port: u16, owner: bool) {
     // the accounts are forgotten at the end
     let device = Device::memory();
     let maker = if owner { device.clone() } else { Device::memory() };
-    demo::make_on(&path, true, maker.clone());
-    let (_, _, code) = demo::files(&path, maker);
+    let made = demo::make_on(&path, true, maker.clone());
+    let (_, _, code) = demo::files(&path, maker.clone());
+    let first = Session::new(maker);
+    first.open(path.to_str().unwrap(), Some(demo::PASSWORD.into()), None, None).unwrap();
+    demo::clash(&first, &path, &made);
+    first.close();
     let vault = path.to_str().unwrap().to_string();
     let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
     let s = Session::new(device);

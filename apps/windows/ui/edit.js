@@ -478,7 +478,14 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
     if (Object.keys(p).length) change([{ op: "update", item: i.uuid, patch: p }]);
   }
 
-  const close = closer(() => d.close());
+  const close = closer(() => d.close()), older = action("", "", () => {
+    const shown_ = f.querySelector(".past");
+    if (shown_) shown_.remove(); else f.querySelector(".middle").append(cardPast(i));
+    sayOlder(!shown_);
+  });
+  const sayOlder = on => { const t = on ? tr("Masquer son historique") : tr("Voir son historique"); older.title = t; older.setAttribute("aria-label", t); older.setAttribute("aria-pressed", on); older.classList.toggle("on", on); };
+  older.append(icon("clock", 14));
+  sayOlder(false);
   const f = el("form", "", el("header", "", el("div", "", el("h2", "", heading), el("p", "soft", i ? tr("Change ce que tu veux, puis enregistre.") : kind === "entity" ? tr("Seule la première case est obligatoire. Tu pourras tout changer ensuite.") : "")), close),
     el("div", "middle",
       kind === "link" ? part(tr("Adresse"), address) : "",
@@ -488,7 +495,7 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
       kind === "text" ? part(tr("Texte"), text) : "",
       part(tr("Détails (facultatif)"), lines, chips),
       ["text", "folder"].includes(kind) ? "" : part(tr("Description (facultative)"), text)),
-    el("footer", "", i ? remove(() => { d.close(); toTrash(i.uuid); }, tr("Mettre à la corbeille")) : "", el("span", "gap"), action(tr("Annuler"), "", () => d.close()), save));
+    el("footer", "", i ? remove(() => { d.close(); toTrash(i.uuid); }, tr("Mettre à la corbeille")) : "", i ? older : "", el("span", "gap"), action(tr("Annuler"), "", () => d.close()), save));
   f.onsubmit = send;
   drawTypes();
   drawLines();

@@ -391,6 +391,9 @@ function paint(d) {
   trash = d.trash;
   edits = d.edits;
   me = d.me;
+  versions = d.versions;
+  marks_ = d.tags ?? {};
+  clashes = d.conflicts;
   tree = read(d.tree);
   // the file keeps the arrows of a card in the trash, for when it comes back
   tree.links = tree.links.filter(l => byId(l.from) && byId(l.to));

@@ -101,3 +101,31 @@ pub fn make_on(path: &Path, encrypted: bool, device: Device) -> Demo {
     v.save().unwrap();
     Demo { project: p, image, note }
 }
+
+/// The same project worked on in another vault, by « hibou », while it changed here too: once taken back,
+/// the title and the details of the note, and the text of a card, wait for a choice.
+#[allow(dead_code)]
+pub fn clash(here: &hush_view::Session, vault: &Path, demo: &Demo) {
+    use hush_view::{Device, Session};
+    let (p, note) = (demo.project, demo.note);
+    let change = |s: &Session, title: &str, text: &str, place: &str| {
+        let patch = json!({ "title": title, "text": text, "fields": [{ "name": "Ville", "value": place }] });
+        let out = s.change(p, serde_json::from_value(json!([{ "op": "update", "item": note, "patch": patch }])).unwrap()).unwrap();
+        assert!(out["failed"].is_null());
+    };
+    let picks = || serde_json::from_value(json!([{ "investigation": p, "update": null }])).unwrap();
+    let (file, other) = (vault.with_file_name("Aller.hush"), vault.with_file_name("Autre.hush"));
+    here.back_up(&[p], file.to_str().unwrap(), BACKUP_LONG, KdfParams::insecure_fast()).unwrap();
+    let there = Session::new(Device::memory());
+    there.create_account("hibou").unwrap();
+    there.create(other.to_str().unwrap(), "Autre", Some(BACKUP_LONG.into()), KdfParams::insecure_fast()).unwrap();
+    there.receive(file.to_str().unwrap(), BACKUP_LONG, picks()).unwrap();
+    change(&there, "Vérifié par hibou", "La date est bonne : **24 décembre 2026**.", "Lyon");
+    there.close();
+    change(here, "À vérifier encore", "La date reste à trouver.", "Paris");
+    let got = here.receive(other.to_str().unwrap(), BACKUP_LONG, serde_json::from_value(json!([{ "investigation": p, "update": p }])).unwrap()).unwrap();
+    assert_eq!(got[0]["conflicts"], 1, "{got}");
+}
+
+#[allow(dead_code)]
+const BACKUP_LONG: &str = "cheval lampe rivière citron tambour nuage";

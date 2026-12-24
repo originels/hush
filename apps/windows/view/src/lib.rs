@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 use copies::Copies;
 use hush_core::strength::{estimate, Strength};
-use hush_core::{clean_fields, CreateOptions, Credentials, Error, Field, HeaderInfo, Item, ItemKind, NewItem, Role, Unlock, Vault};
+use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, Field, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
 pub use hush_core::{Device, KdfParams, Pick};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -154,6 +154,10 @@ pub enum Step {
     BoardRemove { ids: Vec<String> },
     /// Back to an earlier version, as a new one: how undoing works.
     Restore { version: String },
+    /// A name on a version, to find it again.
+    Tag { name: String, version: String },
+    /// Two people changed the same thing: keep what is here, or take the other one.
+    Resolve { item: Uuid, theirs: bool },
 }
 
 /// The vault on screen, one at a time, and the account that signs what is changed.
@@ -362,6 +366,22 @@ impl Session {
         self.with(|v| state(v, inv, someone))
     }
 
+    /// Every version, the newest first, each with the four characters of the key that signed it.
+    pub fn history(&self, inv: Uuid) -> R<Value> {
+        self.with(|v| Ok(v.history(inv)?.iter().map(told).collect()))
+    }
+
+    /// What changed since a version.
+    pub fn diff(&self, inv: Uuid, from: &str) -> R<Value> {
+        let from = version(from)?;
+        self.with(|v| Ok(json!(v.diff(inv, from, None)?)))
+    }
+
+    /// The versions where a card changed, with the title it had then; none: it was not there.
+    pub fn item_history(&self, inv: Uuid, item: Uuid) -> R<Value> {
+        self.with(|v| Ok(v.item_history(inv, item)?.iter().map(|(x, i)| json!({ "version": told(x), "title": i.as_ref().map(|i| &i.title) })).collect()))
+    }
+
     /// Does the steps, saves, and gives the project as it is now. When one fails, those before it are
     /// kept: `failed` says why, and `unsaved` whether the file is behind the screen.
     pub fn change(&self, inv: Uuid, steps: Vec<Step>) -> R<Value> {
@@ -534,6 +554,16 @@ fn list(v: &mut Vault) -> Value {
     json!({ "name": v.name(), "encrypted": !v.is_plain(), "header": v.header_info(), "path": v.path(), "folder": folder(v.path()), "projects": projects })
 }
 
+fn version(id: &str) -> R<Id> {
+    id.parse().map_err(|_| Fail::new("invalid", "version illisible"))
+}
+
+fn told(x: &VersionInfo) -> Value {
+    let mut out = json!(x);
+    out["fingerprint"] = json!(x.signer.as_deref().map(fingerprint));
+    out
+}
+
 fn writable(v: &mut Vault, inv: Uuid) -> R<bool> {
     let m = v.members_view(inv)?;
     Ok(m.open || m.my_role.is_some_and(|r| r >= Role::Writer))
@@ -551,7 +581,14 @@ fn state(v: &mut Vault, inv: Uuid, someone: bool) -> R<Value> {
     }
     // the name and the key one has here, which are not those of other projects
     let me = if someone { Some(v.identity_for(inv)?) } else { None };
-    Ok(json!({ "tree": v.investigation(inv)?, "items": v.items(inv)?, "trash": v.trash(inv)?, "head": history.first().map(|h| h.id), "edits": edits, "me": me,
+    let tree = v.investigation(inv)?;
+    let mut conflicts = Vec::new();
+    for c in &tree.conflicts {
+        let (ours, theirs) = v.conflict_items(inv, c.item)?;
+        conflicts.push(json!({ "item": c.item, "fields": c.fields, "author": c.theirs_author, "ours": ours, "theirs": theirs }));
+    }
+    let tags = v.investigations().into_iter().find(|i| i.uuid == inv).map(|i| i.tags);
+    Ok(json!({ "tree": tree, "versions": history.len(), "tags": tags, "conflicts": conflicts, "items": v.items(inv)?, "trash": v.trash(inv)?, "head": history.first().map(|h| h.id), "edits": edits, "me": me,
         "writable": !someone || writable(v, inv)? }))
 }
 
@@ -605,8 +642,18 @@ fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
         Step::BoardPut { elements } => v.board_put(inv, elements)?,
         Step::BoardRemove { ids } => v.board_remove(inv, &ids)?,
         Step::Restore { version } => {
-            v.restore(inv, version.parse().map_err(|_| Fail::new("invalid", "version illisible"))?)?;
+            v.restore(inv, self::version(&version)?)?;
         }
+        Step::Tag { name, version } => {
+            let (name, id) = (name.trim(), self::version(&version)?);
+            if name.is_empty() {
+                return Err(Error::Invalid("nom vide".into()).into());
+            }
+            // only a version of this project
+            v.tree_at(inv, id)?;
+            v.tag(inv, name, Some(id))?;
+        }
+        Step::Resolve { item, theirs } => v.resolve_conflict(inv, item, theirs)?,
     }
     Ok(())
 }
