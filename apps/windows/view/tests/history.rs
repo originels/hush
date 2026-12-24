@@ -106,3 +106,37 @@ fn a_name_for_one_project_only() {
     assert_eq!(o.s.history(p).unwrap()[0]["author"], "loutre");
     assert_eq!(o.s.set_name_here(p, "").unwrap()["name"], "renard");
 }
+
+#[test]
+fn a_value_says_what_it_was_before() {
+    let o = mine();
+    let (p, note) = (o.demo.project, o.demo.note);
+    let set = |v: &str| o.change(json!([{ "op": "update", "item": note, "patch": { "fields": [{ "name": "Ville", "value": v }] } }]));
+    let before = |n: Option<&str>| o.s.value_history(p, note, n.map(Into::into)).unwrap();
+    assert_eq!(before(Some("Ville")), Value::Null);
+    set("Lyon");
+    assert_eq!((&before(Some("Ville"))["before"], &before(Some("Ville"))["author"]), (&Value::Null, &json!("renard")));
+    set("Paris");
+    // another change of the card since then is not one of this value
+    o.change(json!([{ "op": "update", "item": note, "patch": { "title": "changé" } }]));
+    let last = before(Some("Ville"));
+    assert_eq!((&last["before"], last["fingerprint"].as_str().unwrap().len()), (&json!("Lyon"), 4));
+    assert_eq!(before(None), Value::Null);
+    o.change(json!([{ "op": "update", "item": note, "patch": { "url": "https://a.example" } }]));
+    o.change(json!([{ "op": "update", "item": note, "patch": { "url": null } }]));
+    assert_eq!(before(None)["before"], json!("https://a.example"));
+}
+
+/// A drawing is one element of the board: put, changed and taken off, and undone like the rest.
+#[test]
+fn drawings_are_kept_changed_and_removed() {
+    let o = mine();
+    let mark = |x: f64| json!({ "id": "m1", "type": "ink", "x": x, "y": 2.5, "w": 10.0, "h": 4.0, "points": [[0.0, 0.0], [10.0, 4.0]], "z": 5.0 });
+    let out = o.change(json!([{ "op": "board_put", "elements": [mark(1.0)] }]));
+    let first = out["head"].clone();
+    assert_eq!(out["tree"]["board"]["m1"], mark(1.0));
+    let out = o.change(json!([{ "op": "board_put", "elements": [mark(9.0)] }]));
+    assert_eq!(out["tree"]["board"]["m1"]["x"], json!(9.0));
+    assert!(o.change(json!([{ "op": "board_remove", "ids": ["m1"] }]))["tree"]["board"]["m1"].is_null());
+    assert_eq!(o.change(json!([{ "op": "restore", "version": first }]))["tree"]["board"]["m1"], mark(1.0));
+}

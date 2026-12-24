@@ -103,6 +103,7 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "history" => s.history(id("inv"))?,
         "diff" => s.diff(id("inv"), &text("from").unwrap_or_default())?,
         "item_history" => s.item_history(id("inv"), id("item"))?,
+        "value_history" => s.value_history(id("inv"), id("item"), text("name"))?,
         "picture" => return Ok((s.picture(id("inv"), id("item"))?, "application/octet-stream")),
         _ => {
             s.close();

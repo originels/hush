@@ -161,6 +161,8 @@ const SETTINGS = ["picture", "size", "faces", "flags", "report"];
 /** The settings of a card on the graph, by the name the file gives them. */
 const markOf = (type, u) => tree.ids.get(type + u) ?? `${type}-${u}`;
 const DRAWN = ["ink", "marker", "label", "sticky", "area", "box", "oval"];
+/** Under the cards. */
+const BEHIND = ["area", "box", "oval"];
 const LEAST = { w: 170, h: 73 };
 function read(tree) {
   const t = { links: tree.links ?? [], layout: new Map(Object.entries(tree.layout ?? {})), sizes: new Map(), faces: new Map(), flags: new Map(), marks: [], pictures: new Map(), ids: new Map(), report: null };
@@ -289,9 +291,9 @@ function summary(i) {
 /** The lines of an entity's card: key facts first, without what is hidden. */
 function rows(i, faces) {
   const list = (i.fields ?? []).filter(f => f.value);
-  const out = list.map(f => { const face = faces[f.name] ?? {}, label = face.name ?? fieldName(f.name, list); return { label, value: short(f.value, label), face, icon: fieldIcon(f.name, f.value) }; });
+  const out = list.map(f => { const face = faces[f.name] ?? {}, label = face.name ?? fieldName(f.name, list); return { name: f.name, label, value: short(f.value, label), face, icon: fieldIcon(f.name, f.value), url: face.masked ? null : webOf(f) }; });
   const c = caption(i);
-  if (c) out.splice(Math.min(i.file ? out.length : i.url_at ?? out.length, out.length), 0, { label: faces[""]?.name ?? tr("Lien"), value: i.url ? short(i.url, "") : c, face: faces[""] ?? {}, icon: "link" });
+  if (c) out.splice(Math.min(i.file ? out.length : i.url_at ?? out.length, out.length), 0, { label: faces[""]?.name ?? tr("Lien"), value: i.url ? short(i.url, "") : c, face: faces[""] ?? {}, icon: "link", name: i.url ? "" : null, url: i.url && !faces[""]?.masked ? web(i.url, true) : null });
   const seen = out.filter(r => !r.face.hidden);
   return [...seen.filter(r => r.face.key), ...seen.filter(r => !r.face.key)];
 }
@@ -314,15 +316,18 @@ function card(i) {
   title.dir = "auto";
   let e;
   if (i.kind === "entity") {
+    const unseen = Object.values(faces).filter(f => f.hidden).length;
     const lines = rows(i, faces).map(r => {
-      const v = el("span", "value " + (["badge", "large", "code"].includes(r.face.style) ? r.face.style : ""), r.face.masked ? "••••••••" : r.value);
+      const v = el("span", "value " + (["badge", "large", "code"].includes(r.face.style) ? r.face.style : ""), r.face.masked ? "••••••••" : r.value), part = r.face.style === "bar" && !r.face.masked ? partOf(r.value) : null;
+      if (r.name !== null) { v.dataset.value = r.name; if (writable) v.title = tr("Clique pour modifier"); }
+      if (part !== null) { const full = el("i", ""); full.style.width = part * 100 + "%"; v.prepend(el("i", "gauge", full)); }
       if (FACES[r.face.color]) { v.style.setProperty("--own", FACES[r.face.color]); v.style.color = FACES[r.face.color]; }
-      return el("div", r.face.style === "large" ? "line large" : "line", r.face.key ? el("span", "star", "★") : icon(r.icon, 9), el("span", "label", r.label), v);
+      return el("div", r.face.style === "large" ? "line large" : "line", r.face.key ? el("span", "star", "★") : icon(r.icon, 9), el("span", "label", r.label), v, r.url ? leads(r.url) : "");
     });
     e = el("button", "card entity",
       el("span", "head", round(i, 12), el("span", "words", title, el("small", "", typeName(i))), ...extra.slice(0, 2)),
       el("div", "lines", ...lines, words ? el("div", "words-of", words) : ""),
-      el("div", "foot", el("span", "", tr("Personnalisé")), edits[i.uuid] ? el("span", "", tr("Modifié · %lld", edits[i.uuid])) : "", el("span", "gap"), away ? el("span", "away", icon("eyeoff", 9), String(away)) : ""));
+      el("div", "foot", el("span", "", tr("Personnalisé")), edits[i.uuid] ? el("span", "", tr("Modifié · %lld", edits[i.uuid])) : "", unseen ? unveil(unseen) : "", el("span", "gap"), away ? el("span", "away", icon("eyeoff", 9), String(away)) : ""));
   } else if (i.kind === "folder" || i.file) {
     const face = el("div", "face", icon(symbol(i), 34)), files = i.kind === "folder" ? held(i.uuid) : [];
     const about = i.kind === "folder" ? (files.length ? `${tr("%lld fichiers", files.length)} · ${size(files.reduce((n, x) => n + x.file.size, 0))}` : tr("Aucun fichier")) : caption(i);
@@ -402,9 +407,8 @@ function paint(d) {
   const focused = document.activeElement?.closest?.(".card")?.dataset.id;
   $("cards").replaceChildren(...cards.map(card));
   if (focused) cardOf(focused)?.focus();
-  const behind = m => ["area", "box", "oval"].includes(m.type);
-  $("behind").replaceChildren(...tree.marks.filter(behind).map(mark));
-  $("front").replaceChildren(...tree.marks.filter(m => !behind(m)).map(mark));
+  $("behind").replaceChildren(...tree.marks.filter(m => BEHIND.includes(m.type)).map(mark));
+  $("front").replaceChildren(...tree.marks.filter(m => !BEHIND.includes(m.type)).map(mark));
   $("empty").textContent = writable ? tr("Double-clique n'importe où pour ajouter une carte.") : tr("Vide pour l'instant");
   $("empty").hidden = cards.length + tree.marks.length > 0;
   if (arrow && !tree.links.some(l => same(l, arrow))) arrow = null;
@@ -433,14 +437,17 @@ function smooth(pts) {
   for (let i = 1; i < pts.length - 1; i++) d += `Q${pts[i]} ${(pts[i][0] + pts[i + 1][0]) / 2},${(pts[i][1] + pts[i + 1][1]) / 2}`;
   return d + "L" + pts.at(-1);
 }
+const markTint = m => COLORS[m.color] ?? { sticky: COLORS.amber, marker: COLORS.amber, area: COLORS.grey }[m.type] ?? "#e1e3e6";
 function mark(m) {
   const stroke = m.type === "ink" || m.type === "marker", e = el("div", "mark " + m.type);
   e.dataset.id = m.id;
+  // it is being written: its own box is over it
+  if (scribe?.m.id === m.id) e.style.visibility = "hidden";
   Object.assign(e.style, { left: m.x + "px", top: m.y + "px", width: m.w + "px", height: m.h + "px" });
-  e.style.setProperty("--tint", COLORS[m.color] ?? { sticky: COLORS.amber, marker: COLORS.amber, area: COLORS.grey }[m.type] ?? "#e1e3e6");
+  e.style.setProperty("--tint", markTint(m));
   if (stroke) {
     const pts = (m.points ?? []).filter(p => p.length === 2 && p.every(Number.isFinite)), s = svg("svg", { width: m.w, height: m.h });
-    if (pts.length) s.append(svg("path", { d: smooth(pts), "stroke-width": m.type === "ink" ? 2.4 : 18, "stroke-opacity": m.type === "ink" ? 1 : 0.38 }));
+    if (pts.length) s.append(svg("path", { d: smooth(pts), "stroke-width": m.type === "ink" ? 2.4 : 18, "stroke-opacity": m.type === "ink" ? 1 : 0.38 }), svg("path", { d: smooth(pts), class: "touch" }));
     e.append(s);
   } else {
     e.textContent = m.text || (m.type === "area" ? tr("Cadre") : "");
@@ -522,6 +529,7 @@ function view() {
   // the links keep their thickness on screen
   if (drawn !== zoom) { drawn = zoom; drawLinks(); } else drawMap();
   world.style.setProperty("--k", 1 / zoom);
+  placeValue();
 }
 function setZoom(z, x = board.clientWidth / 2, y = board.clientHeight / 2) {
   const n = Math.min(2.5, Math.max(0.3, z));
@@ -555,6 +563,7 @@ function select(u, link = null, keep = false) {
     c.classList.toggle("dim", !!focusOn && !near.has(id));
   }
   for (const m of world.querySelectorAll(".mark")) m.classList.toggle("on", pickedMarks.has(m.dataset.id));
+  world.classList.toggle("alone", !!focusOn);
   drawLinks();
   selectedNow();
 }

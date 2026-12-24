@@ -88,6 +88,10 @@ const ICONS = {
   "rows": "M4 5h16v6H4zM4 14h16v6H4z", "spread": "M4 9V4h5M4 4l6 6M20 15v5h-5M20 20l-6-6", "original": "M4 4h16v16H4zM15 9l-6 6M9 10v5h5", "report": "M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6",
   "right": "M5 12h14M13 6l6 6-6 6", "left": "M19 12H5M11 6l-6 6 6 6", "exit": "M10 4H4v16h6M9 12h12M17 8l4 4-4 4", "focus": "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
   "sidebar": "M3 5h18v14H3zM15 5v14", "tree": "M9 4h6v4H9zM3 16h6v4H3zM15 16h6v4h-6zM12 8v4M6 16v-4h12v4", "folder.plus": "M3 6h6l2 2.500h10V19H3zM12 11v5M9.500 13.500h5",
+  // what is drawn on the graph, and how a value looks
+  "pen": "M5 16l1-4 9-9 3 3-9 9zM11 20h9", "letter": "M5 7.500V4h14v3.500M12 4v16M9 20h6", "note": "M20 14V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8zM14 20v-6h6", "frame": "M8 3v18M16 3v18M3 8h18M3 16h18",
+  "square": "M4 4h16v16H4z", "oval": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "marker": "M9 14l8-11 4 3-8 11zM9 14l-3 4 2 2h3l2-3M3 21h5", "star": "M12 3l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L12 17.200l-5.600 3.100 1.200-6.300L3 9.600l6.300-.800z",
+  "mask": "M4 5c5 2 11 2 16 0v7c0 4-3.500 7.500-8 9-4.500-1.500-8-5-8-9zM8 10.500h2.500M13.500 10.500H16M9 15c2 1.500 4 1.500 6 0",
   // four circles joined by a line, as on the Mac
   "nodes": "M15 4.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM6 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM24 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM15 19.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9.900 6.600l-4.800 3.300M6 12h12M18.900 14.100l-4.800 3.300",
 };

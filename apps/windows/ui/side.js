@@ -14,6 +14,8 @@ function turn(p) {
   page = p;
   closeMenu();
   closeQuick();
+  closeValue();
+  doneWriting();
   closePicker();
   if (p === "files") { closeFind(); closeDetails(); }
   $("files").hidden = p !== "files";

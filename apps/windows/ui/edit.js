@@ -187,13 +187,14 @@ addEventListener("pointerdown", e => { if (!e.target.closest("#menu")) closeMenu
 addEventListener("blur", closeMenu);
 
 /** The six colours of a card. The same one again: back to the card's own. */
-function swatches(i) {
+const swatches = i => paints(i.color, color => change([{ op: "update", item: i.uuid, patch: { color } }]));
+function paints(now, take) {
   return el("div", "colors", ...Object.entries({ blue: tr("Bleu"), violet: tr("Violet"), green: tr("Vert"), amber: tr("Ambre"), red: tr("Rouge"), grey: tr("Gris") }).map(([c, name]) => {
-    const b = el("button", i.color === c ? "on" : "");
+    const b = el("button", now === c ? "on" : "");
     b.style.setProperty("--own", COLORS[c]);
     b.title = name;
     b.setAttribute("aria-label", name);
-    b.onclick = () => { closeMenu(); change([{ op: "update", item: i.uuid, patch: { color: i.color === c ? null : c } }]); };
+    b.onclick = () => { closeMenu(); take(now === c ? null : c); };
     return b;
   }));
 }
@@ -208,6 +209,8 @@ async function toTrash(u) {
 /** A place near the middle of what is seen, where no card is. */
 function free(w = 230, h = 130) {
   const c = world_(board.clientWidth / 2, board.clientHeight / 2), boxes = cards.map(k => ({ ...place.get(k.uuid), ...cardSize(k, tree) }));
+  // what is drawn over the cards would hide a new one
+  for (const m of tree.marks) if (!BEHIND.includes(m.type)) boxes.push({ x: m.x + m.w / 2, y: m.y + m.h / 2, w: m.w, h: m.h });
   const clear = p => boxes.every(b => Math.abs(b.x - p.x) > (b.w + w) / 2 || Math.abs(b.y - p.y) > (b.h + h) / 2);
   for (let r = 0; r < 40; r++) for (let a = 0; a < Math.max(1, r * 6); a++) {
     const t = a / Math.max(1, r * 6) * 2 * Math.PI, p = { x: c.x + Math.cos(t) * r * 90, y: c.y + Math.sin(t) * r * 60 };

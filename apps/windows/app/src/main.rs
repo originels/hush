@@ -80,6 +80,11 @@ fn item_history(session: State<'_, Session>, inv: Uuid, item: Uuid) -> Result<Va
 }
 
 #[tauri::command(async)]
+fn value_history(session: State<'_, Session>, inv: Uuid, item: Uuid, name: Option<String>) -> Result<Value, Fail> {
+    session.value_history(inv, item, name)
+}
+
+#[tauri::command(async)]
 fn picture(session: State<'_, Session>, inv: Uuid, item: Uuid) -> Result<Response, Fail> {
     session.picture(inv, item).map(Response::new)
 }
@@ -233,7 +238,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Session::new(Device::standard().expect("no folder for this user")))
         .invoke_handler(tauri::generate_handler![
-            pick, pick_files, place, given, info, open, project, history, diff, item_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
+            pick, pick_files, place, given, info, open, project, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
             rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, unsaved, close, frame::frame, frame::maximize_at
         ])
         .setup(|app| Ok(frame::open(app)?))

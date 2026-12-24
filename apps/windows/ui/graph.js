@@ -10,6 +10,8 @@ const inside = e => { const r = board.getBoundingClientRect(); return world_(e.c
 function use(t) {
   using = t;
   stopLinking();
+  closeValue();
+  adding.classList.toggle("on", MORE.some(m => m[0] === t));
   for (const b of $("tools").children) if (b.dataset.tool) { b.classList.toggle("on", b.dataset.tool === t); b.setAttribute("aria-pressed", b.dataset.tool === t); }
   board.dataset.tool = t;
 }
@@ -19,20 +21,29 @@ function pull(a, p) {
   e.style.strokeWidth = 1.8 / zoom;
 }
 board.addEventListener("pointerdown", e => {
-  if (e.button > 1 || e.target.closest(".rename, #grip")) return;
+  if (e.button > 1 || e.target.closest(".rename, .writing, #grip")) return;
   closeQuick();
+  closeValue();
   const card = e.target.closest(".card")?.dataset.id ?? null, n = e.target.closest("[data-link]")?.dataset.link, left = e.button === 0;
   if (from && left) { e.preventDefault(); if (card) link(from, card); else stopLinking(); return; }
-  let way = "view";
+  if (left && writable && DRAWS.includes(using)) {
+    const p = inside(e);
+    grab = { way: "draw", x: e.clientX, y: e.clientY, at: p, points: [[p.x, p.y]] };
+    sketch(p);
+    return board.setPointerCapture(e.pointerId);
+  }
+  const m = left && writable ? markAt(e.clientX, e.clientY) : null;
+  let way = m ? "group" : "view";
   if (left && card && using !== "hand") {
     if (writable && (e.altKey || using === "arrow")) way = "pull";
     else if (picked.has(card) && writable) way = "group";
     else if (free_(card)) way = "card";
   }
-  grab = { x: e.clientX, y: e.clientY, pan, card, link: n === undefined ? null : tree.links[n], moved: false, way, shift: e.shiftKey, at: card && { ...place.get(card) } };
+  grab = { x: e.clientX, y: e.clientY, pan, card, link: n === undefined ? null : tree.links[n], moved: false, way, mark: m, value: e.target.closest("[data-value]")?.dataset.value, go: e.target.closest("[data-open]")?.dataset.open, unveil: e.target.closest(".unveil"), shift: e.shiftKey, at: card && { ...place.get(card) } };
   if (way === "group") {
-    grab.cards = [...picked].filter(free_).map(u => [u, { ...place.get(u) }]);
-    grab.marks = tree.marks.filter(m => pickedMarks.has(m.id));
+    const [us, marks] = m && !pickedMarks.has(m.id) ? along(m) : [[...picked], tree.marks.filter(o => pickedMarks.has(o.id))];
+    grab.cards = us.filter(free_).map(u => [u, { ...place.get(u) }]);
+    grab.marks = marks;
   }
   board.setPointerCapture(e.pointerId);
 });
@@ -45,6 +56,7 @@ function put(u, p) {
 board.addEventListener("pointermove", e => {
   if (from) return pull(from, inside(e));
   if (!grab) return;
+  if (grab.way === "draw") return sketching(e);
   const dx = e.clientX - grab.x, dy = e.clientY - grab.y;
   if (!grab.moved && Math.hypot(dx, dy) < 4) return;
   grab.moved = true;
@@ -58,7 +70,7 @@ board.addEventListener("pointermove", e => {
   if (grab.way === "card") put(grab.card, go(grab.at));
   else {
     for (const [u, p] of grab.cards) put(u, go(p));
-    for (const m of grab.marks) { const d = world.querySelector(`.mark[data-id="${CSS.escape(m.id)}"]`), p = go(m); if (d) Object.assign(d.style, { left: p.x + "px", top: p.y + "px" }); }
+    for (const m of grab.marks) { const d = markOn(m.id), p = go(m); if (d) Object.assign(d.style, { left: p.x + "px", top: p.y + "px" }); }
   }
   frame ||= requestAnimationFrame(() => { frame = 0; if (current) { drawLinks(); placeGrip(); } });
 });
@@ -66,8 +78,13 @@ board.addEventListener("pointerup", e => {
   const g = grab;
   if (!g) return;
   grab = null;
+  if (g.way === "draw") return drew(g, inside(e));
   if (!g.moved) {
-    if (g.card && g.shift) toggle(g.card);
+    if (g.mark) pick(g.shift ? picked : [], g.shift ? pickedMarks.has(g.mark.id) ? [...pickedMarks].filter(x => x !== g.mark.id) : [...pickedMarks, g.mark.id] : [g.mark.id]);
+    else if (g.go) visit(g.go);
+    else if (g.unveil && writable) unhide(g.card);
+    else if (g.value !== undefined && writable && using === "select" && !g.shift) { select(g.card); openValue(g.card, g.value); }
+    else if (g.card && g.shift) toggle(g.card);
     else if (using === "hand") return;
     else if (g.link) select(null, g.link);
     else select(g.card);
@@ -93,13 +110,16 @@ board.addEventListener("lostpointercapture", () => {
   grab = null;
   board.classList.remove("moving");
   $("pulled").removeAttribute("d");
+  $("sketch").removeAttribute("d");
   if (g?.way === "card") put(g.card, g.at);
   if (g?.way === "group") { for (const [u, p] of g.cards) put(u, p); refresh(current); }
   if (g) drawLinks();
   if (late && !waiting) { const d = late; late = null; paint(d); }
 });
 board.addEventListener("dblclick", e => {
-  if (e.target.closest(".rename, #grip") || using === "hand") return;
+  if (e.target.closest(".rename, .writing, #grip, [data-value], [data-open]") || using === "hand" || DRAWS.includes(using)) return;
+  const m = writable && markAt(e.clientX, e.clientY);
+  if (m) return void (hasWords(m) && writeMark(m));
   const u = cardAt(e.clientX, e.clientY), n = e.target.closest("[data-link]")?.dataset.link;
   if (u) openCard(u); else if (n !== undefined) arrowSheet(tree.links[n]); else if (writable) quickAdd(e.clientX, e.clientY);
 });
@@ -163,9 +183,15 @@ function resize(u, size) {
   return change([size ? { op: "board_put", elements: [setting("size", u, now)] } : { op: "board_remove", ids: [markOf("size", u)] }, { op: "move", item: u, x: p.x + (now.w - old.w) / 2, y: p.y + (now.h - old.h) / 2 }]);
 }
 const grip = $("grip");
-grip.title = tr("Glisse pour agrandir la carte, double-clic pour sa taille d'origine");
 let pulling = null;
 function placeGrip() {
+  const m = oneMark();
+  grip.title = m ? "" : tr("Glisse pour agrandir la carte, double-clic pour sa taille d'origine");
+  if (m) {
+    grip.hidden = !hasWords(m) || m.type === "label";
+    const s = pulling?.now ?? m;
+    return void Object.assign(grip.style, { left: m.x + s.w + "px", top: m.y + s.h + "px" });
+  }
   const on = selected && place.has(selected) && free_(selected) && !tree.pictures.has(selected);
   grip.hidden = !on;
   if (!on) return;
@@ -175,11 +201,19 @@ function placeGrip() {
 grip.onpointerdown = e => {
   e.stopPropagation();
   grip.setPointerCapture(e.pointerId);
+  const m = oneMark();
+  if (m) { pulling = { m, from: [e.clientX, e.clientY], now: null }; return; }
   const s = cardSize(byId(selected), tree), p = place.get(selected);
   pulling = { u: selected, s, x: p.x - s.w / 2, y: p.y - s.h / 2, from: [e.clientX, e.clientY], now: null };
 };
 grip.onpointermove = e => {
   if (!pulling) return;
+  if (pulling.m) {
+    const { m, from: [x, y] } = pulling;
+    pulling.now = { w: Math.max(80, m.w + (e.clientX - x) / zoom), h: Math.max(50, m.h + (e.clientY - y) / zoom) };
+    Object.assign(markOn(m.id)?.style ?? {}, { width: pulling.now.w + "px", height: pulling.now.h + "px" });
+    return placeGrip();
+  }
   const { u, s, x, y } = pulling, now = { w: Math.max(LEAST.w, s.w + (e.clientX - pulling.from[0]) / zoom), h: Math.max(LEAST.h, s.h + (e.clientY - pulling.from[1]) / zoom) };
   pulling.now = now;
   const p = { x: x + now.w / 2, y: y + now.h / 2 };
@@ -193,10 +227,11 @@ grip.onlostpointercapture = () => {
   const g = pulling;
   pulling = null;
   if (!g?.now) return;
+  if (g.m) return void putMarks([{ ...g.m, w: Math.round(g.now.w), h: Math.round(g.now.h) }]);
   const p = place.get(g.u);
   change([{ op: "board_put", elements: [setting("size", g.u, { w: Math.round(g.now.w), h: Math.round(g.now.h) })] }, { op: "move", item: g.u, x: p.x, y: p.y }]);
 };
-grip.ondblclick = e => { e.stopPropagation(); if (tree.sizes.has(selected)) resize(selected, null); };
+grip.ondblclick = e => { e.stopPropagation(); if (selected && tree.sizes.has(selected)) resize(selected, null); };
 
 /** The name, written on the card itself. */
 function rename_(i) {
@@ -291,7 +326,7 @@ function boardMenu(x, y, at) {
     ["fit", tr("Tout voir"), fit, { key: "0" }], ["map", $("map").hidden ? tr("Afficher la mini-carte") : tr("Cacher la mini-carte"), turnMap]];
   if (!writable) return menu(x, y, [find, see], [tr("Graphe")]);
   menu(x, y, [
-    [["nodes", tr("Nœud personnalisé"), () => editCard(null, "entity", at)], ["photo", tr("Image"), () => pickFiles(at, true)]], find,
+    [["note", tr("Pense-bête"), () => writeMark(fresh("sticky", at.x, at.y, 180, 130))], ["letter", tr("Texte"), () => writeMark(fresh("label", at.x, at.y - 11, 24, 22))], ["nodes", tr("Nœud personnalisé"), () => editCard(null, "entity", at)], ["photo", tr("Image"), () => pickFiles(at, true)]], find,
     [...see, ["spread", tr("Écarter les cartes"), () => settleCards(new Map(place), 16, false), { off: few }]],
     [["wand", tr("Ranger"), arrange, { off: few }], ...[["grid", tr("Grille"), "grid"], ["rows", tr("Rangées serrées"), "rows"], ["tree", tr("Hiérarchie verticale"), "down"], ["tree", tr("Hiérarchie horizontale"), "across"], ["network", tr("Arbre en cercle"), "radial"]].map(([s, t, l]) => [s, t, () => lay(l), { off: few }])],
     [["trash", tr("Vider le graphe"), empty, { danger: true, off: !cards.length && !tree.marks.length }]],
@@ -315,12 +350,14 @@ function unfocus() {
   return true;
 }
 board.addEventListener("contextmenu", e => {
-  if (e.target.closest(".rename")) return;
+  if (e.target.closest(".rename, .writing")) return;
   stopLinking();
   closeQuick();
+  closeValue();
   const u = e.target.closest(".card")?.dataset.id, n = e.target.closest("[data-link]")?.dataset.link;
   // with the keyboard, the menu key gives no place
-  const r = (e.target === board && selected ? cardOf(selected) ?? board : e.target).getBoundingClientRect(), x = e.clientX || r.left + 20, y = e.clientY || r.top + 20;
+  const r = (e.target === board && selected ? cardOf(selected) ?? board : e.target).getBoundingClientRect(), x = e.clientX || r.left + 20, y = e.clientY || r.top + 20, m = writable && e.clientX ? markAt(e.clientX, e.clientY) : null;
+  if (m) return markMenu(m, x, y);
   if (u) { select(u); cardMenu(byId(u), x, y); } else if (n !== undefined) {
     const l = tree.links[n];
     select(null, l);
@@ -737,13 +774,15 @@ function turnMap() {
 }
 
 // ── The bars ──
-for (const [t, symbol, help, key] of [["select", "cursorarrow", tr("Sélectionner"), "V"], ["hand", "hand", tr("Déplacer la vue"), "H"], ["arrow", "upright", tr("Relier deux cartes"), "A"]]) {
+for (const [t, symbol, help, key] of [["select", "cursorarrow", tr("Sélectionner"), "V"], ["hand", "hand", tr("Déplacer la vue"), "H"], ["arrow", "upright", tr("Relier deux cartes"), "A"], ["pen", "pen", tr("Dessiner"), "P"], ["text", "letter", tr("Écrire un texte"), "T"], ["sticky", "note", tr("Poser un pense-bête"), "N"], ["area", "frame", tr("Tracer un cadre"), "F"]]) {
   const b = tool(symbol, `${help} — ${key}`, () => use(t), 16);
   b.dataset.tool = t;
   $("tools").append(b);
 }
+/** These three are in the + menu. */
+const MORE = [["box", "square", tr("Rectangle"), "R"], ["oval", "oval", tr("Ellipse"), "O"], ["marker", "marker", tr("Surligneur"), "S"]];
 const adding = tool("plus", tr("Ajouter au graphe"), () => {
-  const r = $("tools").getBoundingClientRect(), m = menu(0, r.bottom + 8, [[["nodes", tr("Nœud personnalisé"), () => editCard(null, "entity")], ["clip", tr("Pièce jointe"), pickAttached]]]);
+  const r = $("tools").getBoundingClientRect(), m = menu(0, r.bottom + 8, [[["nodes", tr("Nœud personnalisé"), () => editCard(null, "entity")], ["clip", tr("Pièce jointe"), pickAttached], ...MORE.map(([t, symbol, title, key]) => [symbol, title, () => use(t), { key }])]]);
   m.classList.add("narrow");
   m.style.left = r.left + r.width / 2 - m.offsetWidth / 2 + "px";
 }, 16);
@@ -761,7 +800,9 @@ use("select");
 /** After the project was drawn again: what is around the graph follows. */
 function around() {
   for (const b of $("tools").children) if (b.dataset.tool !== "select" && b.dataset.tool !== "hand") b.hidden = !writable;
-  if (!writable && using === "arrow") use("select");
+  if (!writable && using !== "hand" && using !== "select") use("select");
+  board.classList.toggle("free", writable);
+  followValue();
   drawSide();
   drawFiles();
   drawClash();
@@ -770,6 +811,8 @@ function forgetAround() {
   closeMenu();
   closePanel();
   closeQuick();
+  closeValue();
+  dropWriting();
   closePicker();
   closeFind();
   closeDetails(false);
@@ -781,7 +824,7 @@ function forgetAround() {
 function editing(e) {
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, graph = page === "graph";
   if (e.key === "Escape") {
-    if (closeMenu() || closePanel() || closePicker() || closeQuick() || stopLinking()) return true;
+    if (closeMenu() || closePanel() || closePicker() || closeQuick() || closeValue() || stopLinking()) return true;
     if (!graph) { turn("graph"); return true; }
     if (!$("find").hidden) { closeFind(); return true; }
     if (using !== "select") { use("select"); return true; }
@@ -799,7 +842,7 @@ function editing(e) {
   if (!ctrl && !e.altKey && graph) {
     if (k === "0") { fit(); return true; }
     if (k === "n" && (selected || picked.size)) { pickNeighbours(selected ?? [...picked][0]); return true; }
-    const t = { v: "select", h: "hand", a: writable && "arrow" }[k];
+    const t = { v: "select", h: "hand", ...writable && { a: "arrow", p: "pen", t: "text", n: "sticky", f: "area", r: "box", o: "oval", s: "marker" } }[k];
     if (t) { use(t); return true; }
   }
   if (!writable) return false;

@@ -382,6 +382,24 @@ impl Session {
         self.with(|v| Ok(v.item_history(inv, item)?.iter().map(|(x, i)| json!({ "version": told(x), "title": i.as_ref().map(|i| &i.title) })).collect()))
     }
 
+    /// The last change of one value of a card, or of its address when there is no name: what it was
+    /// before, who changed it and when. Null: it never changed.
+    pub fn value_history(&self, inv: Uuid, item: Uuid, name: Option<String>) -> R<Value> {
+        let value = |i: &Option<Item>| match &name {
+            None => i.as_ref()?.url.clone(),
+            Some(n) => i.as_ref()?.fields.iter().find(|f| f.name == *n).map(|f| f.value.clone()),
+        };
+        self.with(|v| {
+            let list = v.item_history(inv, item)?;
+            let last = list.windows(2).find(|w| value(&w[0].1) != value(&w[1].1));
+            Ok(last.map_or(Value::Null, |w| {
+                let mut out = told(&w[0].0);
+                out["before"] = json!(value(&w[1].1));
+                out
+            }))
+        })
+    }
+
     /// Does the steps, saves, and gives the project as it is now. When one fails, those before it are
     /// kept: `failed` says why, and `unsaved` whether the file is behind the screen.
     pub fn change(&self, inv: Uuid, steps: Vec<Step>) -> R<Value> {
