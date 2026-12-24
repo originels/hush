@@ -9,6 +9,8 @@ struct CardSheet: View {
     private let at: CGPoint?
     /// The card being changed, as it was when the window opened; none to add one.
     private let editing: Item?
+    /// The detail it opens on, ready to be written.
+    private var asking: String?
 
     @State private var value: String
     @State private var text: String
@@ -33,8 +35,9 @@ struct CardSheet: View {
         self.init(at: at, editing: nil)
     }
 
-    init(editing item: Item) {
+    init(editing item: Item, asking: String? = nil) {
         self.init(at: nil, editing: item)
+        self.asking = asking
     }
 
     private init(at: CGPoint?, editing item: Item?) {
@@ -117,7 +120,10 @@ struct CardSheet: View {
         }
         // changing a card: the system would select the title, and one key would erase it
         .background { if editing != nil { QuietFocus().frame(width: 0, height: 0) } }
-        .onAppear { focused = editing == nil }
+        .onAppear {
+            focused = editing == nil
+            if let asking { DispatchQueue.main.async { open(asking) } }
+        }
     }
 
     // MARK: Parts

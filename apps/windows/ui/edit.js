@@ -337,7 +337,7 @@ async function showSame(s) {
 }
 
 /** `i`: the card to change; none: a new one of this kind, at this place, reached from `from`. */
-function editCard(i, kind = i?.kind, at = null, from = null) {
+function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
   if (!i && !at) at = free();
   let type = i?.entity_type ?? "autre", drafts = [], n = 0;
   const draft = (name, value, key) => ({ id: ++n, name, value, key });
@@ -569,6 +569,7 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
   d.addEventListener("pointerdown", e => { if (!e.target.closest(".popup")) d.querySelector(".popup")?.remove(); });
   // changing a card: nothing is selected, one key must not erase the title
   if (!i) (kind === "link" ? address : title).focus(); else { title.focus(); title.setSelectionRange(title.value.length, title.value.length); }
+  if (asking) add(asking);
 }
 function remove(act, help) {
   const b = action("", "danger", act);

@@ -1038,5 +1038,26 @@
   "Aussi dans un autre projet": "另一个项目中也有",
   "Voir la carte": "查看卡片",
   "Ouvrir le projet": "打开项目",
-  "Ajouter quand même": "仍要添加"
+  "Ajouter quand même": "仍要添加",
+  "Frise": "时间线",
+  "Tout": "全部",
+  "Comptes": "账号",
+  "Personnes": "人物",
+  "Corriger": "更正",
+  "Aucune date": "没有日期",
+  "Ajouter une date": "添加日期",
+  "année seulement": "仅年份",
+  "écrit « %@ »": "写作“%@”",
+  "Choisis la carte à dater": "选择要添加日期的卡片",
+  "Choisis une carte, puis écris sa date": "选择一张卡片，然后写下日期",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "在卡片的详细信息中写下日期，例如出生或账号创建：它会自动排列在这里。",
+  "%lld dates": {
+    "other": "%lld 个日期"
+  },
+  "%lld dates, de %@ à %@": {
+    "other": "%lld 个日期，从 %@ 到 %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "other": "%lld 个日期无法识别"
+  }
 }

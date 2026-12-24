@@ -1059,5 +1059,29 @@
   "Aussi dans un autre projet": "Also in another project",
   "Voir la carte": "See the card",
   "Ouvrir le projet": "Open the project",
-  "Ajouter quand même": "Add anyway"
+  "Ajouter quand même": "Add anyway",
+  "Frise": "Timeline",
+  "Tout": "All",
+  "Comptes": "Accounts",
+  "Personnes": "People",
+  "Corriger": "Fix",
+  "Aucune date": "No dates",
+  "Ajouter une date": "Add a date",
+  "année seulement": "year only",
+  "écrit « %@ »": "written “%@”",
+  "Choisis la carte à dater": "Choose the card to date",
+  "Choisis une carte, puis écris sa date": "Choose a card, then write its date",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "Write a date in the details of a card, such as a birth or the creation of an account: it takes its place here by itself.",
+  "%lld dates": {
+    "one": "%lld date",
+    "other": "%lld dates"
+  },
+  "%lld dates, de %@ à %@": {
+    "one": "%lld date, from %@ to %@",
+    "other": "%lld dates, from %@ to %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "one": "%lld date was not understood",
+    "other": "%lld dates were not understood"
+  }
 }

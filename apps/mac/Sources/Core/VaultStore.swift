@@ -6,6 +6,7 @@ enum Page: Hashable {
     case home
     case investigation(UUID)
     case files
+    case timeline
 }
 
 /// The open vault and what the window shows. Every write goes through the core and is saved at once.
@@ -87,12 +88,12 @@ final class VaultStore: ObservableObject {
 
     init() { loadAccount() }
 
-    /// The investigation that writes go to: the open one, also on its Files page.
+    /// The investigation that writes go to: the open one, also on its other pages.
     var currentInvestigation: UUID? {
         switch page {
         case .home: nil
         case .investigation(let u): u
-        case .files: current?.tree.uuid
+        case .files, .timeline: current?.tree.uuid
         }
     }
 
@@ -419,9 +420,22 @@ final class VaultStore: ObservableObject {
         return (try? await h.getInBackground("same", ["inv": inv, "values": values.map { ["value": $0.value, "sure": $0.sure] as [String: Any] }, "except": except])) ?? []
     }
 
+    /// The dates of the project, the oldest first, then those that were not understood.
+    func timeline() async -> [CardDate] {
+        guard let h = handle, let inv = currentInvestigation else { return [] }
+        do {
+            return try await h.getInBackground("timeline", CardDate.reading.merging(["inv": inv]) { $1 })
+        } catch is CancellationError {
+            return []
+        } catch {
+            self.error = error.localizedDescription
+            return []
+        }
+    }
+
     /// Goes to a card found elsewhere: its project first, then its place on the graph.
     func show(_ s: SameCard) {
-        if s.project != currentInvestigation { open(s.project) }
+        if s.project != currentInvestigation || !onBoard { open(s.project) }
         toShow = s.item
     }
 

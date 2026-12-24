@@ -1,26 +1,98 @@
 {
-  "%@ · %lld personnes · jusqu'au %@": {"one": "%@ · %lld personne · jusqu'au %@", "other": "%@ · %lld personnes · jusqu'au %@"},
-  "%@ · %lld/%lld utilisés · %@": {"one": "%@ · %lld/%lld utilisé · %@", "other": "%@ · %lld/%lld utilisés · %@"},
-  "%lld ajoutés": {"one": "%lld ajouté", "other": "%lld ajoutés"},
-  "%lld ans": {"one": "%lld an", "other": "%lld ans"},
+  "%@ · %lld personnes · jusqu'au %@": {
+    "one": "%@ · %lld personne · jusqu'au %@",
+    "other": "%@ · %lld personnes · jusqu'au %@"
+  },
+  "%@ · %lld/%lld utilisés · %@": {
+    "one": "%@ · %lld/%lld utilisé · %@",
+    "other": "%@ · %lld/%lld utilisés · %@"
+  },
+  "%lld ajoutés": {
+    "one": "%lld ajouté",
+    "other": "%lld ajoutés"
+  },
+  "%lld ans": {
+    "one": "%lld an",
+    "other": "%lld ans"
+  },
   "%lld projets.": {
     "one": "%lld projet.",
     "other": "%lld projets."
   },
-  "%lld pages": {"one": "%lld page", "other": "%lld pages"},
-  "%lld fichiers": {"one": "%lld fichier", "other": "%lld fichiers"},
-  "%lld heures": {"one": "%lld heure", "other": "%lld heures"},
-  "%lld jours": {"one": "%lld jour", "other": "%lld jours"},
-  "%lld liens": {"one": "%lld lien", "other": "%lld liens"},
-  "%lld anciens membres": {"one": "%lld ancien membre", "other": "%lld anciens membres"},
-  "%lld liens terminés": {"one": "%lld lien terminé", "other": "%lld liens terminés"},
-  "%lld membres": {"one": "%lld membre", "other": "%lld membres"},
-  "%lld minutes": {"one": "%lld minute", "other": "%lld minutes"},
-  "%lld modifiés": {"one": "%lld modifié", "other": "%lld modifiés"},
-  "%lld personnes": {"one": "%lld personne", "other": "%lld personnes"},
-  "%lld versions": {"one": "%lld version", "other": "%lld versions"},
-  "%lld éléments": {"one": "%lld élément", "other": "%lld éléments"},
-  "%lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder.": {"one": "%lld élément modifié des deux côtés (toi et %@) : choisis quelle version garder.", "other": "%lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder."},
-  "Nouveau projet, %lld éléments": {"one": "Nouveau projet, %lld élément", "other": "Nouveau projet, %lld éléments"},
-  "désigne %@ comme successeur (%lld jours)": {"one": "désigne %@ comme successeur (%lld jour)", "other": "désigne %@ comme successeur (%lld jours)"}
+  "%lld pages": {
+    "one": "%lld page",
+    "other": "%lld pages"
+  },
+  "%lld fichiers": {
+    "one": "%lld fichier",
+    "other": "%lld fichiers"
+  },
+  "%lld heures": {
+    "one": "%lld heure",
+    "other": "%lld heures"
+  },
+  "%lld jours": {
+    "one": "%lld jour",
+    "other": "%lld jours"
+  },
+  "%lld liens": {
+    "one": "%lld lien",
+    "other": "%lld liens"
+  },
+  "%lld anciens membres": {
+    "one": "%lld ancien membre",
+    "other": "%lld anciens membres"
+  },
+  "%lld liens terminés": {
+    "one": "%lld lien terminé",
+    "other": "%lld liens terminés"
+  },
+  "%lld membres": {
+    "one": "%lld membre",
+    "other": "%lld membres"
+  },
+  "%lld minutes": {
+    "one": "%lld minute",
+    "other": "%lld minutes"
+  },
+  "%lld modifiés": {
+    "one": "%lld modifié",
+    "other": "%lld modifiés"
+  },
+  "%lld personnes": {
+    "one": "%lld personne",
+    "other": "%lld personnes"
+  },
+  "%lld versions": {
+    "one": "%lld version",
+    "other": "%lld versions"
+  },
+  "%lld éléments": {
+    "one": "%lld élément",
+    "other": "%lld éléments"
+  },
+  "%lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder.": {
+    "one": "%lld élément modifié des deux côtés (toi et %@) : choisis quelle version garder.",
+    "other": "%lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder."
+  },
+  "Nouveau projet, %lld éléments": {
+    "one": "Nouveau projet, %lld élément",
+    "other": "Nouveau projet, %lld éléments"
+  },
+  "désigne %@ comme successeur (%lld jours)": {
+    "one": "désigne %@ comme successeur (%lld jour)",
+    "other": "désigne %@ comme successeur (%lld jours)"
+  },
+  "%lld dates": {
+    "one": "%lld date",
+    "other": "%lld dates"
+  },
+  "%lld dates, de %@ à %@": {
+    "one": "%lld date, de %@ à %@",
+    "other": "%lld dates, de %@ à %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "one": "%lld date n'a pas été comprise",
+    "other": "%lld dates n'ont pas été comprises"
+  }
 }

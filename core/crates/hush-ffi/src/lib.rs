@@ -452,6 +452,11 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             let looked: Vec<hush_core::Looked> = serde_json::from_value(r.get("values").cloned().unwrap_or_default())?;
             serde_json::to_value(v.same(u(r, "inv")?, &looked, ou(r, "except")?)?)?
         }
+        // the dates of a project, the oldest first: { inv, month_first, other_calendar }
+        "timeline" => {
+            let how: hush_core::Reading = serde_json::from_value(r.clone())?;
+            serde_json::to_value(v.timeline(u(r, "inv")?, how)?)?
+        }
         "set_investigation" => {
             let status = match os(r, "status").as_deref() {
                 None => None,

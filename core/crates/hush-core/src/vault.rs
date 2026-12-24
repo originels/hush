@@ -32,12 +32,14 @@ mod same;
 mod share;
 mod sign;
 mod sync;
+mod timeline;
 pub use account::{AccountInfo, AccountKey, Device};
 pub use gov::{decision_id, replay, Claim, DecisionInfo, Gov, MemberInfo, MembersView, Pending, PendingInfo, SuccessorInfo, CLAIM_DELAY_DAYS};
 pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use manual::{Incoming, ManualStatus, Stage};
 pub use copy::CopyInfo;
 pub use same::{Looked, Same};
+pub use timeline::{Moment, Reading};
 pub use share::{normalize_code, Offer, OfferedCopy, Outcome, Pick, Received};
 pub use sign::{fingerprint, handle, long_fingerprint, onion_address, IdentityInfo, Trust};
 

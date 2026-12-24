@@ -811,6 +811,7 @@ function around() {
   followValue();
   drawSide();
   drawFiles();
+  drawDates();
   drawClash();
 }
 function forgetAround() {

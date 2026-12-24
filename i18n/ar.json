@@ -1157,5 +1157,41 @@
   "Aussi dans un autre projet": "موجود أيضًا في مشروع آخر",
   "Voir la carte": "عرض البطاقة",
   "Ouvrir le projet": "فتح المشروع",
-  "Ajouter quand même": "إضافة على أي حال"
+  "Ajouter quand même": "إضافة على أي حال",
+  "Frise": "الخط الزمني",
+  "Tout": "الكل",
+  "Comptes": "الحسابات",
+  "Personnes": "الأشخاص",
+  "Corriger": "تصحيح",
+  "Aucune date": "لا توجد تواريخ",
+  "Ajouter une date": "إضافة تاريخ",
+  "année seulement": "السنة فقط",
+  "écrit « %@ »": "مكتوب «%@»",
+  "Choisis la carte à dater": "اختر البطاقة لإضافة تاريخ",
+  "Choisis une carte, puis écris sa date": "اختر بطاقة ثم اكتب تاريخها",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "اكتب تاريخًا في تفاصيل بطاقة، مثل ميلاد أو إنشاء حساب: سيأخذ مكانه هنا تلقائيًا.",
+  "%lld dates": {
+    "zero": "%lld تواريخ",
+    "one": "%lld تاريخ",
+    "two": "%lld تاريخان",
+    "few": "%lld تواريخ",
+    "many": "%lld تاريخًا",
+    "other": "%lld تاريخ"
+  },
+  "%lld dates, de %@ à %@": {
+    "zero": "%lld تواريخ، من %@ إلى %@",
+    "one": "%lld تاريخ، من %@ إلى %@",
+    "two": "%lld تاريخان، من %@ إلى %@",
+    "few": "%lld تواريخ، من %@ إلى %@",
+    "many": "%lld تاريخًا، من %@ إلى %@",
+    "other": "%lld تاريخ، من %@ إلى %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "zero": "%lld تواريخ لم تُفهم",
+    "one": "%lld تاريخ لم يُفهم",
+    "two": "%lld تاريخان لم يُفهما",
+    "few": "%lld تواريخ لم تُفهم",
+    "many": "%lld تاريخًا لم يُفهم",
+    "other": "%lld تاريخ لم يُفهم"
+  }
 }

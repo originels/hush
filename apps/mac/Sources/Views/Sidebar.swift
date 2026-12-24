@@ -70,6 +70,7 @@ struct Sidebar: View {
                 if !store.onBoard, let inv = store.current?.tree.uuid { store.open(inv) }
             }
             SidebarRow(title: tr("Fichiers"), symbol: "folder", badge: store.items.filter { $0.file != nil }.count, open: open, selected: store.page == .files) { store.page = .files }
+            SidebarRow(title: tr("Frise"), symbol: "calendar", open: open, selected: store.page == .timeline) { store.page = .timeline }
             historyRow
             SidebarRow(title: tr("Corbeille"), symbol: "trash", badge: store.current?.trash.count ?? 0, open: open, lit: panel == .trash) { toggle(.trash) }
             SidebarRow(title: tr("Membres"), symbol: "person.2",

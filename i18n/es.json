@@ -1059,5 +1059,29 @@
   "Aussi dans un autre projet": "También en otro proyecto",
   "Voir la carte": "Ver la tarjeta",
   "Ouvrir le projet": "Abrir el proyecto",
-  "Ajouter quand même": "Añadir de todos modos"
+  "Ajouter quand même": "Añadir de todos modos",
+  "Frise": "Cronología",
+  "Tout": "Todo",
+  "Comptes": "Cuentas",
+  "Personnes": "Personas",
+  "Corriger": "Corregir",
+  "Aucune date": "Ninguna fecha",
+  "Ajouter une date": "Añadir una fecha",
+  "année seulement": "solo el año",
+  "écrit « %@ »": "escrito «%@»",
+  "Choisis la carte à dater": "Elige la tarjeta a la que poner fecha",
+  "Choisis une carte, puis écris sa date": "Elige una tarjeta y escribe su fecha",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "Escribe una fecha en los detalles de una tarjeta, como un nacimiento o la creación de una cuenta: se coloca aquí sola.",
+  "%lld dates": {
+    "one": "%lld fecha",
+    "other": "%lld fechas"
+  },
+  "%lld dates, de %@ à %@": {
+    "one": "%lld fecha, de %@ a %@",
+    "other": "%lld fechas, de %@ a %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "one": "%lld fecha no se ha entendido",
+    "other": "%lld fechas no se han entendido"
+  }
 }

@@ -451,3 +451,37 @@ fn a_value_already_there_is_found() {
     v.delete_item(b, away).unwrap();
     assert_eq!(look(&mut v, b, "renard@exemple.org", true, None), [(renard, detail("E-mail"))]);
 }
+
+/// The timeline is made of the dates of the cards, whatever detail they are in.
+#[test]
+fn the_dates_of_a_project_are_put_in_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut v = new_vault(&dir.path().join("t.hush"), true);
+    let p = v.create_investigation("Alpha").unwrap();
+    let mut add = |kind: &str, title: &str, fields: &[(&str, &str)]| {
+        let mut card = NewItem::entity(kind, title);
+        card.fields = fields.iter().map(|(n, x)| Field::new(*n, *x)).collect();
+        v.add_item(p, card).unwrap()
+    };
+    let account = add("GitHub", "renard_dev", &[("Date de création", "12 mars 2019"), ("Abonnés", "2019"), ("Mot de passe", "01/01/1990"), ("Dernière connexion", "été dernier")]);
+    let renard = add("personne", "Renard", &[("Date de naissance", "1994"), ("Date #2", "03/04/2021"), ("Vu au forum", "2020-01-02"), ("Taille", "")]);
+    let of = |v: &mut Vault| v.timeline(p, Reading::default()).unwrap().into_iter().map(|m| (m.item, m.field.unwrap_or_default(), m.year, m.month, m.day, m.unsure)).collect::<Vec<_>>();
+    let line = |i, f: &str, y, m, d, unsure| (i, f.to_string(), y, m, d, unsure);
+    assert_eq!(
+        of(&mut v),
+        [
+            line(renard, "Date de naissance", Some(1994), None, None, false),
+            line(account, "Date de création", Some(2019), Some(3), Some(12), false),
+            line(renard, "Vu au forum", Some(2020), Some(1), Some(2), false),
+            line(renard, "Date #2", Some(2021), Some(4), Some(3), true),
+            line(account, "Dernière connexion", None, None, None, false),
+        ]
+    );
+    // a card in the trash has no place in it
+    v.delete_item(p, renard).unwrap();
+    assert_eq!(of(&mut v).len(), 2);
+    // a file has the date someone gave it
+    let photo = v.add_file(p, "photo.png", "image/png", &b"x"[..], None).unwrap();
+    v.update_item(p, photo, |i| i.fields = vec![Field::new("Date", "3 novembre 2024")]).unwrap();
+    assert_eq!(of(&mut v)[1], line(photo, "Date", Some(2024), Some(11), Some(3), false));
+}

@@ -1065,5 +1065,29 @@
   "Aussi dans un autre projet": "Auch in einem anderen Projekt",
   "Voir la carte": "Karte ansehen",
   "Ouvrir le projet": "Projekt öffnen",
-  "Ajouter quand même": "Trotzdem hinzufügen"
+  "Ajouter quand même": "Trotzdem hinzufügen",
+  "Frise": "Zeitleiste",
+  "Tout": "Alle",
+  "Comptes": "Konten",
+  "Personnes": "Personen",
+  "Corriger": "Korrigieren",
+  "Aucune date": "Keine Daten",
+  "Ajouter une date": "Datum hinzufügen",
+  "année seulement": "nur das Jahr",
+  "écrit « %@ »": "geschrieben „%@“",
+  "Choisis la carte à dater": "Karte für das Datum wählen",
+  "Choisis une carte, puis écris sa date": "Wähle eine Karte und schreib ihr Datum",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "Schreib ein Datum in die Details einer Karte, etwa eine Geburt oder die Erstellung eines Kontos: Es ordnet sich hier von selbst ein.",
+  "%lld dates": {
+    "one": "%lld Datum",
+    "other": "%lld Daten"
+  },
+  "%lld dates, de %@ à %@": {
+    "one": "%lld Datum, von %@ bis %@",
+    "other": "%lld Daten, von %@ bis %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "one": "%lld Datum wurde nicht verstanden",
+    "other": "%lld Daten wurden nicht verstanden"
+  }
 }

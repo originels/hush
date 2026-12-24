@@ -1059,5 +1059,29 @@
   "Aussi dans un autre projet": "Başka bir projede de var",
   "Voir la carte": "Kartı gör",
   "Ouvrir le projet": "Projeyi aç",
-  "Ajouter quand même": "Yine de ekle"
+  "Ajouter quand même": "Yine de ekle",
+  "Frise": "Zaman çizelgesi",
+  "Tout": "Tümü",
+  "Comptes": "Hesaplar",
+  "Personnes": "Kişiler",
+  "Corriger": "Düzelt",
+  "Aucune date": "Tarih yok",
+  "Ajouter une date": "Tarih ekle",
+  "année seulement": "yalnızca yıl",
+  "écrit « %@ »": "“%@” yazılmış",
+  "Choisis la carte à dater": "Tarih eklenecek kartı seç",
+  "Choisis une carte, puis écris sa date": "Bir kart seç, sonra tarihini yaz",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "Bir kartın ayrıntılarına doğum ya da hesap açılışı gibi bir tarih yaz: burada kendiliğinden yerini alır.",
+  "%lld dates": {
+    "one": "%lld tarih",
+    "other": "%lld tarih"
+  },
+  "%lld dates, de %@ à %@": {
+    "one": "%lld tarih, %@ – %@",
+    "other": "%lld tarih, %@ – %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "one": "%lld tarih anlaşılamadı",
+    "other": "%lld tarih anlaşılamadı"
+  }
 }

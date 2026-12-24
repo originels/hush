@@ -88,7 +88,7 @@ function dropped(what, paths) {
   const top = [...document.querySelectorAll("dialog[open]")].at(-1), here = !top ? true : top.classList.contains("from-file");
   document.body.classList.toggle("dropping", what === "over" && here && ($("project").hidden || writable));
   if (what !== "drop" || !here || !paths.length) return;
-  if (!$("project").hidden) { if (!top && writable) (page === "files" ? keepFiles : addFiles)(paths); return; }
+  if (!$("project").hidden) { if (!top && writable) (page === "graph" ? addFiles : keepFiles)(paths); return; }
   const p = paths.find(p => /\.hush$/i.test(p));
   if (!p) return toast(tr("Hush ouvre les fichiers .hush."));
   top?.close();

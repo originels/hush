@@ -17,6 +17,9 @@
 %lld ajoutés
 %lld anciens membres
 %lld ans
+%lld dates
+%lld dates n'ont pas été comprises
+%lld dates, de %@ à %@
 %lld fichiers
 %lld heures
 %lld jours
@@ -63,6 +66,7 @@ Ajouter des fichiers
 Ajouter l'entité
 Ajouter quand même
 Ajouter un projet
+Ajouter une date
 Ajouter à mon coffre
 Ajouts : %lld
 Ajouté au rapport
@@ -89,6 +93,7 @@ Aucun projet ouvert
 Aucun projet pour l'instant
 Aucun successeur désigné.
 Aucune connexion pour l'instant. Le chemin apparaît à la première synchronisation avec un autre membre.
+Aucune date
 Aussi dans un autre projet
 Auteur
 Automatique
@@ -160,7 +165,9 @@ Choisir un fichier…
 Choisir une photo
 Choisis ce que tu sais. Ce qui reste vide est ignoré.
 Choisis des fichiers ou des dossiers, ou glisse-les sur la page
+Choisis la carte à dater
 Choisis un projet
+Choisis une carte, puis écris sa date
 Choisis une sauvegarde ou un partage (fichier .hush).
 Cible
 Clic : sélectionner la flèche · double-clic : la modifier
@@ -179,6 +186,7 @@ Comparaison…
 Compressé et versionné, mais lisible par quiconque a le fichier.
 Compte privé
 Compte vérifié
+Comptes
 Comptes trouvés
 Confiance
 Conflit tranché
@@ -202,6 +210,7 @@ Copier le nom
 Copier le style
 Copié
 Corbeille
+Corriger
 Couleur
 Couleur des cheveux
 Couleur des yeux
@@ -303,6 +312,7 @@ Flèche renommée
 Fonction
 Forme juridique
 Fournisseur
+Frise
 Fuites de données
 Fuseau horaire
 Fusion
@@ -522,6 +532,7 @@ Personne d'autre à synchroniser pour l'instant.
 Personne ne peut le lire sans le mot de passe.
 Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent membres.
 Personne. Si tu disparais, le projet reste sans propriétaire : désigne un successeur depuis le menu d'un membre.
+Personnes
 Photo de profil
 Pièce jointe
 Plaque
@@ -730,6 +741,7 @@ Tor n'est pas prêt
 Tor ne répond pas
 Tor ne répond pas : %@
 Tous les projets du coffre dans un fichier, avec ta place dans chacun.
+Tout
 Tout arrive en une seule version, signée par toi. Les autres membres la reçoivent à la prochaine synchro. Le titre de l'original ne change pas.
 Tout cocher
 Tout décocher
@@ -818,6 +830,7 @@ a écrit
 accepte une exclusion
 active la synchronisation par Tor pour inviter quelqu'un
 actuelle
+année seulement
 appartient à
 après %lld jours sans nouvelles de toi
 attend un second admin
@@ -988,6 +1001,7 @@ véhicule
 Échange avec les autres membres…
 École
 Écrire un texte
+Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.
 Écrit, fait des points de sauvegarde, tranche les conflits.
 Écrite avant que Hush signe les versions.
 Étendre aux voisins
@@ -996,3 +1010,4 @@ véhicule
 Étoile
 à envoyer
 écris un message pour valider
+écrit « %@ »

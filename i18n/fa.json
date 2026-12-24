@@ -1059,5 +1059,29 @@
   "Aussi dans un autre projet": "در پروژهٔ دیگری هم هست",
   "Voir la carte": "دیدن کارت",
   "Ouvrir le projet": "باز کردن پروژه",
-  "Ajouter quand même": "با این حال اضافه کن"
+  "Ajouter quand même": "با این حال اضافه کن",
+  "Frise": "خط زمانی",
+  "Tout": "همه",
+  "Comptes": "حساب‌ها",
+  "Personnes": "افراد",
+  "Corriger": "اصلاح",
+  "Aucune date": "هیچ تاریخی نیست",
+  "Ajouter une date": "افزودن تاریخ",
+  "année seulement": "فقط سال",
+  "écrit « %@ »": "نوشته‌شده «%@»",
+  "Choisis la carte à dater": "کارتی را برای تاریخ انتخاب کن",
+  "Choisis une carte, puis écris sa date": "کارتی را انتخاب کن و تاریخش را بنویس",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "در جزئیات یک کارت تاریخی بنویس، مثل تولد یا ساخت یک حساب: خودش اینجا مرتب می‌شود.",
+  "%lld dates": {
+    "one": "%lld تاریخ",
+    "other": "%lld تاریخ"
+  },
+  "%lld dates, de %@ à %@": {
+    "one": "%lld تاریخ، از %@ تا %@",
+    "other": "%lld تاریخ، از %@ تا %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "one": "%lld تاریخ فهمیده نشد",
+    "other": "%lld تاریخ فهمیده نشد"
+  }
 }

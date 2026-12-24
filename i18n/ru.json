@@ -1111,5 +1111,35 @@
   "Aussi dans un autre projet": "Есть и в другом проекте",
   "Voir la carte": "Показать карточку",
   "Ouvrir le projet": "Открыть проект",
-  "Ajouter quand même": "Всё равно добавить"
+  "Ajouter quand même": "Всё равно добавить",
+  "Frise": "Хронология",
+  "Tout": "Все",
+  "Comptes": "Аккаунты",
+  "Personnes": "Люди",
+  "Corriger": "Исправить",
+  "Aucune date": "Дат нет",
+  "Ajouter une date": "Добавить дату",
+  "année seulement": "только год",
+  "écrit « %@ »": "записано «%@»",
+  "Choisis la carte à dater": "Выберите карточку для даты",
+  "Choisis une carte, puis écris sa date": "Выберите карточку и напишите её дату",
+  "Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.": "Напишите дату в деталях карточки, например рождение или создание аккаунта: она появится здесь сама.",
+  "%lld dates": {
+    "one": "%lld дата",
+    "few": "%lld даты",
+    "many": "%lld дат",
+    "other": "%lld даты"
+  },
+  "%lld dates, de %@ à %@": {
+    "one": "%lld дата, с %@ по %@",
+    "few": "%lld даты, с %@ по %@",
+    "many": "%lld дат, с %@ по %@",
+    "other": "%lld даты, с %@ по %@"
+  },
+  "%lld dates n'ont pas été comprises": {
+    "one": "%lld дата не распознана",
+    "few": "%lld даты не распознаны",
+    "many": "%lld дат не распознано",
+    "other": "%lld даты не распознано"
+  }
 }

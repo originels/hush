@@ -6,7 +6,7 @@
 mod frame;
 mod system;
 
-use hush_view::{copies, web_address, Decision, Device, Fail, KdfParams, LinkOptions, Manual, Looked, Pick, Session, Step, Tor};
+use hush_view::{copies, web_address, Decision, Device, Fail, KdfParams, LinkOptions, Looked, Manual, Pick, Reading, Session, Step, Tor};
 use serde_json::Value;
 use tauri::{ipc::Response, AppHandle, DragDropEvent, Manager, RunEvent, State, WebviewEvent};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
@@ -78,6 +78,11 @@ fn project(session: State<'_, Session>, inv: Uuid) -> Result<Value, Fail> {
 #[tauri::command(async)]
 fn same(session: State<'_, Session>, inv: Uuid, values: Vec<Looked>, except: Option<Uuid>) -> Result<Value, Fail> {
     session.same(inv, &values, except)
+}
+
+#[tauri::command(async)]
+fn timeline(session: State<'_, Session>, inv: Uuid, how: Reading) -> Result<Value, Fail> {
+    session.timeline(inv, how)
 }
 
 #[tauri::command(async)]
@@ -306,7 +311,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Session::new(Device::standard().expect("no folder for this user")))
         .invoke_handler(tauri::generate_handler![
-            pick, pick_files, place, given, info, open, project, same, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
+            pick, pick_files, place, given, info, open, project, same, timeline, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
             rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, members, decide, member_photo, create_link, manual, sync_info, tor,
             sync, join, unsaved, close, frame::frame, frame::maximize_at
         ])
