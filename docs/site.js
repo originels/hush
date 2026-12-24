@@ -322,7 +322,7 @@ void main() {
 // The logos of the app pass under the globe. Only those in sight are on the page; each file is read when its turn comes.
 (async () => {
   const band = document.querySelector(".logos"), line = band.firstElementChild;
-  const list = await (await fetch(here + "assets/logos/list.json?v=1")).json();
+  const list = await (await fetch(here + "assets/logos/list.json?v=2")).json();
   let next = 0, x = 0, seen = false, running = false, last = 0;
   const make = () => {
     const [name, file] = list[next++ % list.length], item = document.createElement("span"), logo = new Image();
