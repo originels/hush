@@ -61,6 +61,7 @@ Ajouter au graphe
 Ajouter au rapport
 Ajouter des fichiers
 Ajouter l'entité
+Ajouter quand même
 Ajouter un projet
 Ajouter à mon coffre
 Ajouts : %lld
@@ -88,6 +89,7 @@ Aucun projet ouvert
 Aucun projet pour l'instant
 Aucun successeur désigné.
 Aucune connexion pour l'instant. Le chemin apparaît à la première synchronisation avec un autre membre.
+Aussi dans un autre projet
 Auteur
 Automatique
 Autre
@@ -242,6 +244,7 @@ Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
 Débloquer
 Décision %@, signée par %@
 Décisions
+Déjà dans ce projet
 Déjà dans ton coffre : il reçoit ce qui lui manque.
 Déjà à jour : rien de nouveau
 Délivrable
@@ -494,6 +497,7 @@ Ouvrir l'original
 Ouvrir le fichier
 Ouvrir le lien
 Ouvrir le lien dans le navigateur
+Ouvrir le projet
 Ouvrir un coffre…
 Ouvrir un fichier…
 Ouvrir « %@ » ?
@@ -805,6 +809,7 @@ Vidéo et streaming
 Ville
 Violet
 Visible par les membres
+Voir la carte
 Voir son historique
 Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.

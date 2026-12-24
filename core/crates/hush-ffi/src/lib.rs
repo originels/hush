@@ -447,6 +447,11 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
                 "tags": v.investigations().into_iter().find(|i| i.uuid == inv).map(|i| i.tags).unwrap_or_default(),
             })
         }
+        // cards that already have one of these values: { inv, values: [{ value, sure }], except }
+        "same" => {
+            let looked: Vec<hush_core::Looked> = serde_json::from_value(r.get("values").cloned().unwrap_or_default())?;
+            serde_json::to_value(v.same(u(r, "inv")?, &looked, ou(r, "except")?)?)?
+        }
         "set_investigation" => {
             let status = match os(r, "status").as_deref() {
                 None => None,

@@ -299,6 +299,43 @@ function popup(host, under, ...inside) {
   return p;
 }
 
+/** Details that name someone or something whatever they look like, and those many cards share. */
+const SURE = new Set(["Pseudo", "Nom complet", "Numéro d'entreprise", "Plaque", ...Object.keys(DATA.brands)]);
+const COMMON = new Set(["Source", "Étiquettes", "Serveurs DNS", "Hébergeur", "Registrar", "Opérateur", "Employeur", "Plateformes"]);
+/** Says that what is typed is already on another card, and leads to it (SameCards, on the Mac). It never prevents from adding. */
+function sameCards(except, leave, told) {
+  const box = el("div", "same"), inv = current;
+  box.setAttribute("aria-live", "polite");
+  let asked = "[]", wait = 0;
+  box.look = values => {
+    const now = JSON.stringify(values);
+    if (now === asked) return;
+    asked = now;
+    clearTimeout(wait);
+    // not at each letter
+    wait = setTimeout(async () => {
+      const found = values.length ? await invoke("same", { inv, values, except }).catch(() => []) : [];
+      if (now !== asked) return;
+      box.here = found.some(s => s.project === inv);
+      box.replaceChildren(...found.slice(0, 3).map(s => {
+        const inside = s.project === inv, where = [inside ? "" : s.project_title, s.title, s.field ? shownName(names.get(base(s.field).trim().toLowerCase()) ?? base(s.field)) : ""].filter(Boolean).join(" · ");
+        const words = el("div", "", el("strong", "", inside ? tr("Déjà dans ce projet") : tr("Aussi dans un autre projet")), el("small", "", where));
+        words.lastChild.title = where;
+        return el("div", "twin", icon(inside ? "copy" : "folder", 14), words, action(inside ? tr("Voir la carte") : tr("Ouvrir le projet"), "", () => { leave(); showSame(s); }));
+      }), found.length > 3 ? el("small", "soft", "+ " + (found.length - 3)) : "");
+      told();
+    }, values.length ? 250 : 0);
+  };
+  return box;
+}
+/** Goes to a card found elsewhere. One that is not on the graph opens instead: looking changes nothing. */
+async function showSame(s) {
+  if (s.project !== current) await project({ uuid: s.project, title: s.project_title });
+  if (s.project !== current) return;
+  turn("graph");
+  if (place.has(s.item)) go(s.item); else if (byId(s.item)) openDetails(s.item);
+}
+
 /** `i`: the card to change; none: a new one of this kind, at this place, reached from `from`. */
 function editCard(i, kind = i?.kind, at = null, from = null) {
   if (!i && !at) at = free();
@@ -327,6 +364,18 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
   if (kind !== "text") text.placeholder = tr("Une courte note, par exemple comment tu le sais");
   const grid = el("div", "types"), lines = el("div", "drafts"), chips = el("div", "chips");
   const save = el("button", "button main", i ? tr("Enregistrer") : kind === "entity" ? tr("Ajouter l'entité") : tr("Ajouter"));
+
+  // ── already on another card? ──
+  const twinTitle = sameCards(i?.uuid ?? null, () => d.close(), taken), twinDetail = sameCards(i?.uuid ?? null, () => d.close(), taken);
+  function taken() { if (!i) save.textContent = twinTitle.here || twinDetail.here ? tr("Ajouter quand même") : kind === "entity" ? tr("Ajouter l'entité") : tr("Ajouter"); }
+  function lookAround() {
+    const main = [], had = new Set([...facts.map(f => f.value), i?.url]);
+    // the title of an entity says what it is; a note may well have the title of another
+    if (kind === "entity" && title.value.trim() !== i?.title) main.push(title.value);
+    if (kind === "link" && address.value.trim() !== i?.url) main.push(address.value);
+    twinTitle.look(main.map(v => v.trim()).filter(Boolean).map(value => ({ value, sure: true })));
+    twinDetail.look(drafts.map(x => ({ value: x.value.trim(), name: base(stored(x.name)) })).filter(x => x.value && !had.has(x.value) && !COMMON.has(x.name)).map(x => ({ value: x.value, sure: SURE.has(x.name) })));
+  }
 
   function drawTypes() {
     if (kind !== "entity") return;
@@ -396,7 +445,7 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
         if (first && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); d.querySelector(".popup").remove(); }
       };
       value.oninput = () => { x.value = value.value; show(); };
-      const grip = el("span", "grip", icon("list", 11)), out = action("", "bare", () => { drafts = drafts.filter(o => o !== x); drawLines(); });
+      const grip = el("span", "grip", icon("list", 11)), out = action("", "bare", () => { drafts = drafts.filter(o => o !== x); drawLines(); lookAround(); });
       out.append(icon("close", 12));
       out.title = tr("Retirer");
       out.setAttribute("aria-label", tr("Retirer"));
@@ -503,15 +552,17 @@ function editCard(i, kind = i?.kind, at = null, from = null) {
   sayOlder(false);
   const f = el("form", "", el("header", "", el("div", "", el("h2", "", heading), el("p", "soft", i ? tr("Change ce que tu veux, puis enregistre.") : kind === "entity" ? tr("Seule la première case est obligatoire. Tu pourras tout changer ensuite.") : "")), close),
     el("div", "middle",
-      kind === "link" ? part(tr("Adresse"), address) : "",
-      part(titleName, title),
+      kind === "link" ? part(tr("Adresse"), address, twinTitle) : "",
+      part(titleName, title, kind === "link" ? "" : twinTitle),
       i?.file ? el("p", "soft code", `${i.file.name} · ${size(i.file.size)}`) : "",
       kind === "entity" ? part(tr("Type"), grid) : "",
       kind === "text" ? part(tr("Texte"), text) : "",
-      part(tr("Détails (facultatif)"), lines, chips),
+      part(tr("Détails (facultatif)"), lines, twinDetail, chips),
       ["text", "folder"].includes(kind) ? "" : part(tr("Description (facultative)"), text)),
     el("footer", "", i ? remove(() => { d.close(); toTrash(i.uuid); }, tr("Mettre à la corbeille")) : "", i ? older : "", el("span", "gap"), action(tr("Annuler"), "", () => d.close()), save));
   f.onsubmit = send;
+  // after the box typed in has told its line
+  f.addEventListener("input", lookAround);
   drawTypes();
   drawLines();
   const d = sheet("card-sheet", () => board.focus(), f);

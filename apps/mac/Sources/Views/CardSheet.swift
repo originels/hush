@@ -16,6 +16,9 @@ struct CardSheet: View {
     @State private var entityType: String
     @State private var drafts: [DetailDraft]
     @State private var showHistory = false
+    /// What is typed is already on another card of this project.
+    @State private var titleTaken = false
+    @State private var detailTaken = false
     /// The menu « Plus de types », and the family it shows.
     @State private var moreOpen = false
     /// The most the middle part can take in the window.
@@ -74,7 +77,10 @@ struct CardSheet: View {
             ScrollViewReader { proxy in
                 UpTo(height: room) { ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
-                        mainField
+                        VStack(alignment: .leading, spacing: 0) {
+                            mainField
+                            SameCards(values: lookedTitle, except: editing?.uuid, here: $titleTaken, away: .top) { dismiss() }
+                        }
                         if let f = editing?.file, let item = editing { fileRow(item, f) }
                         if editing?.kind == .link { addressField }
                         if isEntity { typeGrid }
@@ -157,6 +163,14 @@ struct CardSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 12.5, style: .continuous)
                     .strokeBorder(HushTheme.accent.opacity(focused ? 0.28 : 0), lineWidth: 2.5).padding(-2.5))
         }
+    }
+
+    /// The title of an entity says what it is; a note may well have the title of another.
+    private var lookedTitle: [LookedValue] {
+        var all: [LookedValue] = []
+        if isEntity, clean(value) != editing?.title { all.append(LookedValue(value: clean(value), sure: true)) }
+        if editing?.kind == .link, clean(address) != editing?.url { all.append(LookedValue(value: clean(address), sure: true)) }
+        return all.filter { !$0.value.isEmpty }
     }
 
     /// The stored file: what it is, and what to do with it.
@@ -340,11 +354,14 @@ struct CardSheet: View {
                 .animation(dragged == nil || dragged?.id == id ? nil : .easeOut(duration: 0.15), value: shift(d))
                 .zIndex(dragged?.id == id ? 5 : 0)
             }
-            WrapLayout(spacing: 8) {
-                ForEach(chips, id: \.self) { key in
-                    chip(FieldCatalog.label(key), symbol: FieldCatalog.symbol(key), accent: false) { open(key) }
+            VStack(alignment: .leading, spacing: 0) {
+                SameCards(values: LookedValue.details(drafts, but: editing), except: editing?.uuid, here: $detailTaken, away: .bottom) { dismiss() }
+                WrapLayout(spacing: 8) {
+                    ForEach(chips, id: \.self) { key in
+                        chip(FieldCatalog.label(key), symbol: FieldCatalog.symbol(key), accent: false) { open(key) }
+                    }
+                    chip(tr("Autre champ…"), accent: true) { open("") }
                 }
-                chip(tr("Autre champ…"), accent: true) { open("") }
             }
         }
     }
@@ -489,7 +506,7 @@ struct CardSheet: View {
             }
             .buttonStyle(.plain)
             Button(action: editing == nil ? add : save) {
-                Text(editing == nil ? "Ajouter l'entité" : "Enregistrer").font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
+                Text(editing != nil ? "Enregistrer" : titleTaken || detailTaken ? "Ajouter quand même" : "Ajouter l'entité").font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
                     .padding(.horizontal, 16).frame(height: 34)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(HushTheme.accent))
                     .contentShape(Rectangle())

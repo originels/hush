@@ -49,6 +49,8 @@ final class VaultStore: ObservableObject {
     @Published var selectedLink: GraphLink? {
         didSet { if selectedLink != nil { selection = nil } }
     }
+    /// A card the graph has to bring to the middle of the view.
+    @Published var toShow: UUID?
     /// What is open in the modal: an item, or the selected arrow.
     @Published var opened: Opened?
     @Published var error: String?
@@ -409,6 +411,18 @@ final class VaultStore: ObservableObject {
         selectedLink = nil
         opened = nil
         attempt { try load(inv) }
+    }
+
+    /// The cards of the vault that already have one of these values, this project's first.
+    func same(_ values: [LookedValue], except: UUID?) async -> [SameCard] {
+        guard !values.isEmpty, let h = handle, let inv = currentInvestigation else { return [] }
+        return (try? await h.getInBackground("same", ["inv": inv, "values": values.map { ["value": $0.value, "sure": $0.sure] as [String: Any] }, "except": except])) ?? []
+    }
+
+    /// Goes to a card found elsewhere: its project first, then its place on the graph.
+    func show(_ s: SameCard) {
+        if s.project != currentInvestigation { open(s.project) }
+        toShow = s.item
     }
 
     var items: [Item] { current?.items ?? [] }

@@ -391,6 +391,7 @@ struct GraphView: View {
         }
         .onChange(of: store.selection) { _, s in if s != nil { selectedMark = nil } }
         .onChange(of: store.selectedLink) { _, l in if l != nil { selectedMark = nil } }
+        .onChange(of: store.toShow, initial: true) { _, u in if u != nil { showAsked() } }
         .sheet(item: $adding) { place in CardSheet(at: place.at) }
         .onExitCommand {
             if menu != nil { menu = nil } else if connecting != nil { connecting = nil; linking = nil } else if picking != nil { picking = nil } else if valueEdit != nil { valueEdit = nil } else if moreOpen { moreOpen = false } else if tool != .select { tool = .select } else if selectedMark != nil { selectedMark = nil } else if quickAdd != nil { quickAdd = nil } else if renaming != nil { renaming = nil } else if !picked.isEmpty || !pickedMarks.isEmpty { unpick() } else if focusOn != nil { focusOn = nil } else if details != nil { details = nil } else {
@@ -1260,6 +1261,16 @@ struct GraphView: View {
     /// Brings a place of the graph to the middle of the view.
     private func look(at p: CGPoint) {
         pan = CGSize(width: viewSize.width / 2 - p.x * zoom, height: viewSize.height / 2 - p.y * zoom)
+    }
+
+    /// The card asked for from elsewhere. One that is not on the graph opens instead: looking changes nothing.
+    private func showAsked() {
+        // once the window that asked is closed, and the graph of another project is laid out
+        DispatchQueue.main.async {
+            guard let u = store.toShow else { return }
+            store.toShow = nil
+            if visibleItems.contains(where: { $0.uuid == u }) { reveal(u) } else if store.item(u) != nil { store.openItem(u) }
+        }
     }
 
     /// Shows an item on the graph, whatever kept it away, and selects it.

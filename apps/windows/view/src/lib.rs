@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use copies::Copies;
 use hush_core::strength::{estimate, Strength};
 use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, Field, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
-pub use hush_core::{Device, KdfParams, LinkOptions, Pick};
+pub use hush_core::{Device, KdfParams, LinkOptions, Looked, Pick};
 pub use members::{Decision, Manual};
 pub use net::Tor;
 use serde::{Deserialize, Serialize};
@@ -395,6 +395,11 @@ impl Session {
     pub fn project(&self, inv: Uuid) -> R<Value> {
         let someone = self.device.account()?.is_some();
         self.with(|v| state(v, inv, someone))
+    }
+
+    /// The cards of the vault that already have one of these values, this project's first.
+    pub fn same(&self, inv: Uuid, values: &[Looked], except: Option<Uuid>) -> R<Value> {
+        self.with(|v| Ok(json!(v.same(inv, values, except)?)))
     }
 
     /// Every version, the newest first, each with the four characters of the key that signed it.

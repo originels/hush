@@ -424,3 +424,30 @@ fn the_board_is_saved_element_by_element() {
     assert_eq!(v.history(inv).unwrap().len(), before + 1, "drawing in a row makes one version");
     assert!(v.board_put(inv, vec![serde_json::json!({"type": "x"})]).is_err(), "an element needs an id");
 }
+
+#[test]
+fn a_value_already_there_is_found() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut v = new_vault(&dir.path().join("t.hush"), true);
+    let (a, b) = (v.create_investigation("Alpha").unwrap(), v.create_investigation("Bêta").unwrap());
+    let mut card = NewItem::entity("personne", "Renard");
+    card.fields = vec![Field::new("E-mail", "Renard@Exemple.org"), Field::new("Pays", "France"), Field::new("Telegram", "@le_renard")];
+    let renard = v.add_item(a, card).unwrap();
+    let away = v.add_item(b, NewItem::entity("e-mail", "renard@exemple.org")).unwrap();
+    let look = |v: &mut Vault, inv, value: &str, sure, except| {
+        let looked = [Looked { value: value.into(), sure }];
+        v.same(inv, &looked, except).unwrap().into_iter().map(|s| (s.item, s.field)).collect::<Vec<_>>()
+    };
+    let detail = |name: &str| Some(name.to_string());
+    // this project first, then the others
+    assert_eq!(look(&mut v, a, "RENARD@exemple.org", false, None), [(renard, detail("E-mail")), (away, None)]);
+    assert_eq!(look(&mut v, b, "RENARD@exemple.org", false, None), [(away, None), (renard, detail("E-mail"))]);
+    assert_eq!(look(&mut v, a, "le_renard", true, None), [(renard, detail("Telegram"))]);
+    // two cards may both say France, and a card is not its own twin
+    assert_eq!(look(&mut v, a, "France", false, None), []);
+    assert_eq!(look(&mut v, a, "Renard", true, Some(renard)), []);
+    assert_eq!(look(&mut v, a, " ", true, None), []);
+    // what is in the trash is no longer there
+    v.delete_item(b, away).unwrap();
+    assert_eq!(look(&mut v, b, "renard@exemple.org", true, None), [(renard, detail("E-mail"))]);
+}

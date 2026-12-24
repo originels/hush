@@ -28,6 +28,7 @@ mod copy;
 mod forward;
 mod gov;
 mod manual;
+mod same;
 mod share;
 mod sign;
 mod sync;
@@ -36,6 +37,7 @@ pub use gov::{decision_id, replay, Claim, DecisionInfo, Gov, MemberInfo, Members
 pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use manual::{Incoming, ManualStatus, Stage};
 pub use copy::CopyInfo;
+pub use same::{Looked, Same};
 pub use share::{normalize_code, Offer, OfferedCopy, Outcome, Pick, Received};
 pub use sign::{fingerprint, handle, long_fingerprint, onion_address, IdentityInfo, Trust};
 

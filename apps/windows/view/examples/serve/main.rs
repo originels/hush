@@ -102,6 +102,7 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "unsaved" => json!(s.unsaved()),
         "open" => s.open(&file, text("password"), text("keyfile"), serde_json::from_value(a["pieces"].clone())?)?,
         "project" => s.project(id("inv"))?,
+        "same" => s.same(id("inv"), &serde_json::from_value::<Vec<hush_view::Looked>>(a["values"].clone())?, serde_json::from_value(a["except"].clone())?)?,
         "history" => s.history(id("inv"))?,
         "diff" => s.diff(id("inv"), &text("from").unwrap_or_default())?,
         "item_history" => s.item_history(id("inv"), id("item"))?,
