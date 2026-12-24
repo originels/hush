@@ -319,6 +319,40 @@ void main() {
   calm.addEventListener("change", () => { paint(performance.now()); start(); });
 })();
 
+// The logos of the app pass under the globe. Only those in sight are on the page; each file is read when its turn comes.
+(async () => {
+  const band = document.querySelector(".logos"), line = band.firstElementChild;
+  const list = await (await fetch(here + "assets/logos/list.json?v=1")).json();
+  let next = 0, x = 0, seen = false, running = false, last = 0;
+  const make = () => {
+    const [name, file] = list[next++ % list.length], item = document.createElement("span"), logo = new Image();
+    logo.alt = "";
+    logo.src = here + "assets/logos/" + file + ".svg";
+    // the box keeps its place while the file comes, and after
+    logo.onload = () => { const w = item.offsetWidth; if (item.w !== undefined && w !== item.w) { if (item.offsetLeft + x < 0) x -= w - item.w; item.w = w; place(); } };
+    item.append(logo, name);
+    return item;
+  };
+  // what has left on one side makes room for the next ones on the other
+  function place() {
+    while (line.firstChild && x + line.firstChild.w < -200) { x += line.firstChild.w; line.firstChild.remove(); }
+    while (x + line.offsetWidth < band.clientWidth + 400) { const item = make(); line.append(item); item.w = item.offsetWidth; }
+    line.style.transform = `translate3d(${x}px, 0, 0)`;
+  }
+  function loop(now) {
+    if (!seen || calm.matches) { running = false; return; }
+    x -= Math.min(50, now - last) * 0.022;
+    place();
+    last = now;
+    requestAnimationFrame(loop);
+  }
+  const start = () => { if (seen && !running && !calm.matches) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
+  band.hidden = false;
+  new ResizeObserver(place).observe(band);
+  sight(band, now => { seen = now; start(); });
+  calm.addEventListener("change", start);
+})().catch(() => {});
+
 // The language menu closes when you click elsewhere.
 document.addEventListener("pointerdown", event => {
   const menu = document.querySelector(".lang");
