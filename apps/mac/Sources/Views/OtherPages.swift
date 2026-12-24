@@ -167,30 +167,46 @@ struct DiffLines: View {
     }
 }
 
-struct TrashPage: View {
+/// What was taken out of the investigation, beside the sidebar: anything can come back.
+struct TrashPanel: View {
     @EnvironmentObject var store: VaultStore
+    /// The height there is beside the sidebar.
+    let room: CGFloat
+    let close: () -> Void
 
     var body: some View {
         let trash = store.current?.trash ?? []
-        PageFrame(title: tr("Corbeille"), subtitle: tr("Ce qui a été retiré du projet reste récupérable.")) {
+        VStack(alignment: .leading, spacing: 0) {
+            PanelTitle(title: tr("Corbeille"), detail: trash.isEmpty ? "" : tr("Tout reste récupérable"))
+            PanelLine()
             if trash.isEmpty {
                 EmptyState(title: "La corbeille est vide", detail: "Rien n'a été retiré de ce projet.", symbol: "trash")
+                    .frame(height: 200)
             } else {
-                ScrollView {
-                    VStack(spacing: 4) {
+                PanelScroll(max: room - 50) {
+                    VStack(spacing: 0) {
                         ForEach(trash) { item in
-                            HStack {
-                                Image(systemName: item.kind.symbol).foregroundColor(HushTheme.muted).frame(width: 18)
-                                Text(item.title).font(.system(size: 12.5)).foregroundColor(HushTheme.body)
-                                Spacer()
-                                Button("Récupérer") { store.restoreItem(item.uuid) }.buttonStyle(HushButtonStyle())
+                            HStack(spacing: 12) {
+                                Glyph(item.symbol, size: 13).foregroundColor(HushTheme.secondary)
+                                    .frame(width: 30, height: 30)
+                                    .background(Circle().fill(Color.white.opacity(0.06)))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: item.title).font(.system(size: 13, weight: .medium)).foregroundColor(HushTheme.text)
+                                        .help(item.title)
+                                    Text(verbatim: item.shownType).font(.system(size: 11)).foregroundColor(HushTheme.secondary)
+                                }
+                                .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Button("Récupérer") { store.restoreItem(item.uuid) }.buttonStyle(HushButtonStyle()).fixedSize()
+                                    .help("Remet la carte dans le projet")
                             }
-                            .padding(.horizontal, 10).frame(height: 38)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.025)))
+                            .padding(.horizontal, 14).frame(height: 52)
+                            if item.id != trash.last?.id { PanelLine() }
                         }
                     }
                 }
             }
         }
+        .modifier(PanelFrame(width: HistoryPanel.width, close: close))
     }
 }

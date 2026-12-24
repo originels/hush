@@ -40,13 +40,15 @@ struct AccountStart: View {
 struct SettingsPage: View {
     @EnvironmentObject var store: VaultStore
     @Environment(\.dismiss) private var dismiss
-    @State private var section = Section.account
+    /// nil until one is chosen: the open project first, else the account.
+    @State private var chosen: Section?
 
     enum Section: CaseIterable {
-        case account, vault, app
+        case project, account, vault, app
 
         var title: LocalizedStringKey {
             switch self {
+            case .project: "Ce projet"
             case .account: "Mon compte"
             case .vault: "Ce coffre"
             case .app: "L'app"
@@ -55,6 +57,7 @@ struct SettingsPage: View {
 
         var detail: LocalizedStringKey {
             switch self {
+            case .project: "Son nom, son partage et sa suppression."
             case .account: "Le même dans tous tes coffres, gardé sur ce Mac."
             case .vault: "Son fichier, sa protection et sa synchronisation."
             case .app: "La langue et l'affichage de Hush."
@@ -63,12 +66,26 @@ struct SettingsPage: View {
 
         var symbol: String {
             switch self {
+            case .project: "point.3.connected.trianglepath.dotted"
             case .account: "person.crop.circle"
             case .vault: "shippingbox"
             case .app: "macwindow"
             }
         }
     }
+
+    private var available: [Section] {
+        Section.allCases.filter {
+            switch $0 {
+            // nothing open: nothing to set in it
+            case .project: store.currentInvestigation != nil
+            case .vault: store.meta != nil
+            default: true
+            }
+        }
+    }
+
+    private var section: Section { chosen.flatMap { available.contains($0) ? $0 : nil } ?? available[0] }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -108,9 +125,8 @@ struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Réglages").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.secondary)
                 .padding(.horizontal, 11).padding(.bottom, 12)
-            // no vault open: nothing to set in it
-            ForEach(Section.allCases.filter { $0 != .vault || store.meta != nil }, id: \.self) { s in
-                SectionButton(section: s, selected: s == section) { section = s }
+            ForEach(available, id: \.self) { s in
+                SectionButton(section: s, selected: s == section) { chosen = s }
             }
             Spacer()
             Text(verbatim: "Hush " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
@@ -124,6 +140,8 @@ struct SettingsPage: View {
 
     @ViewBuilder private var content: some View {
         switch section {
+        case .project:
+            if let tree = store.current?.tree { ProjectSettings(id: tree.uuid, title: tree.title) }
         case .account:
             AccountIdentity()
         case .vault:
@@ -146,6 +164,81 @@ struct SettingsPage: View {
                 SidebarSettingsRow()
             }
         }
+    }
+}
+
+/// The open project: its name, its copies in a file, and taking it out of the vault.
+private struct ProjectSettings: View {
+    @EnvironmentObject var store: VaultStore
+    let id: UUID
+    let title: String
+    @State private var sheet: ProjectSheet?
+
+    var body: some View {
+        SettingsGroup(title: "Nom") { ProjectNameRow(id: id, title: title).id(id) }
+        SettingsGroup(title: "Partage et sauvegarde") {
+            SettingsRow(symbol: "square.and.arrow.up", title: Text("Partager"), detail: Text("Une copie du projet dans un fichier, à donner à quelqu'un.")) {
+                Button("Partager…") { sheet = .share(id) }.buttonStyle(HushButtonStyle())
+            } more: {}
+            PanelLine()
+            SettingsRow(symbol: "externaldrive", title: Text("Sauvegarde"), detail: Text("Le projet dans un fichier, avec ta place dedans.")) {
+                Button("Sauvegarder…") { sheet = .backUp(id) }.buttonStyle(HushButtonStyle())
+            } more: {}
+            if let c = store.copies.first(where: { $0.investigation == id }), c.into != nil {
+                PanelLine()
+                SettingsRow(symbol: "arrow.triangle.merge", title: Text("Fusionner dans l'original"), detail: Text("Ce projet est une copie : ses changements peuvent rejoindre l'original.")) {
+                    Button("Fusionner…") { sheet = .merge(c) }.buttonStyle(HushButtonStyle())
+                } more: {}
+            }
+        }
+        SettingsGroup(title: "Suppression") {
+            SettingsRow(symbol: "trash", title: Text("Supprimer le projet"), detail: Text("Il disparaît de ce coffre. Les autres membres gardent leur copie.")) {
+                Button("Supprimer…") {
+                    guard InvestigationActions.confirmDelete(title) else { return }
+                    store.showSettings = false
+                    store.deleteInvestigation(id)
+                }
+                .buttonStyle(HushButtonStyle(danger: true))
+            } more: {}
+        }
+        .projectSheets($sheet, store)
+    }
+}
+
+/// The open project's name, changed in place.
+private struct ProjectNameRow: View {
+    @EnvironmentObject var store: VaultStore
+    let id: UUID
+    let title: String
+    @State private var name = ""
+    @State private var renaming = false
+    @FocusState private var writing: Bool
+
+    var body: some View {
+        SettingsRow(symbol: "pencil", title: Text(verbatim: title),
+                    detail: Text("Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.")) {
+            Button(renaming ? tr("Annuler") : tr("Renommer…")) {
+                name = title
+                withAnimation(HushMotion.snap) { renaming.toggle() }
+            }
+            .buttonStyle(HushButtonStyle())
+        } more: {
+            if renaming {
+                HStack(spacing: 8) {
+                    HushField(placeholder: "Titre du projet", text: $name)
+                        .focused($writing).onSubmit(save).onAppear { writing = true }
+                    Button("Enregistrer", action: save).buttonStyle(HushButtonStyle(primary: true)).disabled(typed.isEmpty)
+                }
+            }
+        }
+    }
+
+    private var typed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func save() {
+        guard !typed.isEmpty else { return }
+        if typed != title { store.renameInvestigation(id, to: typed) }
+        withAnimation(HushMotion.snap) { renaming = false }
     }
 }
 

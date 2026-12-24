@@ -6,7 +6,6 @@ enum Page: Hashable {
     case home
     case investigation(UUID)
     case files
-    case trash
 }
 
 /// The open vault and what the window shows. Every write goes through the core and is saved at once.
@@ -83,12 +82,12 @@ final class VaultStore: ObservableObject {
 
     init() { loadAccount() }
 
-    /// The investigation that writes go to: the open one, also on its Files and Trash pages.
+    /// The investigation that writes go to: the open one, also on its Files page.
     var currentInvestigation: UUID? {
         switch page {
         case .home: nil
         case .investigation(let u): u
-        case .files, .trash: current?.tree.uuid
+        case .files: current?.tree.uuid
         }
     }
 
@@ -514,9 +513,12 @@ final class VaultStore: ObservableObject {
     }
 
     func deleteInvestigation(_ inv: UUID) {
-        write { try $0.call("delete_investigation", ["inv": inv]) }
-        page = .home
-        current = nil
+        write {
+            try $0.call("delete_investigation", ["inv": inv])
+            // before the reload, which reads the open one again
+            page = .home
+            current = nil
+        }
     }
 
     @discardableResult

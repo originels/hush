@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What is open beside the sidebar.
 enum SidebarPanel {
-    case account, tor, history, members
+    case account, tor, history, trash, members
 }
 
 /// The frame of the panels.

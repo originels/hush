@@ -36,7 +36,6 @@ struct MainWindow: View {
                 case .home: HomePage()
                 case .investigation: InvestigationPage()
                 case .files: FilesPage()
-                case .trash: TrashPage()
                 }
             }
             // the graph goes on behind the sidebar

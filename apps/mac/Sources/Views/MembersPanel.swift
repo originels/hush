@@ -510,7 +510,7 @@ struct MembersPanel: View {
             }
             .background(frame)
             if let r = mine(d), r != .owner, !d.view.open {
-                SettingsRow(symbol: "rectangle.portrait.and.arrow.right", title: Text("Quitter le projet"),
+                SettingsRow(symbol: "person.crop.circle.badge.minus", title: Text("Quitter le projet"),
                             detail: Text("Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.")) {
                     Button("Quitter…") {
                         confirm = Confirm(title: tr("Quitter le projet ?"), message: tr("Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation."), button: tr("Quitter")) {

@@ -11,7 +11,7 @@ extension VaultStore {
     var myHandle: String { (meHere ?? identity)?.handle ?? author }
 
     /// The name and key used in the open investigation.
-    var meHere: IdentityInfo? { shownInvestigation == nil ? nil : membersData?.me }
+    var meHere: IdentityInfo? { currentInvestigation == nil ? nil : membersData?.me }
 
     func loadMembers() {
         guard let h = handle, let inv = shownInvestigation else {

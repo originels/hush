@@ -31,7 +31,8 @@ struct AccountPanel: View {
             }
             .padding(6)
             PanelLine()
-            AccountRow(title: tr("Revenir à l'accueil"), symbol: "house") { close(); home() }
+            AccountRow(title: tr("Sortir du projet"), symbol: "rectangle.portrait.and.arrow.forward", tint: HushTheme.red) { close(); home() }
+                .help("Revient à la liste de tes projets. Rien n'est supprimé.")
                 .padding(6)
         }
         .modifier(PanelFrame(close: close))

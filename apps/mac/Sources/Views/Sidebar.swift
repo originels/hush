@@ -57,7 +57,6 @@ struct Sidebar: View {
     private let place = SidebarPlace()
     @State private var hover = false
     @State private var hoverTask: Task<Void, Never>?
-    @State private var sheet: ProjectSheet?
     /// The height a panel may take.
     @State private var room: CGFloat = 500
 
@@ -72,7 +71,7 @@ struct Sidebar: View {
             }
             SidebarRow(title: tr("Fichiers"), symbol: "folder", badge: store.items.filter { $0.file != nil }.count, open: open, selected: store.page == .files) { store.page = .files }
             historyRow
-            SidebarRow(title: tr("Corbeille"), symbol: "trash", badge: store.current?.trash.count ?? 0, open: open, selected: store.page == .trash) { store.page = .trash }
+            SidebarRow(title: tr("Corbeille"), symbol: "trash", badge: store.current?.trash.count ?? 0, open: open, lit: panel == .trash) { toggle(.trash) }
             SidebarRow(title: tr("Membres"), symbol: "person.2",
                        badge: store.membersData?.view.members.filter { $0.status == "in" }.count ?? store.current?.tree.members.count ?? 0,
                        alert: membersWaiting, open: open, lit: panel == .members) { toggle(.members) }
@@ -84,7 +83,6 @@ struct Sidebar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel([SyncLabel.title(store.syncPhase), SyncLabel.note(store)].compactMap { $0 }.joined(separator: ", "))
-            SidebarRow(title: tr("Réglages"), symbol: "gearshape", open: open, selected: store.showSettings) { store.showSettings = true }
             accountRow
         }
         .padding(.vertical, 10)
@@ -107,6 +105,7 @@ struct Sidebar: View {
                     case .account: AccountPanel(home: goHome, close: close)
                     case .tor: TorPanel(close: close)
                     case .history: HistoryPanel(room: room, close: close)
+                    case .trash: TrashPanel(room: room, close: close)
                     case .members: MembersPanel(room: room, close: close)
                     }
                 }
@@ -123,7 +122,6 @@ struct Sidebar: View {
             SidebarPlace.panelOpen = false
             panel = nil
         }
-        .projectSheets($sheet, store)
     }
 
     /// The number of versions; in manual mode, what waits instead: drafts, to send, to take in.
@@ -171,10 +169,7 @@ struct Sidebar: View {
                 }
             }
             .padding(.leading, 8)
-            Spacer(minLength: 4)
-            if let data = store.current {
-                InvestigationMenu(id: data.tree.uuid, title: data.tree.title, sheet: $sheet)
-            }
+            Spacer(minLength: 10)
         }
         .modifier(Unfolding(open: open, height: 38))
         .allowsHitTesting(open)

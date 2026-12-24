@@ -125,10 +125,11 @@ Ce lien a un mot de passe
 Ce lien n'est plus valable
 Ce mot de passe n'ouvre pas ce fichier.
 Ce mot de passe ou ce code n'ouvre pas ce fichier.
+Ce projet
+Ce projet est une copie : ses changements peuvent rejoindre l'original.
 Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton compte, ta photo n'y est pas partagée.
 Ce que la flèche veut dire
 Ce que tu as changé
-Ce qui a été retiré du projet reste récupérable.
 Centrer sur le graphe
 Certificat SSL
 Cet élément n'existe plus.
@@ -327,6 +328,7 @@ Hush suit la langue du Mac, sauf si tu en choisis une ici.
 Hébergeur
 Identifiant
 Identité
+Il disparaît de ce coffre. Les autres membres gardent leur copie.
 Il faut l'accord d'un second admin ou du propriétaire.
 Il n'existe aucun moyen de récupérer un mot de passe oublié. Garde aussi une sauvegarde de tes projets.
 Il n'y a plus de conflit dans ce projet.
@@ -365,6 +367,7 @@ Le coffre ouvert sera enregistré et verrouillé.
 Le hash d'un fichier ou d'un mot de passe
 Le même dans tous tes coffres, gardé sur ce Mac.
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
+Le projet dans un fichier, avec ta place dedans.
 Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
 Le projet redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
 Le tableau est vide
@@ -491,6 +494,7 @@ Ouvrir…
 Par défaut
 Parents
 Partage enregistré
+Partage et sauvegarde
 Partager
 Partager ma photo
 Partager…
@@ -568,6 +572,7 @@ Relier la carte
 Relier la pièce jointe
 Relier à
 Remarque
+Remet la carte dans le projet
 Renommage
 Renommer
 Renommer le projet
@@ -590,7 +595,7 @@ Revenir
 Revenir à 100 %
 Revenir à cette version
 Revenir à cette version ?
-Revenir à l'accueil
+Revient à la liste de tes projets. Rien n'est supprimé.
 Rien de nouveau chez les autres membres.
 Rien encore
 Rien n'a été retiré de ce projet.
@@ -645,16 +650,21 @@ Situation familiale
 Solde
 Son auteur n'avait pas le droit de la prendre
 Son fichier, sa protection et sa synchronisation.
+Son nom, son partage et sa suppression.
+Sortir du projet
 Source
 Sous-domaines
 Statut
 Style
 Style copié
 Successeur
+Suppression
 Supprimer
+Supprimer le projet
 Supprimer le projet…
 Supprimer ma copie
 Supprimer « %@ » ?
+Supprimer…
 Surligneur
 Surnom
 Synchronisation
@@ -710,6 +720,7 @@ Tout décocher
 Tout est tranché
 Tout est à jour.
 Tout montrer
+Tout reste récupérable
 Tout sélectionner
 Tout voir
 Tout voir (%lld)
@@ -758,6 +769,7 @@ Une adresse IPv4 ou IPv6
 Une adresse e-mail
 Une adresse, une ville ou un point sur la carte
 Une base ou un fichier qui a fuité
+Une copie du projet dans un fichier, à donner à quelqu'un.
 Une courte note, par exemple comment tu le sais
 Une machine ou un sous-domaine
 Une phrase de 6 mots ou plus
