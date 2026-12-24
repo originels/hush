@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/hush-core", "crates/hush-net", "crates/hush-cli", "crates/hush-ffi"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/originels/hush"

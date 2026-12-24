@@ -1807,7 +1807,7 @@ dependencies = [
 
 [[package]]
 name = "hush-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1821,7 +1821,7 @@ dependencies = [
 
 [[package]]
 name = "hush-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -1845,7 +1845,7 @@ dependencies = [
 
 [[package]]
 name = "hush-ffi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "hush-core",
@@ -1858,7 +1858,7 @@ dependencies = [
 
 [[package]]
 name = "hush-net"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arti-client",
  "futures",
