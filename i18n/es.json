@@ -1042,5 +1042,8 @@
   "Suppression": "Eliminación",
   "Supprimer le projet": "Eliminar el proyecto",
   "Supprimer…": "Eliminar…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Una copia del proyecto en un archivo, para dársela a alguien."
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Una copia del proyecto en un archivo, para dársela a alguien.",
+  "Retour à la version %@": "Vuelta a la versión %@",
+  "Fusion avec %@": "Fusión con %@",
+  "Ce nom est déjà sur une autre version.": "Este nombre ya está en otra versión."
 }

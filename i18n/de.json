@@ -1048,5 +1048,8 @@
   "Suppression": "Löschen",
   "Supprimer le projet": "Projekt löschen",
   "Supprimer…": "Löschen…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Eine Kopie des Projekts in einer Datei, zum Weitergeben."
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Eine Kopie des Projekts in einer Datei, zum Weitergeben.",
+  "Retour à la version %@": "Zurück zu Version %@",
+  "Fusion avec %@": "Zusammenführung mit %@",
+  "Ce nom est déjà sur une autre version.": "Dieser Name steht schon an einer anderen Version."
 }

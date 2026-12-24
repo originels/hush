@@ -1021,5 +1021,8 @@
   "Suppression": "删除",
   "Supprimer le projet": "删除项目",
   "Supprimer…": "删除…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "项目的文件副本，可交给他人。"
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "项目的文件副本，可交给他人。",
+  "Retour à la version %@": "回到版本 %@",
+  "Fusion avec %@": "与 %@ 合并",
+  "Ce nom est déjà sur une autre version.": "这个名称已用于另一个版本。"
 }

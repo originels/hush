@@ -148,6 +148,8 @@ private struct VersionRow: View {
         a.addButton(withTitle: tr("Poser"))
         a.addButton(withTitle: tr("Annuler"))
         a.window.initialFirstResponder = f
-        if a.runModal() == .alertFirstButtonReturn, !f.stringValue.isEmpty { store.tag(f.stringValue) }
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let name = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { store.tag(name, version: version.id) }
     }
 }

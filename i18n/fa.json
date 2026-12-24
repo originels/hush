@@ -1042,5 +1042,8 @@
   "Suppression": "حذف",
   "Supprimer le projet": "حذف پروژه",
   "Supprimer…": "حذف…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "نسخه‌ای از پروژه در یک فایل، برای دادن به کسی."
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "نسخه‌ای از پروژه در یک فایل، برای دادن به کسی.",
+  "Retour à la version %@": "بازگشت به نسخهٔ %@",
+  "Fusion avec %@": "ادغام با %@",
+  "Ce nom est déjà sur une autre version.": "این نام از قبل روی نسخهٔ دیگری است."
 }

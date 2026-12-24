@@ -1094,5 +1094,8 @@
   "Suppression": "Удаление",
   "Supprimer le projet": "Удалить проект",
   "Supprimer…": "Удалить…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Копия проекта в файле, чтобы передать кому-то."
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Копия проекта в файле, чтобы передать кому-то.",
+  "Retour à la version %@": "Возврат к версии %@",
+  "Fusion avec %@": "Слияние с %@",
+  "Ce nom est déjà sur une autre version.": "Это имя уже есть у другой версии."
 }

@@ -730,9 +730,14 @@ final class VaultStore: ObservableObject {
         write { try $0.call("restore", ["inv": inv, "version": version]) }
     }
 
-    func tag(_ name: String) {
+    func tag(_ name: String, version: String) {
         guard let inv = currentInvestigation else { return }
-        write { try $0.call("tag", ["inv": inv, "name": name]) }
+        // the same name would silently leave the other version
+        if let marked = current?.tags[name], marked != version {
+            error = tr("Ce nom est déjà sur une autre version.")
+            return
+        }
+        write { try $0.call("tag", ["inv": inv, "name": name, "version": version]) }
     }
 
     func export(_ item: Item) {

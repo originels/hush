@@ -610,7 +610,17 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
         }
         "restore" => json!(v.restore(u(r, "inv")?, id(r, "version")?)?),
         "tag" => {
-            v.tag(u(r, "inv")?, s(r, "name")?, None)?;
+            // { inv, name, version? }: the current version by default
+            let inv = u(r, "inv")?;
+            let version = match os(r, "version") {
+                Some(t) => Some(t.parse().map_err(invalid)?),
+                None => None,
+            };
+            if let Some(id) = version {
+                // only a version of this project
+                v.tree_at(inv, id)?;
+            }
+            v.tag(inv, s(r, "name")?, version)?;
             json!(true)
         }
         "change_password" => {
@@ -732,4 +742,36 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
         }
         other => return Err(invalid(format!("opération inconnue : {other}"))),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(v: &mut Vault, r: Value) -> Value {
+        dispatch(v, &r).unwrap_or_else(|e| panic!("{r}: {}", e.message))
+    }
+
+    #[test]
+    fn a_milestone_goes_on_the_version_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = CreateOptions { name: "Test".into(), credentials: Some(Credentials::password("test")), kdf: KdfParams::insecure_fast(), author: "renard".into() };
+        let mut v = Vault::create(&dir.path().join("t.hush"), options).unwrap();
+        let inv = call(&mut v, json!({ "op": "create_investigation", "title": "Projet" }));
+        let old = call(&mut v, json!({ "op": "checkpoint", "inv": inv, "message": "première piste" }));
+        let now = call(&mut v, json!({ "op": "checkpoint", "inv": inv, "message": "la suite" }));
+        assert_ne!(old, now);
+
+        call(&mut v, json!({ "op": "tag", "inv": inv, "name": "ancien", "version": old }));
+        call(&mut v, json!({ "op": "tag", "inv": inv, "name": "actuel" }));
+        let tags = call(&mut v, json!({ "op": "investigation", "inv": inv }))["tags"].clone();
+        assert_eq!(tags, json!({ "ancien": old, "actuel": now }));
+
+        // not a version, or one of another project
+        let other = call(&mut v, json!({ "op": "create_investigation", "title": "Autre" }));
+        let theirs = call(&mut v, json!({ "op": "checkpoint", "inv": other, "message": "ailleurs" }));
+        for bad in [json!("zz"), theirs] {
+            assert!(dispatch(&mut v, &json!({ "op": "tag", "inv": inv, "name": "x", "version": bad })).is_err());
+        }
+    }
 }

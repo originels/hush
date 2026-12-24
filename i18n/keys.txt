@@ -125,6 +125,7 @@ Ce lien a un mot de passe
 Ce lien n'est plus valable
 Ce mot de passe n'ouvre pas ce fichier.
 Ce mot de passe ou ce code n'ouvre pas ce fichier.
+Ce nom est déjà sur une autre version.
 Ce projet
 Ce projet est une copie : ses changements peuvent rejoindre l'original.
 Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton compte, ta photo n'y est pas partagée.
@@ -299,6 +300,7 @@ Fournisseur
 Fuites de données
 Fuseau horaire
 Fusion
+Fusion avec %@
 Fusion de la copie
 Fusionner
 Fusionner dans l'original
@@ -591,6 +593,7 @@ Retirer l'étoile
 Retirer la photo
 Retirer un lien
 Retour
+Retour à la version %@
 Revenir
 Revenir à 100 %
 Revenir à cette version

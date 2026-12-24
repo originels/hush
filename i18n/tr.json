@@ -1042,5 +1042,8 @@
   "Suppression": "Silme",
   "Supprimer le projet": "Projeyi sil",
   "Supprimer…": "Sil…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Birine vermek için projenin dosya halinde bir kopyası."
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "Birine vermek için projenin dosya halinde bir kopyası.",
+  "Retour à la version %@": "%@ sürümüne dönüş",
+  "Fusion avec %@": "%@ ile birleştirme",
+  "Ce nom est déjà sur une autre version.": "Bu ad zaten başka bir sürümde."
 }

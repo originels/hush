@@ -1042,5 +1042,8 @@
   "Suppression": "Deletion",
   "Supprimer le projet": "Delete the project",
   "Supprimer…": "Delete…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "A copy of the project in a file, to give to someone."
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "A copy of the project in a file, to give to someone.",
+  "Retour à la version %@": "Back to version %@",
+  "Fusion avec %@": "Merge with %@",
+  "Ce nom est déjà sur une autre version.": "This name is already on another version."
 }

@@ -1140,5 +1140,8 @@
   "Suppression": "الحذف",
   "Supprimer le projet": "حذف المشروع",
   "Supprimer…": "حذف…",
-  "Une copie du projet dans un fichier, à donner à quelqu'un.": "نسخة من المشروع في ملف لتعطيها لشخص ما."
+  "Une copie du projet dans un fichier, à donner à quelqu'un.": "نسخة من المشروع في ملف لتعطيها لشخص ما.",
+  "Retour à la version %@": "العودة إلى الإصدار %@",
+  "Fusion avec %@": "دمج مع %@",
+  "Ce nom est déjà sur une autre version.": "هذا الاسم موجود بالفعل على إصدار آخر."
 }

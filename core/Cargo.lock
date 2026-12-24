@@ -1852,6 +1852,7 @@ dependencies = [
  "hush-net",
  "serde",
  "serde_json",
+ "tempfile",
  "uuid",
 ]
 

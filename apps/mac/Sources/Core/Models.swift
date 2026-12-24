@@ -538,14 +538,21 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
     var short: String { String(id.prefix(10)) }
 
     var summary: String {
-        if !message.isEmpty { return message }
+        // the core writes these in French
+        if kind == .restore, let m = message.wholeMatch(of: #/restauration de (\w+)/#) {
+            return tr("Retour à la version \(String(m.1.prefix(7)))")
+        }
+        if kind == .merge, let m = message.wholeMatch(of: #/fusion avec (.+)/#) {
+            return tr("Fusion avec \(String(m.1))")
+        }
+        if !message.isEmpty, !(kind == .merge && message == "membres") { return message }
         let parts = actions.map { a -> String in
             let verb = switch a.op {
             case "create": tr("Création")
             case "add": tr("Ajout")
             case "edit": tr("Modification")
-            case "delete": tr("Corbeille")
-            case "restore_item": tr("Récupération")
+            case "delete", "trash": tr("Corbeille")
+            case "undelete", "restore_item": tr("Récupération")
             case "link": tr("Lien")
             case "unlink": tr("Lien retiré")
             case "move": tr("Déplacement")
@@ -557,9 +564,12 @@ struct VersionInfo: Decodable, Identifiable, Hashable {
             case "fork": tr("Copie créée")
             case "merge_copy": tr("Fusion de la copie")
             case "resolve": tr("Conflit tranché")
+            case "member", "join": tr("Membres")
+            case "status", "summary", "tags": tr("Titre, résumé ou étiquettes modifiés")
             default: a.op.capitalized
             }
-            return a.detail.isEmpty ? verb : "\(verb) · \(a.detail)"
+            // these details are the core's own words, not a name
+            return a.detail.isEmpty || ["resolve", "status", "merge"].contains(a.op) ? verb : "\(verb) · \(a.detail)"
         }
         var seen = Set<String>()
         let unique = parts.filter { seen.insert($0).inserted }
