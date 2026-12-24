@@ -33,25 +33,23 @@ h2 { margin: 12px 0 0; font-size: clamp(30px, 4.4vw, 42px); line-height: 1.08; l
 .lang a:hover { background: var(--hover); }
 .lang a[aria-current]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
 
-/* Opening: the promise on one side, what to do on the other, then the app */
+/* Opening: the promise, what to do, then the globe, all on one axis */
 .hero { padding: 72px 0 24px; }
-.intro { display: grid; grid-template-columns: 0.95fr 1fr; gap: 32px 48px; align-items: end; }
-.intro > * { min-width: 0; }
+.intro { text-align: center; }
 .hero h1 { margin: 0; font-size: clamp(42px, 6.2vw, 76px); line-height: 1; font-weight: 700; letter-spacing: -0.038em; text-wrap: balance; }
-.lead { margin: 0; font-size: 18px; line-height: 1.55; color: var(--body); text-wrap: pretty; }
-.cta-row { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+.lead { max-width: 640px; margin: 24px auto 0; font-size: 18px; line-height: 1.55; color: var(--body); text-wrap: pretty; }
+.cta-row { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .btn { height: 46px; padding: 0 22px; display: inline-flex; align-items: center; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.06); color: var(--ink); font-weight: 600; font-size: 15px; text-decoration: none; }
 .btn:hover { background: rgba(255, 255, 255, 0.11); }
 .btn.primary { border-color: var(--ink); background: var(--ink); color: var(--dark); }
 .btn.primary:hover { background: #fff; color: var(--dark); }
 .btn { gap: 10px; }
 /* what it runs on, and what GitHub counts */
-.about { margin: 20px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; font-weight: 500; color: var(--body); }
+.about { margin: 20px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; font-size: 14px; font-weight: 500; color: var(--body); }
 .about li { display: inline-flex; align-items: center; gap: 7px; }
-.about li[hidden] { display: none; }
 .about svg { flex: none; }
 .about .later { color: var(--muted); }
-.install { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 6px 6px 6px 16px; border: 1px solid var(--edge); border-radius: 12px; background: #000; }
+.install { display: flex; align-items: center; gap: 12px; max-width: 566px; margin: 20px auto 0; padding: 6px 6px 6px 16px; text-align: left; border: 1px solid var(--edge); border-radius: 12px; background: #000; }
 .install code { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 12px; line-height: 32px; }
 .install button { flex: none; height: 34px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: rgba(255, 255, 255, 0.06); color: var(--ink); font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; }
 .install button:hover { background: rgba(255, 255, 255, 0.12); }
@@ -62,11 +60,11 @@ h2 { margin: 12px 0 0; font-size: clamp(30px, 4.4vw, 42px); line-height: 1.08; l
 .hint { margin: 16px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
 
 /* The app itself. --u is one point of a 1180-point window, whatever its size here. */
-.app { position: relative; margin-top: 56px; border: 1px solid var(--edge); border-radius: 14px; overflow: hidden; background: #000; container-type: inline-size; font-size: 13px; user-select: none; -webkit-user-select: none; }
+.demo { padding-bottom: 0; }
+.app { position: relative; border: 1px solid var(--edge); border-radius: 14px; overflow: hidden; background: #000; container-type: inline-size; font-size: 13px; user-select: none; -webkit-user-select: none; }
 .app > * { --u: max(0.86px, 100cqw / 1180); }
 .app [hidden] { display: none !important; }
 .board svg { display: block; width: 100%; height: auto; }
-.board .node, .board .edge, .board .plug { animation: none; }
 .app button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: start; cursor: pointer; }
 .app strong { font-weight: 600; color: var(--ink); }
 .app small { font-size: calc(11.5 * var(--u)); color: var(--muted); }
@@ -177,42 +175,11 @@ h2 { margin: 12px 0 0; font-size: clamp(30px, 4.4vw, 42px); line-height: 1.08; l
 .thumb { display: flex; justify-content: center; padding: calc(22 * var(--u)) 0; margin-bottom: calc(8 * var(--u)); border-radius: calc(7 * var(--u)); background: #0e0b14; } .thumb svg { width: calc(64 * var(--u)); height: calc(64 * var(--u)); }
 .toast { position: absolute; z-index: 5; left: 50%; bottom: 18px; translate: -50% 0; max-width: calc(100% - 32px); padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; background: #141414; color: var(--ink); }
 
-/* Inside a .hush file */
-.tour-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 40px; padding: 72px 0; }
-.tour-text { flex: 1 1 340px; min-width: 0; }
-.tour-art { flex: 1 1 420px; min-width: 0; }
-.tour-art > svg { display: block; width: 100%; max-height: 580px; }
-.steps { margin: 32px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 18px; }
-.steps li { display: flex; gap: 14px; transition: opacity 0.4s; }
-.steps li[data-state="next"] { opacity: 0.4; }
-.num { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--edge); background: #000; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--ink); transition: background 0.4s, color 0.4s; }
-.steps li[data-state="now"] .num { background: var(--ink); border-color: var(--ink); color: var(--dark); }
-.steps strong { font-size: 16px; }
-.steps p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
-[data-on] { transition: opacity 0.8s, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
-[data-on="off"] { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)); }
-@media (min-width: 900px) {
-  .tour.scrolls { height: 280vh; }
-  .tour.scrolls .tour-stage { position: sticky; top: 0; min-height: 100vh; }
-}
-
 /* Sections */
 .block { padding: 88px 0; }
-.byfile { display: grid; grid-template-columns: 1fr 1.1fr; gap: 32px 72px; align-items: center; margin-top: 48px; }
 .block h3 { font-size: 22px; letter-spacing: -0.015em; margin: 0; }
-.byfile p, .overtor p { margin: 14px 0 0; font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 56ch; }
-.sheet { padding: 22px; border: 1px solid var(--edge); border-radius: var(--corner); background: #000; }
-.sheet strong { display: block; font-size: 17px; } .sheet small { display: block; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.sheet h4 { margin: 18px 0 6px; font-size: 12px; color: var(--muted); }
 .code { margin-bottom: 12px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; }
 .code code { font-size: clamp(12px, 3.6vw, 17px); font-weight: 600; white-space: nowrap; }
-.overtor { margin-top: 88px; }
-/* the title stays while the cards pile up beside it */
-.stack { display: grid; grid-template-columns: 0.8fr 1fr; gap: 32px 72px; align-items: start; }
-.stack h2 { position: sticky; top: 120px; margin: 0; }
-.facts { margin: 0; }
-.facts div { position: sticky; top: calc(104px + var(--i, 0) * 12px); min-height: 148px; margin-bottom: 18px; padding: 24px 26px; border: 1px solid var(--edge); border-radius: var(--corner); background: #000; }
-.facts dt { font-weight: 600; font-size: 21px; letter-spacing: -0.015em; } .facts dd { margin: 8px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--muted); }
 
 /* What goes in, the file, what comes out */
 .mid { margin: 0 auto; text-align: center; }
@@ -226,22 +193,6 @@ h2 { margin: 12px 0 0; font-size: clamp(30px, 4.4vw, 42px); line-height: 1.08; l
 .wires circle { fill: #fff; offset-rotate: 0deg; animation: travel 3.6s linear infinite backwards; }
 .wires .gone { fill: var(--blue); }
 
-/* A service's name, typed, and its logo */
-.seek { display: grid; grid-template-columns: 1fr 1.1fr; gap: 32px 72px; align-items: center; }
-.seek h2 { margin: 0; }
-.seek p { margin: 16px 0 0; font-size: 16px; line-height: 1.6; color: var(--muted); max-width: 52ch; }
-.orbits { position: relative; height: 420px; }
-.field { position: absolute; left: 8%; right: 8%; top: calc(50% - 30px); height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 20px; border: 1px solid var(--blue); border-radius: 999px; background: #000; font-size: 18px; font-weight: 500; }
-.slot { width: 22px; height: 22px; display: flex; color: var(--muted); }
-.slot svg { width: 22px; height: 22px; }
-.slot.found { color: var(--ink); animation: pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.field .caret { margin-left: -9px; height: 20px; width: 2px; }
-.bub { position: absolute; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--edge); border-radius: 50%; background: #000; color: #9ca3af; transition: color 0.35s, border-color 0.35s, box-shadow 0.35s, scale 0.35s; animation: bob 6s ease-in-out infinite alternate; }
-.bub svg { width: 30px; height: 30px; }
-.bub.hit { color: #fff; border-color: var(--blue); box-shadow: 0 0 34px rgba(76, 155, 255, 0.45); scale: 1.18; }
-.b0 { left: 6%; top: 12%; } .b1 { left: 30%; top: 2%; animation-delay: -2s; } .b2 { left: 55%; top: 10%; animation-delay: -4s; } .b3 { left: 80%; top: 3%; animation-delay: -1s; }
-.b4 { left: 2%; top: 74%; animation-delay: -3s; } .b5 { left: 27%; top: 80%; animation-delay: -5s; } .b6 { left: 52%; top: 70%; animation-delay: -1.5s; } .b7 { left: 77%; top: 78%; animation-delay: -3.5s; }
-
 /* Half of the Earth at night, rising under the title */
 .globe { display: block; width: 100vw; height: clamp(340px, 33vw, 500px); margin: -24px calc(50% - 50vw) 0; pointer-events: none; }
 .globe[hidden] { display: none; }
@@ -253,27 +204,9 @@ h2 { margin: 12px 0 0; font-size: clamp(30px, 4.4vw, 42px); line-height: 1.08; l
 .top { display: flex; align-items: center; gap: 12px; padding: 16px; }
 .card h3 { margin: 0; font-size: 16px; line-height: 1.25; }
 .card p { margin: 0 16px; padding: 14px 0 18px; border-top: 1px solid var(--soft); font-size: 14.5px; line-height: 1.55; color: var(--muted); }
-.card .num { width: 36px; height: 36px; border: 0; font-size: 14px; color: var(--blue); background: rgba(76, 155, 255, 0.15); }
-/* steps joined by a link: dark where it leaves, bright where its plug lands */
-@media (min-width: 940px) {
-  .linked { gap: 56px; }
-  .linked .card + .card::before { content: ""; position: absolute; right: 100%; top: 34px; width: 57px; height: 1.5px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), #fff); }
-  .linked .card + .card::after { content: ""; position: absolute; right: 100%; top: 26px; width: 4px; height: 18px; border-radius: 4px 0 0 4px; background: #fff; }
-}
 
-.cli { display: flex; flex-wrap: wrap; align-items: center; gap: 40px; }
-.cli-text { flex: 1 1 300px; min-width: 0; }
-.cli-text p { margin: 16px 0 0; font-size: 16px; line-height: 1.6; color: var(--muted); }
-.cli-text .cli-text code { font-size: 14px; color: var(--ink); }
-.term { flex: 999 1 520px; min-width: 0; border: 1px solid var(--edge); border-radius: var(--corner); background: #000; overflow: hidden; }
-.term .dots { display: flex; gap: 8px; height: 40px; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--soft); }
-.term .dots span { width: 11px; height: 11px; border-radius: 50%; background: #3a3d44; }
-.term pre { margin: 0; padding: 20px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 2; color: var(--ink); }
-.term b { font-weight: 400; color: var(--muted); }
-.tl { display: block; }
-.term.run .tl { overflow: hidden; white-space: nowrap; animation: type 1s steps(32) backwards; }
-.caret { display: inline-block; width: 8px; height: 16px; background: var(--ink); vertical-align: -3px; animation: blink 1s steps(1) infinite; }
-
+#sharing h2 { margin: 0; }
+#sharing .duo { margin-top: 36px; }
 .duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 .duo > div { padding: 32px; border: 1px solid var(--edge); border-radius: var(--corner); background: #000; }
 .duo h2 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
@@ -303,38 +236,20 @@ footer div { display: flex; flex-wrap: wrap; gap: 20px; }
 footer a { color: var(--muted); }
 
 /* Motion */
-@keyframes draw { from { stroke-dashoffset: 400; } }
 @keyframes show { from { opacity: 0; } }
-@keyframes pop { from { opacity: 0; transform: scale(0.3); } }
 @keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes type { from { width: 0; } }
-@keyframes bob { from { transform: translateY(-7px); } to { transform: translateY(9px); } }
 @keyframes blink { 50% { opacity: 0; } }
-.plug { animation: show 0.5s ease-out backwards; }
-.edge { stroke-dasharray: 400; animation: draw 1.4s ease-out backwards; }
-.node { transform-box: fill-box; transform-origin: center; animation: pop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
-.orbit { transform-box: view-box; transform-origin: 260px 212px; animation: spin 70s linear infinite; }
-/* what rises as it comes into view; the script adds the class, so without it all is there */
-.rise { opacity: 0; translate: 0 34px; transition: opacity 0.7s, translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--late, 0s); }
-.wires.rise { translate: none; transition-delay: 0.6s; }
-.rise.seen { opacity: 1; translate: 0 0; }
 .hero h1 .turn, .hero h1 .rest { display: block; }
 .hero h1 .turn { white-space: nowrap; }
-.hero h1 .turn i { display: inline-block; width: 3px; height: 0.8em; margin-left: 4px; background: var(--blue); vertical-align: -0.06em; animation: blink 1s steps(1) infinite; }
+.hero h1 .turn i { display: inline-block; width: 3px; height: 0.8em; margin: 0 -7px 0 4px; background: var(--blue); vertical-align: -0.06em; animation: blink 1s steps(1) infinite; }
 @media (max-width: 760px) {
   .links { display: none; }
   .hero { padding-top: 48px; }
-  .intro, .byfile, .stack, .seek { grid-template-columns: minmax(0, 1fr); }
-  .stack h2 { position: static; }
-  .facts div { min-height: 168px; padding: 20px; top: calc(84px + var(--i, 0) * 9px); }
   .flow { grid-template-columns: 1fr; gap: 64px; margin-top: 40px; }
   .flow ul { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px; }
   .flow li { min-height: 46px; padding: 0 14px; gap: 9px; font-size: 14px; }
   .hub { width: 128px; height: 128px; border-radius: 34px; } .hub svg { width: 64px; height: 64px; }
-  .orbits { height: 340px; } .bub { width: 54px; height: 54px; } .bub svg { width: 23px; height: 23px; }
   .globe { height: calc(32.2vw + 64px); margin-top: 0; }
-  .overtor { margin-top: 64px; }
   /* the board keeps its size, centred on the middle card; the sidebar stays folded beside its panel */
   .board svg { width: 900px; margin-left: calc(50% - 440px); }
   .app > * { --u: 1px; }
@@ -352,6 +267,8 @@ footer a { color: var(--muted); }
 }
 @media (max-width: 360px) {
   .hero h1 { font-size: 36px; }
+  .duo > div { padding: 24px; }
+  .duo h2 { font-size: 23px; hyphens: auto; overflow-wrap: anywhere; }
   .app > * { --u: 0.84px; }
   .panel .line { flex-wrap: wrap; }
   .vers div { flex-wrap: wrap; }

@@ -18,32 +18,7 @@ Custom|Personnalisé|Personalizado|Benutzerdefiniert
 created|a créé|creó|hat erstellt
 drew|a dessiné|dibujó|hat gezeichnet
 A project graph: the alias originels linked to Nook, Tumble and Hush, a logo and a domain|Le graphe d’un projet : le pseudo originels relié à Nook, Tumble et Hush, à un logo et à un domaine|El grafo de un proyecto: el alias originels enlazado a Nook, Tumble y Hush, a un logo y a un dominio|Der Graph eines Projekts: das Pseudonym originels, verknüpft mit Nook, Tumble und Hush, einem Logo und einer Domain
-It doesn't search for you. It keeps, links, tracks and protects.|Il ne cherche pas à ta place. Il range, relie, suit et protège.|No busca por ti. Guarda, enlaza, sigue y protege.|Es sucht nicht für dich. Es ordnet, verknüpft, verfolgt und schützt.
-Move it, back it up, send it like any other file.|Déplace-le, sauvegarde-le, envoie-le comme n’importe quel fichier.|Muévelo, haz copia, envíalo como cualquier otro archivo.|Verschieben, sichern, verschicken wie jede andere Datei.
-Everything inside|Tout dedans|Todo dentro|Alles darin
-Files, folders, images, notes, links and entities, joined in one graph.|Fichiers, dossiers, images, notes, liens et entités, reliés dans un seul graphe.|Archivos, carpetas, imágenes, notas, enlaces y entidades, unidos en un solo grafo.|Dateien, Ordner, Bilder, Notizen, Links und Entitäten, verbunden in einem Graphen.
-Versioned like Git|Versionné comme Git|Versionado como Git|Versioniert wie Git
-Every change is a version. Mark the ones that matter, compare two moments, go back.|Chaque changement est une version. Marque celles qui comptent, compare deux moments, reviens en arrière.|Cada cambio es una versión. Marca las que importan, compara dos momentos, vuelve atrás.|Jede Änderung ist eine Version. Markiere die wichtigen, vergleiche zwei Zeitpunkte, geh zurück.
-Encrypted by default|Chiffré par défaut|Cifrado por defecto|Standardmäßig verschlüsselt
-XChaCha20-Poly1305 and Argon2id, one key per project. Unlock with a password, a key file or a recovery code.|XChaCha20-Poly1305 et Argon2id, une clé par projet. Déverrouille avec un mot de passe, un fichier clé ou un code de secours.|XChaCha20-Poly1305 y Argon2id, una clave por proyecto. Desbloquea con una contraseña, un archivo de clave o un código de recuperación.|XChaCha20-Poly1305 und Argon2id, ein Schlüssel pro Projekt. Entsperren mit Passwort, Schlüsseldatei oder Wiederherstellungscode.
-Shared over Tor|Partagé par Tor|Compartido por Tor|Über Tor geteilt
-Share one project, never your whole vault. It gets its own onion address.|Partage un projet, jamais tout ton coffre. Il a sa propre adresse onion.|Comparte un proyecto, nunca toda tu bóveda. Tiene su propia dirección onion.|Teile ein Projekt, nie deinen ganzen Tresor. Es bekommt seine eigene Onion-Adresse.
-Drawing of a .hush file: documents go inside, a line of versions runs below, a padlock seals it and Tor rings surround it|Dessin d’un fichier .hush : des documents y entrent, une ligne de versions court dessous, un cadenas le scelle et des anneaux Tor l’entourent|Dibujo de un archivo .hush: entran documentos, una línea de versiones corre debajo, un candado lo sella y anillos de Tor lo rodean|Zeichnung einer .hush-Datei: Dokumente kommen hinein, darunter eine Linie von Versionen, ein Schloss versiegelt sie und Tor-Ringe umgeben sie
-PDF invoice|PDF facture|PDF factura|PDF Rechnung
-IMG photo|IMG photo|IMG foto|IMG Foto
-NOTE lead|NOTE piste|NOTA pista|NOTIZ Spur
-LINK url|LIEN url|ENLACE url|LINK URL
-marked version|version marquée|versión marcada|markierte Version
-one key per project|une clé par projet|clave por proyecto|Schlüssel je Projekt
 You|Toi|Tú|Du
-Share one project|Partage un projet|Comparte un proyecto|Teile ein Projekt
-Only that project leaves your Mac, never the rest of your vault.|Seul ce projet quitte ton Mac, jamais le reste de ton coffre.|Solo ese proyecto sale de tu Mac, nunca el resto de tu bóveda.|Nur dieses Projekt verlässt deinen Mac, nie der Rest deines Tresors.
-Invite, then let in|Invite, puis fais entrer|Invita y deja entrar|Einladen, dann einlassen
-An invitation link puts people in a waiting room until an admin lets them in, as reader, editor or admin.|Un lien d’invitation place les gens dans une salle d’attente jusqu’à ce qu’un admin les fasse entrer, comme lecteur, rédacteur ou admin.|Un enlace de invitación deja a la gente en una sala de espera hasta que un admin la deja entrar, como lector, editor o admin.|Ein Einladungslink bringt Leute in einen Warteraum, bis ein Admin sie einlässt, als Leser, Bearbeiter oder Admin.
-Off when you want|Coupé quand tu veux|Apagado cuando quieras|Aus, wann du willst
-Turn Tor off and keep working offline. Changes catch up when you turn it back on.|Coupe Tor et continue hors ligne. Les changements rattrapent leur retard quand tu le rallumes.|Apaga Tor y sigue trabajando sin conexión. Los cambios se ponen al día cuando lo vuelves a encender.|Schalte Tor aus und arbeite offline weiter. Änderungen holen auf, sobald du es wieder einschaltest.
-Ten languages|Dix langues|Diez idiomas|Zehn Sprachen
-=The hush command reads and writes the same files as the app. <code>hush --help</code> lists every command.|La commande hush lit et écrit les mêmes fichiers que l’app. <code>hush --help</code> liste toutes les commandes.|El comando hush lee y escribe los mismos archivos que la app. <code>hush --help</code> lista todos los comandos.|Der Befehl hush liest und schreibt dieselben Dateien wie die App. <code>hush --help</code> listet alle Befehle.
 Before you trust it|Avant de t’y fier|Antes de confiar en él|Bevor du ihm vertraust
 Hush is young, and its cryptography has not been checked by an external audit yet. Don't give it data whose leak could put someone in danger. The file format is documented so anyone can review it.|Hush est jeune, et sa cryptographie n’a pas encore été vérifiée par un audit externe. Ne lui confie pas de données dont la fuite mettrait quelqu’un en danger. Le format du fichier est documenté pour que chacun puisse le vérifier.|Hush es joven y su criptografía aún no ha pasado una auditoría externa. No le confíes datos cuya filtración pueda poner a alguien en peligro. El formato del archivo está documentado para que cualquiera pueda revisarlo.|Hush ist jung, und seine Kryptografie wurde noch nicht extern geprüft. Gib ihm keine Daten, deren Leck jemanden in Gefahr bringen könnte. Das Dateiformat ist dokumentiert, damit jeder es prüfen kann.
 Read the format|Lire le format|Leer el formato|Format lesen
@@ -137,7 +112,6 @@ Hello originels|Bonjour originels|Hola, originels|Hallo originels
 Research (encrypted) · 3 projects.|Recherches (chiffré) · 3 projets.|Investigación (cifrada) · 3 proyectos.|Recherche (verschlüsselt) · 3 Projekte.
 Add a project|Ajouter un projet|Añadir un proyecto|Projekt hinzufügen
 Your copy “Mary Celeste” has changes the original does not have.|Ta copie « Mary Celeste » a des changements que l’original n’a pas.|Tu copia «Mary Celeste» tiene cambios que el original no tiene.|Deine Kopie „Mary Celeste“ hat Änderungen, die das Original nicht hat.
-Your copy “originels” has changes the original does not have.|Ta copie « originels » a des changements que l’original n’a pas.|Tu copia «originels» tiene cambios que el original no tiene.|Deine Kopie „originels“ hat Änderungen, die das Original nicht hat.
 Merge…|Fusionner…|Fusionar…|Zusammenführen…
 My copy|Ma copie|Mi copia|Meine Kopie
 Voynich manuscript|Manuscrit de Voynich|Manuscrito Voynich|Voynich-Manuskript
@@ -147,31 +121,10 @@ Voynich manuscript|Manuscrit de Voynich|Manuscrito Voynich|Voynich-Manuskript
 Edited 2 minutes ago|Modifié il y a 2 minutes|Modificado hace 2 minutos|Geändert vor 2 Minuten
 Edited yesterday|Modifié hier|Modificado ayer|Gestern geändert
 Edited last week|Modifié la semaine dernière|Modificado la semana pasada|Letzte Woche geändert
-One file, all your projects|Un fichier, tous tes projets|Un archivo, todos tus proyectos|Eine Datei, alle deine Projekte
 Share a file, or work together live.|Partage un fichier, ou travaillez ensemble en direct.|Comparte un archivo o trabajen juntos en directo.|Teile eine Datei oder arbeitet live zusammen.
 With a file|Avec un fichier|Con un archivo|Mit einer Datei
-Pick a project and Hush writes one file with one code. Send them by two different routes.|Choisis un projet : Hush écrit un seul fichier, ouvert par un seul code. Envoie-les par deux chemins différents.|Elige un proyecto y Hush crea un solo archivo con un solo código. Envíalos por dos vías distintas.|Wähle ein Projekt, und Hush schreibt eine Datei mit einem Code. Schick beides auf zwei verschiedenen Wegen.
-The other person gets their own copy, with its history. They can change anything without touching yours.|L’autre personne reçoit sa propre copie, avec son historique. Elle peut tout changer sans toucher à la tienne.|La otra persona recibe su propia copia, con su historial. Puede cambiarlo todo sin tocar la tuya.|Die andere Person bekommt ihre eigene Kopie samt Verlauf. Sie kann alles ändern, ohne deine zu berühren.
-If they are allowed to write in the original, they merge their work back in a click.|Si elle a le droit d’écrire dans l’original, elle y fusionne son travail en un clic.|Si puede escribir en el original, fusiona su trabajo con un clic.|Darf sie ins Original schreiben, führt sie ihre Arbeit mit einem Klick wieder zusammen.
-Share saved|Partage enregistré|Archivo compartido guardado|Freigabe gespeichert
 Code|Code|Código|Code
-Hush does not keep this code. Once this window is closed, you will not see it again.|Hush ne garde pas ce code. Une fois cette fenêtre fermée, tu ne le reverras plus.|Hush no guarda este código. Cuando cierres esta ventana, no volverás a verlo.|Hush bewahrt diesen Code nicht auf. Sobald dieses Fenster zu ist, siehst du ihn nicht mehr.
 Over Tor|Par Tor|Por Tor|Über Tor
-Everyone works on the same project. Changes go straight from one Mac to the other, with no server in the middle.|Tout le monde travaille sur le même projet. Les changements passent d’un Mac à l’autre, sans serveur au milieu.|Todos trabajan en el mismo proyecto. Los cambios pasan de un Mac a otro, sin servidor en medio.|Alle arbeiten am selben Projekt. Änderungen gehen von einem Mac zum anderen, ohne Server dazwischen.
-What you find once inside.|Ce que tu trouves une fois dedans.|Lo que encuentras al entrar.|Was dich drinnen erwartet.
-Your account|Ton compte|Tu cuenta|Dein Konto
-A username and a picture, kept on this Mac. No email, no password, no server.|Un pseudo et une photo, gardés sur ce Mac. Ni e-mail, ni mot de passe, ni serveur.|Un alias y una foto, guardados en este Mac. Sin correo, sin contraseña, sin servidor.|Ein Pseudonym und ein Bild, auf diesem Mac gespeichert. Keine E-Mail, kein Passwort, kein Server.
-Backups|Sauvegardes|Copias de seguridad|Sicherungen
-Save your projects to one file. On a new Mac, it gives you back your place in each of them.|Enregistre tes projets dans un seul fichier. Sur un nouveau Mac, il te rend ta place dans chacun.|Guarda tus proyectos en un solo archivo. En un Mac nuevo, te devuelve tu lugar en cada uno.|Sichere deine Projekte in einer Datei. Auf einem neuen Mac gibt sie dir deinen Platz in jedem zurück.
-Roles|Rôles|Roles|Rollen
-Reader, editor, admin, owner. A switch makes two admins agree before an editor is removed.|Lecteur, rédacteur, admin, propriétaire. Un réglage impose l’accord de deux admins pour exclure un rédacteur.|Lector, editor, admin, propietario. Un ajuste exige el acuerdo de dos admins para expulsar a un editor.|Leser, Bearbeiter, Admin, Eigentümer. Auf Wunsch müssen zwei Admins zustimmen, bevor ein Bearbeiter ausgeschlossen wird.
-Letting someone in, changing a role, removing someone: each decision is signed and stays in the list.|Faire entrer quelqu’un, changer un rôle, exclure : chaque décision est signée et reste dans la liste.|Dejar entrar a alguien, cambiar un rol, expulsar: cada decisión va firmada y queda en la lista.|Jemanden hereinlassen, eine Rolle ändern, jemanden ausschließen: Jede Entscheidung ist signiert und bleibt in der Liste.
-If the owner goes silent for as long as they chose, the person they named can claim the project.|Si le propriétaire ne donne plus de nouvelles pendant la durée qu’il a choisie, la personne désignée peut réclamer le projet.|Si el propietario no da noticias durante el plazo que eligió, la persona designada puede reclamar el proyecto.|Meldet sich der Eigentümer so lange nicht, wie er festgelegt hat, kann die benannte Person das Projekt beanspruchen.
-A deleted card waits in the trash. One click puts it back.|Une carte supprimée attend dans la corbeille. Un clic la remet en place.|Una tarjeta borrada espera en la papelera. Un clic la devuelve a su sitio.|Eine gelöschte Karte wartet im Papierkorb. Ein Klick bringt sie zurück.
-Unlocking|Déverrouillage|Desbloqueo|Entsperren
-A password. The command line can add a key file, or a recovery code in three pieces where two are enough.|Un mot de passe. La ligne de commande peut ajouter un fichier clé, ou un code de secours en trois morceaux dont deux suffisent.|Una contraseña. La línea de comandos puede añadir un archivo de clave, o un código de recuperación en tres partes de las que bastan dos.|Ein Passwort. Die Kommandozeile kann eine Schlüsseldatei hinzufügen oder einen Wiederherstellungscode aus drei Teilen, von denen zwei genügen.
-English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. The window turns around for Arabic and Persian.|English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. La fenêtre s’inverse pour l’arabe et le persan.|English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. La ventana se invierte para el árabe y el persa.|English, Français, Español, Português, Русский, العربية, فارسی, 简体中文, Deutsch, Türkçe. Für Arabisch und Persisch spiegelt sich das Fenster.
-Also from the command line.|Aussi en ligne de commande.|También desde la línea de comandos.|Auch über die Kommandozeile.
 After the Mac version|Après la version Mac|Después de la versión para Mac|Nach der Mac-Version
 Not yet|Pas encore|Todavía no|Noch nicht
 Try it: open History, Members or Tor from the sidebar.|Essaie : ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
@@ -180,8 +133,6 @@ Windows later|Windows plus tard|Windows más adelante|Windows später
 Linux later|Linux plus tard|Linux más adelante|Linux später
 Copy|Copier|Copiar|Kopieren
 Copied|Copié|Copiado|Kopiert
-=data-one="download" data-many="downloads"|data-one="téléchargement" data-many="téléchargements"|data-one="descarga" data-many="descargas"|data-one="Download" data-many="Downloads"
-=data-one="star" data-many="stars"|data-one="étoile" data-many="étoiles"|data-one="estrella" data-many="estrellas"|data-one="Stern" data-many="Sterne"
 =data-words="projects,files,photos,leads"|data-words="projets,fichiers,liens,indices"|data-words="proyectos,archivos,enlaces,datos"|data-words="Projekte,Dateien,Fotos,Notizen"
 Everything you find goes in. Nothing gets lost.|Tout ce que tu trouves y entre. Rien ne se perd.|Todo lo que encuentras entra. Nada se pierde.|Alles, was du findest, kommt hinein. Nichts geht verloren.
 Photos|Photos|Fotos|Fotos
@@ -192,6 +143,5 @@ Link it on a graph|Relie-le sur un graphe|Enlázalo en un grafo|Verknüpfe es im
 Go back to any version|Reviens à chaque version|Vuelve a cualquier versión|Zurück zu jeder Version
 Share it by file|Partage-le par fichier|Compártelo por archivo|Teile es als Datei
 Sync it over Tor|Synchronise-le par Tor|Sincronízalo por Tor|Synchronisiere über Tor
-Name a service. Its logo comes with it.|Nomme un service, son logo arrive avec.|Nombra un servicio y llega su logo.|Nenne einen Dienst, sein Logo kommt mit.
-Over 300 services are in the list, from GitHub to Mastodon. Add an account to a card, and it shows its logo and a short link.|Plus de 300 services sont dans la liste, de GitHub à Mastodon. Ajoute un compte à une carte : elle montre son logo et un lien court.|Hay más de 300 servicios en la lista, de GitHub a Mastodon. Añade una cuenta a una tarjeta y muestra su logo y un enlace corto.|Über 300 Dienste stehen in der Liste, von GitHub bis Mastodon. Füge einer Karte ein Konto hinzu, und sie zeigt sein Logo und einen kurzen Link.
-The logos are inside the app. Showing one asks nothing of the Internet, so no site learns what you are looking at.|Les logos sont dans l’app. En afficher un ne demande rien à Internet : aucun site n’apprend ce que tu regardes.|Los logos están dentro de la app. Mostrar uno no pide nada a Internet: ningún sitio sabe lo que miras.|Die Logos sind in der App. Eines anzuzeigen fragt nichts im Internet ab, also erfährt keine Seite, was du dir ansiehst.
+Hush writes one file and one code: the other person gets their own copy, with its history.|Hush écrit un fichier et un code : l’autre personne reçoit sa propre copie, avec son historique.|Hush escribe un archivo y un código: la otra persona recibe su propia copia, con su historial.|Hush schreibt eine Datei und einen Code: Die andere Person bekommt ihre eigene Kopie, mit Verlauf.
+Everyone works on the same project, straight from one Mac to the other, with no server in the middle.|Tout le monde travaille sur le même projet, directement d’un Mac à l’autre, sans serveur au milieu.|Todos trabajan en el mismo proyecto, directamente de un Mac a otro, sin servidor en medio.|Alle arbeiten am selben Projekt, direkt von einem Mac zum anderen, ohne Server dazwischen.

@@ -1,8 +1,7 @@
-// The Hush site: a small Hush to try, the .hush drawing builds as you scroll, the commands type themselves,
-// and the version comes from GitHub. Without this script everything simply shows, finished.
+// The Hush site: a title that types itself, a globe, wires that carry what you find, a small Hush to try,
+// and the version that comes from GitHub. Without this script everything still shows, except the globe and the wires.
 const here = new URL(".", document.currentScript.src).href;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const wide = matchMedia("(min-width: 900px)");
 
 // The app: its sidebar opens the same panels as the real one.
 const app = document.getElementById("app");
@@ -133,31 +132,6 @@ for (const card of Object.values(cards)) {
   card.node.addEventListener("lostpointercapture", () => { from = null; card.node.classList.remove("held"); });
 }
 
-// Inside a .hush file: how far down its section we are picks the step.
-const tour = document.getElementById("inside");
-const parts = [...tour.querySelectorAll("[data-k]")];
-const steps = [...tour.querySelectorAll(".steps li")];
-let waiting = false;
-
-function follow() {
-  waiting = false;
-  const moving = !calm.matches && wide.matches;
-  tour.classList.toggle("scrolls", moving);
-  let step = 4;
-  if (moving) {
-    const box = tour.getBoundingClientRect();
-    const run = box.height - innerHeight;
-    step = Math.max(0, Math.min(4, Math.floor((run > 0 ? -box.top / run : 1) * 5.4)));
-  }
-  parts.forEach(part => { part.dataset.on = Number(part.dataset.k) <= step ? "on" : "off"; });
-  steps.forEach((item, i) => { item.dataset.state = i === step ? "now" : i < step ? "done" : "next"; });
-}
-const ask = () => { if (!waiting) { waiting = true; requestAnimationFrame(follow); } };
-addEventListener("scroll", ask, { passive: true });
-addEventListener("resize", ask);
-calm.addEventListener("change", ask);
-follow();
-
 // The title: its first words change, letter by letter.
 const title = document.querySelector("h1[data-words]");
 const words = title.dataset.words.split(",");
@@ -196,24 +170,9 @@ function gate(item) {
   }
 })();
 
-// What rises as it comes into view.
-if (!calm.matches) {
-  const late = new IntersectionObserver(list => list.forEach(({ isIntersecting, target }) => {
-    if (isIntersecting) { target.classList.add("seen"); late.unobserve(target); }
-  }), { rootMargin: "0px 0px -8% 0px" });
-  document.querySelectorAll(".block h2, .byfile > div, .overtor, .linked .card, .flow li, .hub, .wires, .seek p, .orbits, .cli p, .term, .duo > div, .get > *").forEach(item => {
-    if (item.closest(".stack")) return;
-    item.style.setProperty("--late", Math.min(4, [...item.parentElement.children].indexOf(item)) * 0.07 + "s");
-    item.classList.add("rise");
-    late.observe(item);
-  });
-}
-document.querySelectorAll(".facts div").forEach((card, i) => card.style.setProperty("--i", i));
-
 // The wires between what goes in, the file and what comes out: measured on the page, so they fit any screen.
 const flow = document.querySelector(".flow"), wires = flow.querySelector(".wires"), hub = flow.querySelector(".hub");
 function wire() {
-  // offsets, not rectangles: what is still rising is measured where it will stand
   const spot = item => {
     let x = 0, y = 0;
     for (let e = item; e !== flow; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
@@ -240,31 +199,8 @@ function wire() {
 }
 new ResizeObserver(wire).observe(flow);
 
-// A service's name types itself, and its logo answers.
-(async () => {
-  if (calm.matches) return;
-  const box = document.querySelector(".orbits"), word = box.querySelector(".word"), slot = box.querySelector(".slot");
-  const glass = slot.innerHTML, bubbles = [...box.querySelectorAll(".bub")], live = gate(box);
-  const put = t => { word.textContent = t; };
-  let last = "";
-  put("");
-  for (let i = 0; ; i = (i + 3) % bubbles.length) {
-    const bubble = bubbles[i];
-    await live();
-    await type(put, last, last = bubble.dataset.name, live);
-    bubble.classList.add("hit");
-    slot.innerHTML = bubble.innerHTML;
-    slot.classList.add("found");
-    await nap(1900);
-    bubble.classList.remove("hit");
-    slot.innerHTML = glass;
-    slot.classList.remove("found");
-  }
-})();
-
-// The globe: half of the Earth at night, turning slowly under the title.
-// assets/earth.jpg is made from NASA images (public domain): the distance to the coast above, city lights below.
-// assets/relief.jpg holds the mountains. Both go from 90° N down to 33° S.
+// The globe: half of the Earth in dots, turning slowly under the title.
+// assets/earth.jpg is made from NASA images (public domain): the distance to the coast, from 90° N down to 33° S.
 (() => {
   const earth = document.getElementById("earth"), gl = earth.getContext("webgl2", { alpha: true, antialias: false }), RAD = Math.PI / 180;
   // The map is drawn a little smaller than the ball, so America and Asia both fit on the visible side.
@@ -273,10 +209,8 @@ new ResizeObserver(wire).observe(flow);
 
   const SHADER = `#version 300 es
 precision highp float;
-uniform sampler2D map, relief; uniform vec2 size; uniform vec3 ball; uniform float turn, now, ready;
+uniform sampler2D map; uniform vec2 size; uniform vec3 ball; uniform float turn, ready, rows;
 out vec4 color;
-float coast(vec2 at) { return texture(map, vec2(at.x, clamp(at.y, 0.002, 0.498))).r; }
-float lights(vec2 at) { return texture(map, vec2(at.x, clamp(at.y, 0.002, 0.498) + 0.5)).r; }
 void main() {
   vec2 p = (vec2(gl_FragCoord.x, gl_FragCoord.y) - ball.xy) / ball.z;
   float r = length(p), soft = 1.5 / ball.z;
@@ -288,25 +222,25 @@ void main() {
     float z = sqrt(1.0 - r * r), ct = cos(${TILT.toFixed(5)}), st = sin(${TILT.toFixed(5)});
     float y = p.y * ct + z * st, d = z * ct - p.y * st;
     float lat = min(asin(clamp(y, -1.0, 1.0)) / ${UP}, 1.5), lon = (atan(p.x, d) + turn) / ${ACROSS};
-    vec2 at = vec2(lon / 6.2831853 + 0.5, (0.5 - lat / 3.14159265) * 1024.0 / 1400.0);
+    vec2 at = vec2(lon / 6.2831853 + 0.5, (0.5 - lat / 3.14159265) * 2048.0 / 1400.0);
     float edge = pow(1.0 - z, 2.0), front = smoothstep(0.02, 0.3, z);
     // how far the coast is, in pixels of this screen: its line stays thin and sharp at any size
-    float shore = coast(at) - 0.502, px = max(length(vec2(dFdx(shore), dFdy(shore))), 0.002);
+    float shore = texture(map, at).r - 0.502, px = max(length(vec2(dFdx(shore), dFdy(shore))), 0.002);
     float ground = smoothstep(-0.7, 0.7, shore / px);
     float line = (1.0 - smoothstep(0.4, 1.6, abs(shore) / px)) * front;
-    // the land is dotted, like the board of the app: round dots, evenly spread, each one whole or absent
-    float step_ = 3.14159265 / 190.0, up = asin(clamp(y, -1.0, 1.0)), row = (floor(up / step_) + 0.5) * step_;
-    float count = max(1.0, floor(380.0 * ${ACROSS} * cos(row))), across = lon / 6.2831853 * count;
-    vec2 mid = vec2((floor(across) + 0.5) / count + 0.5, (0.5 - row / ${UP} / 3.14159265) * 1024.0 / 1400.0);
-    vec2 away = vec2((fract(across) - 0.5) * 6.2831853 * ${ACROSS} / count * cos(row), up - row) / step_;
-    float fine = 1.0 / (step_ * ball.z * max(z, 0.15));
-    float dots = 1.0 - smoothstep(0.25 - fine * 0.5, 0.25 + fine * 0.5, length(away));
-    dots = mix(dots, 0.2, smoothstep(0.25, 0.6, fine));
-    dots *= step(0.502, textureLod(map, vec2(mid.x, clamp(mid.y, 0.002, 0.498)), 0.0).r) * step(0.0, mid.y);
-    float hills = textureLod(relief, vec2(mid.x, mid.y * 2.0), 1.0).r;
-    float beat = 0.88 + 0.12 * sin(now * 1.3 + floor(at.x * 420.0) * 1.7 + floor(at.y * 300.0) * 2.9);
-    float white = ground * 0.03 + dots * (0.16 + hills * 0.5) * (0.35 + 0.65 * front) + line * 0.3 + edge * 0.09;
-    white += min(lights(at) * 2.3, 1.0) * beat * front;
+    // the land is dotted, like the board of the app: every row has the same number of dots, so the rows never
+    // drift against each other and no wave shows. Near the pole, where they would touch, one in two is left out.
+    float gap = 3.14159265 / rows, up = asin(clamp(y, -1.0, 1.0)), line_ = floor(up / gap), row = (line_ + 0.5) * gap;
+    float count = floor(rows * ${ACROSS} * 0.82) * (cos(row) < 0.5 ? 1.0 : 2.0), shift = mod(line_, 2.0) * 0.5;
+    float across = lon / 6.2831853 * count + shift;
+    vec2 mid = vec2((floor(across) + 0.5 - shift) / count + 0.5, (0.5 - row / ${UP} / 3.14159265) * 2048.0 / 1400.0);
+    vec2 away = vec2((fract(across) - 0.5) * 6.2831853 * ${ACROSS} / count * cos(row), up - row) / gap;
+    float fine = 1.0 / (gap * ball.z * max(z, 0.1));
+    float dots = 1.0 - smoothstep(0.25 - fine * 0.6, 0.25 + fine * 0.6, length(away));
+    // too small to be drawn one by one: their even grey instead
+    dots = mix(dots, 0.17, smoothstep(0.22, 0.42, fine));
+    dots *= step(0.502, textureLod(map, mid, 0.0).r) * step(0.0, mid.y);
+    float white = ground * 0.03 + dots * 0.46 * (0.35 + 0.65 * front) + line * 0.3 + edge * 0.09;
     c = vec3(0.96, 0.97, 1.0) * white * ready;
     // the lit rim
     c += vec3(0.96, 0.97, 1.0) * (pow(1.0 - z, 5.0) * 0.16 + smoothstep(0.985, 0.999, r) * 0.55);
@@ -314,7 +248,8 @@ void main() {
   }
   // the bottom sinks into the page
   c *= smoothstep(0.0, 0.3, gl_FragCoord.y / size.y) * smoothstep(1.0, 0.86, gl_FragCoord.y / size.y);
-  c = min(c, 1.0);
+  // a grain too fine to see, so the dark gradients show no bands
+  c = clamp(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0 * step(0.002, c.r), 0.0, 1.0);
   color = vec4(c, max(max(c.r, c.g), max(c.b, r < 1.0 ? smoothstep(0.0, 0.3, gl_FragCoord.y / size.y) : 0.0)));
 }`;
 
@@ -335,29 +270,22 @@ void main() {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform1i(gl.getUniformLocation(program, "relief"), 1);
-    spots = Object.fromEntries(["size", "ball", "turn", "now", "ready"].map(name => [name, gl.getUniformLocation(program, name)]));
+    spots = Object.fromEntries(["size", "ball", "turn", "ready", "rows"].map(name => [name, gl.getUniformLocation(program, name)]));
   }
   let ready = 0, asked = false;
   async function fetchMap() {
     if (asked) return;
     asked = true;
-    const pictures = await Promise.all(["earth.jpg?v=2", "relief.jpg?v=1"].map(async name => {
-      const picture = new Image();
-      picture.src = here + "assets/" + name;
-      await picture.decode();
-      return picture;
-    }));
+    const picture = new Image();
+    picture.src = here + "assets/earth.jpg?v=3";
+    await picture.decode();
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
-    pictures.forEach((picture, i) => {
-      gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, picture);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    });
+    if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     ready = 1;
     paint(performance.now());
   }
@@ -369,8 +297,8 @@ void main() {
     gl.uniform3f(spots.ball, wide / 2 * k, -R * SUNK * k, R * k);
     // it starts on Europe, then goes all the way round
     gl.uniform1f(spots.turn, (2 * RAD - (calm.matches ? 0 : now % ROUND / ROUND * Math.PI * 2)) * ACROSS);
-    gl.uniform1f(spots.now, calm.matches ? 0 : now / 1000);
     gl.uniform1f(spots.ready, ready);
+    gl.uniform1f(spots.rows, Math.min(300, Math.floor(R * k * Math.PI / 6)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function loop(now) {
@@ -391,14 +319,6 @@ void main() {
   calm.addEventListener("change", () => { paint(performance.now()); start(); });
 })();
 
-// The commands type themselves once the terminal is in sight.
-const term = document.getElementById("term");
-new IntersectionObserver(([seen], watch) => {
-  if (!seen.isIntersecting) return;
-  watch.disconnect();
-  if (!calm.matches) term.classList.add("run");
-}, { threshold: 0.4 }).observe(term);
-
 // The language menu closes when you click elsewhere.
 document.addEventListener("pointerdown", event => {
   const menu = document.querySelector(".lang");
@@ -415,34 +335,17 @@ copy.addEventListener("click", async () => {
   setTimeout(() => { copy.textContent = label; }, 1500);
 });
 
-// Real numbers, read from GitHub: downloads, stars, version. If GitHub doesn't answer, they stay hidden.
+// The current version, read from GitHub. If GitHub doesn't answer, it stays hidden.
 (async () => {
-  const KEY = "hush-stats";
-  let stats = null;
-  try { stats = JSON.parse(sessionStorage.getItem(KEY)); } catch {}
-  if (!stats || Date.now() - stats.at > 600000) {
-    const read = async path => {
-      const answer = await fetch("https://api.github.com/repos/originels/hush" + path);
-      if (!answer.ok) throw new Error(answer.status);
-      return answer.json();
-    };
-    const [repo, releases] = await Promise.all([read(""), read("/releases?per_page=100")]);
-    const files = releases.flatMap(release => release.assets).filter(file => /\.(dmg|zip)$/.test(file.name));
-    stats = {
-      at: Date.now(),
-      stars: repo.stargazers_count,
-      downloads: files.reduce((sum, file) => sum + file.download_count, 0),
-      version: releases.find(release => !release.prerelease && !release.draft)?.tag_name || "",
-    };
-    try { sessionStorage.setItem(KEY, JSON.stringify(stats)); } catch {}
-  }
-  const lang = document.documentElement.lang;
-  for (const name of ["downloads", "stars"]) {
-    const item = document.getElementById(name);
-    const word = new Intl.PluralRules(lang).select(stats[name]) === "one" ? item.dataset.one : item.dataset.many;
-    item.textContent = stats[name].toLocaleString(lang) + " " + word;
-    item.parentElement.hidden = false;
+  const KEY = "hush-version";
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(KEY)); } catch {}
+  if (!kept || Date.now() - kept.at > 600000) {
+    const answer = await fetch("https://api.github.com/repos/originels/hush/releases/latest");
+    if (!answer.ok) return;
+    kept = { at: Date.now(), name: (await answer.json()).tag_name || "" };
+    try { sessionStorage.setItem(KEY, JSON.stringify(kept)); } catch {}
   }
   const line = document.getElementById("version");
-  if (stats.version) { line.textContent = stats.version; line.hidden = false; }
+  if (kept.name) { line.textContent = kept.name; line.hidden = false; }
 })().catch(() => {});
