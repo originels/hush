@@ -1,0 +1,16 @@
+[package]
+name = "hush-view"
+description = "What the Windows app reads from a vault, without a window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hush-core = { path = "../../../core/crates/hush-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+tempfile = "3"

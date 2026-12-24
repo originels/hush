@@ -1,0 +1,31 @@
+# The Windows app, compiled and tested on a real Windows. The installer is kept with the run ("Artifacts").
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["apps/windows/**", "core/**", "i18n/**", ".github/workflows/windows.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - name: Tests, on this Windows
+        working-directory: apps/windows
+        run: cargo test --locked -p hush-view
+      - name: Logos, types and translations shared with the Mac app
+        run: python apps/windows/prepare.py
+      - name: Installer
+        working-directory: apps/windows/app
+        run: |
+          cargo install tauri-cli --version "^2" --locked
+          cargo tauri build -- --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hush-windows
+          path: apps/windows/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Writes THIRD_PARTY_LICENSES.txt: every Rust library that ends up in Hush, with its licence.
+One file for the Mac app and the command, one in apps/windows for the Windows app.
 
     python3 scripts/licenses.py          write the file (needs cargo, and the libraries already downloaded)
-    python3 scripts/licenses.py check    fail if the list no longer matches core/Cargo.lock
+    python3 scripts/licenses.py check    fail if a list no longer matches its Cargo.lock
 """
 import json
 import os
@@ -11,22 +12,58 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CORE = os.path.join(ROOT, "core")
-OUT = os.path.join(ROOT, "THIRD_PARTY_LICENSES.txt")
-TARGET = "aarch64-apple-darwin"
+WINDOWS = os.path.join(ROOT, "apps", "windows")
+# where the file goes, the Cargo workspace, what is shipped from it, for which system
+APPS = [
+    (ROOT, os.path.join(ROOT, "core"), ["hush-ffi", "hush-cli"], "aarch64-apple-darwin"),
+    (WINDOWS, WINDOWS, ["hush-windows"], "x86_64-pc-windows-msvc"),
+]
 LINE = "=" * 78
+# Not a Rust library, but in the Windows app: Microsoft's loader for WebView2, from its SDK.
+WEBVIEW2 = """Licence of: Microsoft WebView2 Loader
+
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."""
 
 
-def cargo(*args):
-    return subprocess.run(["cargo", *args], cwd=CORE, check=True, capture_output=True, text=True).stdout
+def cargo(folder, *args):
+    return subprocess.run(["cargo", *args], cwd=folder, check=True, capture_output=True, text=True).stdout
 
 
-def shipped():
-    """(name, version) of the libraries compiled into the app and the command, ours left out."""
-    tree = cargo("tree", "--offline", "-p", "hush-ffi", "-p", "hush-cli", "-e", "normal",
-                 "--target", TARGET, "--prefix", "none", "--format", "{p}")
+def shipped(folder, names, target):
+    """The libraries compiled into the app and the command, ours left out."""
+    tree = cargo(folder, "tree", "--offline", *(x for n in names for x in ("-p", n)), "-e", "normal",
+                 "--target", target, "--prefix", "none", "--format", "{p}")
     found = {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
-    return {(n, v.lstrip("v")) for n, v in found if not n.startswith("hush-")}
+    found = {(n, v.lstrip("v")) for n, v in found if not n.startswith("hush-")}
+    # the tree also names a few that only serve on the computer that compiles
+    meta = json.loads(cargo(folder, "metadata", "--offline", "--format-version", "1", "--filter-platform", target))
+    return sorted((p for p in meta["packages"] if (p["name"], p["version"]) in found), key=lambda p: (p["name"], p["version"]))
 
 
 def texts(folder):
@@ -42,11 +79,8 @@ def texts(folder):
     return out
 
 
-def write():
-    names = shipped()
-    meta = json.loads(cargo("metadata", "--offline", "--format-version", "1", "--filter-platform", TARGET))
-    packages = sorted((p for p in meta["packages"] if (p["name"], p["version"]) in names),
-                      key=lambda p: (p["name"], p["version"]))
+def write(out, folder, crates, target):
+    packages = shipped(folder, crates, target)
     by_text, silent, listed = {}, [], []
     for p in packages:
         label = f"{p['name']} {p['version']}"
@@ -66,24 +100,29 @@ def write():
     ]
     if silent:
         parts.append("LIBRARIES THAT COME WITHOUT A LICENCE FILE (licence and authors as they declare them)\n\n" + "\n".join(silent))
+    if folder == WINDOWS:
+        parts.append(WEBVIEW2)
     for text, users in sorted(by_text.items(), key=lambda x: (-len(x[1]), x[1])):
         parts.append("Licence of: " + ", ".join(users) + "\n\n" + text)
-    with open(OUT, "w", encoding="utf-8") as f:
+    with open(os.path.join(out, "THIRD_PARTY_LICENSES.txt"), "w", encoding="utf-8") as f:
         f.write(f"\n\n{LINE}\n\n".join(parts) + "\n")
     print(f"{len(listed)} libraries, {len(by_text)} texts, {len(silent)} without a file")
 
 
-def check():
-    with open(OUT, encoding="utf-8") as f:
+def check(out, folder, crates, target):
+    with open(os.path.join(out, "THIRD_PARTY_LICENSES.txt"), encoding="utf-8") as f:
         block = f.read().split(LINE)[1]
     have = {tuple(line.split(" · ")[0].rsplit(" ", 1)) for line in block.strip().splitlines()[2:]}
-    want = shipped()
+    want = {(p["name"], p["version"]) for p in shipped(folder, crates, target)}
     for n, v in sorted(want - have):
         print(f"missing: {n} {v}")
     for n, v in sorted(have - want):
         print(f"no longer used: {n} {v}")
-    sys.exit(have != want)
+    return have == want
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1:] == ["check"] else write()
+    if sys.argv[1:] == ["check"]:
+        sys.exit(not all([check(*app) for app in APPS]))
+    for app in APPS:
+        write(*app)

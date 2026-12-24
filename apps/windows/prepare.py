@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""What the Windows app shares with the Mac app, written in ui/gen (not in git):
+
+    python3 apps/windows/prepare.py
+
+The Mac app stays the only place where these are kept: logos (apps/mac/Resources/logos), the types of cards and
+details with their icons (EntityTypes.swift, Brands.swift, DetailFields.swift), and the translations (i18n/).
+"""
+import json
+import os
+import re
+import shutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+MAC = os.path.join(ROOT, "apps", "mac")
+GEN = os.path.join(HERE, "ui", "gen")
+
+
+def read(*path):
+    with open(os.path.join(*path), encoding="utf-8") as f:
+        return f.read()
+
+
+def pairs(text, name, at_least):
+    """`Name(key: "…", symbol: "…"` in a Swift file."""
+    found = dict(re.findall(name + r'\(key: "([^"]+)",\s*symbol: "([^"]+)"', text))
+    assert len(found) >= at_least, f"{name}: {len(found)} found, the Swift file has changed"
+    return found
+
+
+views = os.path.join(MAC, "Sources", "Views")
+design = os.path.join(MAC, "Sources", "DesignSystem")
+fields = read(views, "DetailFields.swift")
+brands = dict(re.findall(r'\("([^"]+)", "([a-z0-9]+)"\)', read(design, "Brands.swift")))
+assert len(brands) > 300, f"brands: {len(brands)} found, the Swift file has changed"
+hints = [[re.findall(r'"([^"]+)"', words), symbol] for words, symbol in re.findall(r'\(\[([^\]]+)\], "([^"]+)"\)', fields)]
+everyday = re.findall(r'"([^"]+)"', re.search(r"everyday: Set = \[(.*?)\]", fields, re.S)[1])
+assert len(hints) > 20 and len(everyday) > 20, "DetailFields.swift has changed"
+
+data = {
+    "brands": brands,
+    "types": pairs(read(design, "EntityTypes.swift"), "EntityKind", 20),
+    "fields": pairs(fields.replace("key: source,", 'key: "Source",').replace("key: link,", 'key: "Lien",').replace("key: tags,", 'key: "Étiquettes",'), "FieldKind", 40),
+    "hints": hints,
+    "everyday": everyday,
+}
+
+# every icon the Mac names has a drawing here
+drawn = set(re.findall(r'"([^"]+)":\s*"', read(HERE, "ui", "icons.js")))
+named = set(data["types"].values()) | set(data["fields"].values()) | {s for _, s in hints}
+lost = sorted(s for s in named if re.sub(r"\.fill$", "", s) not in drawn and not s.startswith("logo:"))
+assert not lost, f"no drawing in ui/icons.js for: {lost}"
+
+# the texts these screens use, and the names of the types and details
+ui = read(HERE, "ui", "app.js") + read(HERE, "ui", "index.html")
+used = set(re.findall(r'tr\("((?:[^"\\]|\\.)+)"', ui)) | set(re.findall(r'data-tr="([^"]+)"', ui))
+used |= set(data["types"]) | set(data["fields"]) | set(re.findall(r'label: tr\("([^"]+)"\)', read(design, "EntityTypes.swift")))
+core = {l for l in read(ROOT, "i18n", "core.txt").splitlines() if l and not l.startswith("#")}
+own = json.loads(read(HERE, "strings.json"))
+
+lang, missing = {}, set()
+for name in sorted(os.listdir(os.path.join(ROOT, "i18n"))):
+    if not name.endswith(".json"):
+        continue
+    code = name[:-5]
+    all_ = {**json.loads(read(ROOT, "i18n", name)), **{k: v[code] for k, v in own.items() if code in v}}
+    lang[code] = {k: v for k, v in all_.items() if k in used or k in core}
+    if code == "en":
+        said = set(re.findall(r'tr\("((?:[^"\\]|\\.)+)"', ui)) | set(re.findall(r'data-tr="([^"]+)"', ui))
+        missing = {k for k in said if k not in all_}
+assert not missing, f"no translation for: {sorted(missing)}"
+data["lang"] = lang
+
+shutil.rmtree(GEN, ignore_errors=True)
+os.makedirs(GEN)
+logos = os.path.join(MAC, "Resources", "logos")
+shutil.copytree(logos, os.path.join(GEN, "logos"), ignore=lambda d, names: [n for n in names if not n.endswith(".svg")])
+with open(os.path.join(GEN, "data.js"), "w", encoding="utf-8") as f:
+    f.write("const DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
+print(f"{len(brands)} brands · {len(data['types'])} types · {len(data['fields'])} details · {len(lang)} languages, {len(lang['en'])} texts")

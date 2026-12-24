@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Hush",
+  "identifier": "io.github.originels.hush",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "title": "Hush", "width": 1180, "height": 760, "minWidth": 720, "minHeight": 480, "backgroundColor": "#000000", "theme": "Dark" }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "originels",
+    "shortDescription": "Open-source research, sealed in one file",
+    "licenseFile": "../../../LICENSE",
+    "resources": { "../THIRD_PARTY_LICENSES.txt": "THIRD_PARTY_LICENSES.txt" },
+    "fileAssociations": [
+      { "ext": ["hush"], "name": "Hush vault", "description": "Hush vault", "role": "Viewer" }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "displayLanguageSelector": true,
+        "installerIcon": "icons/icon.ico",
+        "languages": ["English", "French", "Spanish", "German", "PortugueseBR", "Russian", "Turkish", "Arabic", "Farsi", "SimpChinese"]
+      }
+    }
+  }
+}
