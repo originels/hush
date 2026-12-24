@@ -1,17 +1,22 @@
 # Hush — fonctionnalités
 
-Hush est un logiciel d'enquête OSINT et cyber, libre (Apache-2.0), pour macOS d'abord.
+Hush est un logiciel de recherche en sources ouvertes, libre (Apache-2.0), pour macOS d'abord.
 **Un fichier `.hush` = un dossier compressé, chiffré par défaut** : on y range tout (le contenu
 d'un dossier, des images, fichiers, textes, liens, graphes…), on le ferme, on le rouvre avec son mot
-de passe, comme un coffre KeePassXC. Par exemple `enquete.hush`.
+de passe, comme un coffre KeePassXC. Par exemple `projets.hush`.
 
-Légende : **v0.1** = première version · *plus tard* = après.
+Légende : **v0.1** = voulu pour les premières versions · *plus tard* = après.
+
+> **Cette page est une liste d'idées, pas l'état de l'app.** Ce qui marche aujourd'hui est dans le
+> [`README.fr.md`](../README.fr.md). Parmi les protections décrites ici, **n'existent pas encore** : Touch ID,
+> la clé physique (YubiKey), le verrouillage automatique, le presse-papiers vidé tout seul, le raccourci
+> panique, le coffre leurre et le ménage de l'historique.
 
 ---
 
 ## 1. Le fichier `.hush`, un dossier compressé et chiffré
 
-- Un seul fichier contient tout : plusieurs enquêtes, leurs dossiers et tous leurs éléments. **v0.1**
+- Un seul fichier contient tout : plusieurs projets, leurs dossiers et tous leurs éléments. **v0.1**
 - Tout est compressé à l'intérieur ; les fichiers déjà compressés (photos, vidéos, zip) sont gardés
   tels quels. **v0.1**
 - **Chiffré par défaut.** À la création, on peut choisir « sans chiffrement » (avertissement clair) :
@@ -34,7 +39,7 @@ Légende : **v0.1** = première version · *plus tard* = après.
 - Copie chiffrée vers une clé USB ou un autre disque. **v0.1**
 - Export en clair seulement à la demande, avec avertissement. **v0.1**
 - Presse-papiers vidé 30 s après une copie ; rien en clair sur le disque (cache, aperçus, journaux). **v0.1**
-- Partage d'une enquête à plusieurs, sans compte, via Tor (voir §4 et `docs/SYNC.md`). *plus tard*
+- Partage d'un projet à plusieurs, sans compte, via Tor (voir §4 et `docs/SYNC.md`). *plus tard*
 - À plusieurs : commentaires, questions attribuées, résumé des nouveautés, rôle lecture seule
   (voir `docs/SYNC.md` §5). *plus tard*
 
@@ -66,7 +71,7 @@ défense est de rendre **chaque essai très coûteux** et **le nombre d'essais n
   mots de passe trop faibles ou connus, générateur de phrases de passe (6 mots ou plus). **v0.1**
 - **Second facteur** (ci-dessus) : avec une clé physique ou un fichier clé, même un mot de passe
   deviné ne suffit plus. **v0.1**
-- **Rien à exploiter dans le fichier** : pas d'indice de mot de passe, pas de nom d'enquête ni de
+- **Rien à exploiter dans le fichier** : pas d'indice de mot de passe, pas de nom de projet ni de
   nom de fichier en clair, en-tête vérifié (on ne peut pas y affaiblir la dérivation). **v0.1**
 - Avec une clé physique, c'est la clé elle-même qui bloque après quelques mauvais PIN. **v0.1**
 
@@ -97,7 +102,7 @@ et posé sur un tableau. Il garde sa date d'ajout, sa source et son empreinte SH
 | Texte | note, transcription, hypothèse | éditeur Markdown, liens vers d'autres éléments | **v0.1** |
 | Lien | URL d'un profil, d'une page | titre, date, et la capture que tu y joins | **v0.1** |
 | Entité | domaine, IP, email, pseudo, téléphone, lieu, crypto | fiche avec tes notes, liens et preuves | **v0.1** |
-| Tableau | mur d'enquête | cartes et flèches (voir §6) | **v0.1** |
+| Tableau | mur de recherche | cartes et flèches (voir §6) | **v0.1** |
 | Chronologie | frise d'événements | placement automatique des éléments datés | **v0.1** |
 | Tableur | liste d'IP, de comptes | tri, filtres, export CSV | *plus tard* |
 | Identité | personne, organisation | alias, comptes liés, photos, notes | *plus tard* |
@@ -105,25 +110,25 @@ et posé sur un tableau. Il garde sa date d'ajout, sa source et son empreinte SH
 - Glisser-déposer depuis le Finder vers le coffre, et du coffre vers un tableau. **v0.1**
 - Recherche plein texte dans tout le coffre. **v0.1**
 
-## 3. Le suivi des enquêtes
+## 3. Le suivi des projets
 
 - **Réglages** = les réglages du fichier ouvert : mot de passe, fichier clé, chiffrement oui/non,
   verrouillage automatique, ménage de l'historique. Rien d'autre. **v0.1**
 
 - Étiquettes, résumé. **v0.1**
-- Liste des enquêtes avec recherche et filtres. **v0.1**
+- Liste des projets avec recherche et filtres. **v0.1**
 - Journal automatique horodaté de chaque action, chaîné (on voit s'il a été trafiqué). **v0.1**
 - Questions ouvertes à cocher (voir §13). **v0.1**
-- **Modèles d'enquête** : une structure prête à l'emploi (dossiers, questions de départ, tableaux),
+- **Modèles de projet** : une structure prête à l'emploi (dossiers, questions de départ, tableaux),
   par exemple « Phishing », « Usurpation d'identité », « Infrastructure » ; on peut enregistrer
-  une enquête comme modèle. **v0.1**
+  un projet comme modèle. **v0.1**
 - **Corbeille du coffre** : ce que tu supprimes reste récupérable jusqu'au ménage (§4), puis disparaît
   pour de bon. **v0.1**
 
 ### Faire entrer les choses dans le coffre
 
 - **Capture rapide** : un raccourci global (⌘⇧H) ou le menu Partager de macOS envoie une capture
-  d'écran, une URL, un texte ou un fichier dans l'enquête ouverte, sans quitter ce que tu fais ;
+  d'écran, une URL, un texte ou un fichier dans le projet ouvert, sans quitter ce que tu fais ;
   une petite fenêtre permet de choisir le dossier et d'ajouter une note. **v0.1**
 - **Archive de page web** : depuis le menu Partager de Safari, la page affichée est enregistrée en
   un seul fichier (HTML, images, styles), telle qu'elle était, avec son URL et la date ; elle reste
@@ -138,27 +143,27 @@ Tout le coffre est versionné à l'intérieur du fichier `.hush`, chiffré lui a
 
 - **Versions automatiques** : chaque modification est enregistrée (regroupées toutes les 30 s),
   rien ne se perd jamais. **v0.1**
-- **Points d'étape** (l'équivalent d'un *commit*) : tu figes l'état de l'enquête avec un message
+- **Versions marquées** (l'équivalent d'un *commit*) : tu figes l'état du projet avec un message
   (« identification de l'hébergeur »), ton nom et la date. **v0.1**
-- **Historique** : la liste de toutes les versions et points d'étape, enquête par enquête ou pour un
+- **Historique** : la liste de toutes les versions, automatiques et marquées, projet par projet ou pour un
   seul élément (« toutes les versions de cette note »). **v0.1**
 - **Comparer deux versions** (*diff*) : éléments ajoutés, supprimés, modifiés ; texte ligne à ligne ;
   tableau avant / après avec les cartes et flèches qui ont bougé. **v0.1**
-- **Revenir en arrière** : restaurer un élément, un dossier, une enquête ou tout le coffre à une
+- **Revenir en arrière** : restaurer un élément, un dossier, un projet ou tout le coffre à une
   version donnée, sans effacer ce qui a été fait depuis (la restauration devient une nouvelle
   version). **v0.1**
 - **Qui a écrit quoi** (*blame*) : pour chaque ligne d'une note, la version, l'auteur et la date. **v0.1**
 - **Jalons** (*tags*) : marquer une version importante (« rapport envoyé au client le 12/01 »). **v0.1**
-- **Pistes** (*branches*) : explorer une hypothèse à part sans toucher à l'enquête principale,
+- **Pistes** (*branches*) : explorer une hypothèse à part sans toucher au projet principal,
   puis la garder ou l'abandonner. *plus tard*
-- **Fusion** (*merge*) d'une piste dans l'enquête principale, avec résolution des conflits côte à
+- **Fusion** (*merge*) d'une piste dans le projet principal, avec résolution des conflits côte à
   côte. *plus tard*
 - **Synchronisation** (*push / pull*) entre les copies du même coffre (deux Macs, ou une équipe),
   **sans compte et via Tor** : tu choisis juste un nom, tu invites par un code, et les copies se
   parlent de service onion à service onion, sans serveur ni IP exposée. Voir `docs/SYNC.md`. *plus tard*
 - **Doublons évités** : un même fichier ajouté deux fois n'est stocké qu'une fois. **v0.1**
 - **Ménage** (*gc*) : supprimer pour de bon les anciennes versions automatiques au-delà d'une durée
-  choisie, en gardant les points d'étape et les jalons. **v0.1**
+  choisie, en gardant les versions marquées et les jalons. **v0.1**
 
 ## 5. Ce que Hush n'est pas
 
@@ -169,18 +174,18 @@ la synchronisation par Tor si tu l'actives (§4), et l'horodatage des preuves si
 
 ## 6. L'accueil : le graphe
 
-La page d'accueil d'une enquête, c'est son graphe.
+La page d'accueil d'un projet, c'est son graphe.
 
-- Tous les éléments de l'enquête en cartes, reliés par des flèches légendées (« héberge », « même
+- Tous les éléments du projet en cartes, reliés par des flèches légendées (« héberge », « même
   auteur », « a payé »…). **v0.1**
 - Cartes déplaçables, couleurs, cadres de groupe, post-it. **v0.1**
-- Plusieurs tableaux par enquête : un par hypothèse. **v0.1**
+- Plusieurs tableaux par projet : un par hypothèse. **v0.1**
 - Zoom, mini-carte, alignement automatique. **v0.1**
-- Les éléments présents dans plusieurs enquêtes sont signalés (« vu aussi dans Phishing banque »). **v0.1**
+- Les éléments présents dans plusieurs projets sont signalés (« vu aussi dans Phishing banque »). **v0.1**
 
 ## 7. Le cheminement
 
-Le chemin parcouru pendant l'enquête, de la première trouvaille à la conclusion.
+Le chemin parcouru pendant le projet, de la première trouvaille à la conclusion.
 
 - Fil vertical : chaque étape est un élément ajouté ou relié, avec la raison (« trouvé dans le code
   source de la page »). **v0.1**
@@ -189,8 +194,6 @@ Le chemin parcouru pendant l'enquête, de la première trouvaille à la conclusi
 - **Rejouer** : le graphe se construit sous tes yeux, étape par étape. *plus tard*
 
 ## 8. La carte et le globe
-
-Inspirée de CollectAndTrack.
 
 - Globe 3D noir, pays en relief fin, atmosphère bleue ; les éléments qui ont un lieu (adresse, GPS
   d'une photo, IP localisée par toi) apparaissent en points. **v0.1**
@@ -209,7 +212,7 @@ Inspirée de CollectAndTrack.
 
 ## 10. Les preuves
 
-La chaîne de garde, utile si l'enquête finit chez un avocat ou la police.
+La chaîne de garde, utile si le projet finit chez un avocat ou la police.
 
 - Liste de toutes les pièces : empreinte SHA-256, date de capture, source (URL, appareil, personne),
   qui l'a ajoutée. **v0.1**
@@ -222,7 +225,7 @@ La chaîne de garde, utile si l'enquête finit chez un avocat ou la police.
 
 ## 11. La galerie
 
-- Toutes les images de l'enquête en grille, triées par date, lieu ou dossier. **v0.1**
+- Toutes les images du projet en grille, triées par date, lieu ou dossier. **v0.1**
 - Métadonnées des photos (appareil, date, GPS) lues sur le fichier, sans connexion. **v0.1**
 - Comparaison de deux images côte à côte, avec curseur avant / après. **v0.1**
 - Doublons et images presque identiques repérés (empreinte perceptuelle, calculée sur ta machine). *plus tard*
@@ -243,12 +246,12 @@ La chaîne de garde, utile si l'enquête finit chez un avocat ou la police.
 
 - **Horloge 24 h** : à quelles heures une cible agit (publications, messages, connexions notées) ;
   fait souvent apparaître un fuseau horaire. Construite à partir des éléments datés. *plus tard*
-- **Liens entre enquêtes** : sur l'accueil du coffre, les éléments communs à plusieurs enquêtes, en
+- **Liens entre projets** : sur l'accueil du coffre, les éléments communs à plusieurs projets, en
   petit graphe. **v0.1**
 - **Comparaison** : deux éléments côte à côte (deux profils, deux sites, deux documents), ressemblances
   surlignées. *plus tard*
 - **Mode présentation** : le cheminement (§7) en plein écran, étape par étape, avec le graphe qui se
-  construit, pour présenter l'enquête à un client ou une équipe. *plus tard*
+  construit, pour présenter le projet à un client ou une équipe. *plus tard*
 
 ## 15. Les exports
 
@@ -264,10 +267,10 @@ La chaîne de garde, utile si l'enquête finit chez un avocat ou la police.
 
 ## 16. Les interfaces
 
-- App macOS, fond noir OLED, avec Hush le chat. **v0.1**
+- App macOS, fond noir. **v0.1**
 - Commande `hush` dans le terminal (ouvrir, lister, ajouter, exporter, récupérer). **v0.1**
 - Linux et Windows, grâce au cœur en Rust. *plus tard*
-- **iPhone et iPad** : lire ses enquêtes, prendre des photos et des notes directement dans le coffre
+- **iPhone et iPad** : lire ses projets, prendre des photos et des notes directement dans le coffre
   (rien ne passe par la pellicule), synchronisées par Tor avec le Mac. *plus tard*
 
 ## 17. Éthique et vie privée

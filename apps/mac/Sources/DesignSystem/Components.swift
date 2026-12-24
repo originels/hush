@@ -72,7 +72,7 @@ struct HushField: View {
     }
 }
 
-/// The title band of a page, with the cat behind it at 32 % (Nook's HubHero, Mochis → cat).
+/// The title band of a page, as in Nook's Hub.
 struct HushHero<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil

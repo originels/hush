@@ -1,0 +1,108 @@
+<div align="center">
+
+<img src="docs/assets/favicon.svg" width="96" alt="">
+
+# Hush
+
+**Tes projets, scellés dans un seul fichier.**
+
+Un logiciel libre de recherche en sources ouvertes, pour macOS. Tes fichiers, tes notes et tes pistes tiennent
+sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. Partage-le par fichier ou par Tor.
+
+[Site](https://originels.github.io/hush/fr/) · [Télécharger pour Mac](https://github.com/originels/hush/releases/latest/download/Hush.dmg) · [English](README.md)
+
+<img src="docs/assets/graph-fr.png" width="860" alt="Le graphe d'un projet : un pseudo relié à ses projets, un site et un fichier">
+
+</div>
+
+> [!WARNING]
+> **Avant de t'y fier.** Hush est jeune et sa cryptographie n'a pas été vérifiée par un audit externe. Ne lui
+> confie pas de données dont la fuite mettrait quelqu'un en danger. Pour signaler une faille, lis
+> [SECURITY.md](SECURITY.md).
+
+Hush ne fait aucune recherche à ta place : il range, relie, suit et protège ce que tu trouves.
+
+## Installer
+
+Pour macOS 15 ou plus récent, sur un Mac à puce Apple :
+
+```bash
+curl -fsSL https://originels.github.io/hush/install.sh | bash
+```
+
+Le [script](docs/install.sh) télécharge la dernière version, vérifie son SHA-256 et met Hush dans Applications.
+
+Tu peux aussi télécharger [Hush.dmg](https://github.com/originels/hush/releases/latest/download/Hush.dmg). Hush n'est
+pas signé avec un certificat de développeur Apple, donc macOS le bloque la première fois : ouvre **Réglages Système ›
+Confidentialité et sécurité**, puis choisis **Ouvrir quand même**.
+
+## Ce qu'il fait
+
+- **Un seul fichier.** Un `.hush` contient tous tes projets : fichiers, dossiers, images, notes, liens et personnes.
+- **Un graphe.** Chaque élément est une carte que tu relies, déplaces et remplis avec tes propres détails.
+- **Un historique.** Chaque changement est une version. Compare, reviens en arrière, marque celles qui comptent.
+- **Chiffré par défaut.** XChaCha20-Poly1305 et Argon2id, avec une clé par projet.
+- **Le partage par fichier.** Envoie un ou plusieurs projets, fermés par un code. L'autre reçoit sa propre copie.
+- **Le travail à plusieurs par Tor.** Ni serveur ni inscription : les copies des membres se parlent directement, avec
+  des rôles et des décisions signées.
+- **Dix langues** pour l'app. La commande `hush` est seulement en français pour l'instant.
+
+L'app ne va en ligne que pour Tor, afin de synchroniser avec les membres d'un projet. C'est activé au départ, et ça se coupe.
+
+### Pas encore là
+
+- Les apps Windows et Linux.
+- Le verrouillage automatique, Touch ID et les clés physiques.
+- Une nouvelle clé de projet quand un membre en sort. Un exclu ne reçoit plus rien, mais garde ce qu'il avait.
+
+## Le construire toi-même
+
+Il faut les outils en ligne de commande de Xcode et [Rust](https://rustup.rs).
+
+```bash
+git clone https://github.com/originels/hush.git
+cd hush
+bash scripts/build_app.sh
+open apps/mac/build/Hush.app
+```
+
+Il y a aussi une commande, pour le terminal :
+
+```bash
+cd core
+cargo build --release
+./target/release/hush new recherche.hush
+./target/release/hush create recherche.hush "Hébergeur suspect"
+./target/release/hush add recherche.hush "Hébergeur suspect" --entity domain:exemple.com
+./target/release/hush checkpoint recherche.hush "Hébergeur suspect" -m "première piste"
+./target/release/hush log recherche.hush "Hébergeur suspect"
+```
+
+`hush --help` liste le reste, et `cargo test` lance les tests.
+
+## Comment c'est fait
+
+| Dossier | Ce qu'il contient |
+|---|---|
+| `core/crates/hush-core` | le fichier, son chiffrement, l'historique, le partage et les membres, en Rust |
+| `core/crates/hush-net` | Tor, avec [Arti](https://gitlab.torproject.org/tpo/core/arti) |
+| `core/crates/hush-cli` | la commande `hush` |
+| `core/crates/hush-ffi` | ce qui relie le cœur à l'app |
+| `apps/mac` | l'app macOS, en SwiftUI |
+| `i18n` | les traductions de l'app |
+| `docs` | le site et les documents ci-dessous |
+
+Les documents : [le format du fichier](docs/FORMAT.md), pour que chacun puisse le relire ou l'ouvrir avec un autre
+programme, [le partage et la synchronisation](docs/SYNC.md), [les fichiers et dossiers](docs/FICHIERS.md),
+[le design de l'app](docs/DESIGN.md) et [les idées](docs/FEATURES.md).
+
+## Usage responsable
+
+Hush sert au journalisme, à la recherche, à la vérification des faits et à la défense des droits. Il n'est pas fait
+pour surveiller, traquer ou harceler une personne. Respecte la loi de ton pays et la vie privée des gens qui
+apparaissent dans tes projets.
+
+## Licence
+
+[Apache-2.0](LICENSE). Les bibliothèques utilisées sont dans [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+Les logos des services et des marques appartiennent à leurs propriétaires, qui ne soutiennent pas Hush.

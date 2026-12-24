@@ -1,6 +1,6 @@
 # Fichiers et dossiers dans Hush
 
-Ce document décrit comment Hush range les choses : le fichier `.hush`, les enquêtes, les dossiers et
+Ce document décrit comment Hush range les choses : le fichier `.hush`, les projets, les dossiers et
 les fichiers qu'on y met. Il complète `FEATURES.md` (ce que Hush fait) et `FORMAT.md` (comment c'est
 écrit sur le disque).
 
@@ -15,8 +15,8 @@ glisse des fichiers, on les renomme, on les déplace, on les ressort. Sauf qu'il
 fichier, qu'il est chiffré, et qu'il se souvient de tout ce qui s'y est passé.
 
 ```
-Enquêtes.hush                        ← le coffre : un seul fichier sur le disque
-├── Hébergeur suspect                ← une enquête
+Projets.hush                         ← le coffre : un seul fichier sur le disque
+├── Hébergeur suspect                ← un projet
 │   ├── 📁 Preuves
 │   │   ├── 📁 Captures
 │   │   │   └── 🖼 page-accueil.png
@@ -26,7 +26,7 @@ Enquêtes.hush                        ← le coffre : un seul fichier sur le dis
 │   │   └── ◆ 93.184.215.14
 │   ├── ¶ Hypothèses                 ← note
 │   └── ↗ Mentions légales           ← lien web
-└── Faux profils                     ← une autre enquête, avec sa propre clé
+└── Faux profils                     ← un autre projet, avec sa propre clé
     └── …
 ```
 
@@ -34,14 +34,14 @@ Enquêtes.hush                        ← le coffre : un seul fichier sur le dis
 
 | Niveau | Ce que c'est | Combien | Exemple |
 |---|---|---|---|
-| **Coffre** | le fichier `.hush`, ouvert avec le mot de passe | un par fichier | `Enquêtes.hush` |
-| **Enquête** | un sujet, avec son graphe, sa chronologie, son historique et sa propre clé | autant qu'on veut | « Hébergeur suspect » |
-| **Dossier** | un rangement à l'intérieur d'une enquête, imbricable | autant qu'on veut | `Preuves/Captures` |
+| **Coffre** | le fichier `.hush`, ouvert avec le mot de passe | un par fichier | `Projets.hush` |
+| **Projet** | un sujet, avec son graphe, sa chronologie, son historique et sa propre clé | autant qu'on veut | « Hébergeur suspect » |
+| **Dossier** | un rangement à l'intérieur d'un projet, imbricable | autant qu'on veut | `Preuves/Captures` |
 | **Élément** | une chose rangée : fichier, image, note, lien, entité | autant qu'on veut | `whois.txt` |
 
-- Un coffre peut contenir **une seule enquête** : c'est le cas le plus simple, pour qui veut « un
-  fichier = une enquête ».
-- Une enquête est l'unité que l'on **partage** (synchro Tor) ou que l'on **exporte seule** dans un
+- Un coffre peut contenir **un seul projet** : c'est le cas le plus simple, pour qui veut « un
+  fichier = un projet ».
+- Un projet est l'unité que l'on **partage** (synchro Tor) ou que l'on **exporte seul** dans un
   autre `.hush` (`SYNC.md`). On ne partage jamais un dossier seul ni le coffre entier.
 
 ## 3. Les dossiers
@@ -50,8 +50,8 @@ Enquêtes.hush                        ← le coffre : un seul fichier sur le dis
 
 - Un dossier est **un élément comme un autre** (de type « dossier ») : il a un titre, une date, un
   auteur, une couleur, des notes, une source. Il a sa place dans l'historique. ✅
-- Il appartient à **une seule enquête** et peut contenir d'autres dossiers, sans limite de profondeur. ✅
-- Tout élément vit **à un seul endroit** : à la racine de l'enquête ou dans un dossier. ✅
+- Il appartient à **un seul projet** et peut contenir d'autres dossiers, sans limite de profondeur. ✅
+- Tout élément vit **à un seul endroit** : à la racine du projet ou dans un dossier. ✅
   Pour classer une même chose de plusieurs façons, on utilise les **étiquettes** (ex. `#à-vérifier`,
   `#source-ouverte`), pas des copies.
 
@@ -66,7 +66,7 @@ Enquêtes.hush                        ← le coffre : un seul fichier sur le dis
 | Mettre à la corbeille | ⌫ ; un dossier part avec tout son contenu, et revient avec | 🔜 |
 | Importer un dossier du Mac | glisser depuis le Finder : l'arborescence est gardée, les fichiers cachés (`.DS_Store`…) ignorés | ✅ |
 | Exporter un dossier | « Exporter… » recrée un vrai dossier sur le Mac, avec tous ses fichiers | 🔜 |
-| Modèle de dossiers | une enquête peut partir d'un modèle (`Preuves/`, `Personnes/`, `Infrastructure/`, `Sources/`) | ⏳ |
+| Modèle de dossiers | un projet peut partir d'un modèle (`Preuves/`, `Personnes/`, `Infrastructure/`, `Sources/`) | ⏳ |
 
 ### Un dossier n'est pas une carte du graphe
 
@@ -84,7 +84,7 @@ sont du **rangement**. Donc :
 
 1. Hush lit le fichier, calcule son **empreinte SHA-256** (preuve qu'il n'a pas changé). ✅
 2. Il le découpe en **morceaux de 1 Mio**, compresse ceux qui y gagnent, chiffre chacun. ✅
-3. Un morceau déjà présent dans l'enquête n'est **pas stocké deux fois** (même fichier ajouté deux
+3. Un morceau déjà présent dans le projet n'est **pas stocké deux fois** (même fichier ajouté deux
    fois, ou deux versions d'un document qui se ressemblent). ✅
 4. L'élément garde : le nom d'origine, le type (PDF, image…), la taille, l'empreinte, la date d'ajout,
    qui l'a ajouté, et la source si on la donne. ✅
@@ -96,7 +96,7 @@ sont du **rangement**. Donc :
 - **Renommer** l'élément ne change pas l'empreinte : on sait toujours de quel fichier il s'agit. 🔜
 - **Remplacer** par une nouvelle version (ex. capture mise à jour) : l'ancienne reste dans
   l'historique, on peut comparer les deux. 🔜
-- **Fichier en double** : si on ajoute un fichier dont l'empreinte existe déjà dans l'enquête, Hush le
+- **Fichier en double** : si on ajoute un fichier dont l'empreinte existe déjà dans le projet, Hush le
   dit et propose d'ouvrir l'existant. 🔜
 
 ### Ouvrir un fichier sans le laisser traîner
@@ -138,7 +138,7 @@ style du Hub :
 - Le panneau de droite (le même que dans le graphe) montre le fichier sélectionné : aperçu,
   empreinte complète, source, notes, liens, historique. 🔜
 - Les notes, liens web et entités apparaissent aussi ici, à leur place dans les dossiers : la page
-  Fichiers montre **tout le contenu de l'enquête**, rangé ; le graphe montre **les relations**. 🔜
+  Fichiers montre **tout le contenu du projet**, rangé ; le graphe montre **les relations**. 🔜
 
 ## 6. Historique
 
@@ -150,8 +150,8 @@ style du Hub :
 ## 7. Questions à trancher
 
 1. **Un élément dans plusieurs dossiers ?** Proposé : non, un seul endroit + des étiquettes.
-2. **Dossiers au niveau du coffre** (une « bibliothèque » partagée entre enquêtes) ? Proposé : non ;
-   un fichier peut être ajouté à deux enquêtes (chaque enquête a sa clé, donc deux copies chiffrées).
+2. **Dossiers au niveau du coffre** (une « bibliothèque » partagée entre projets) ? Proposé : non ;
+   un fichier peut être ajouté à deux projets (chaque projet a sa clé, donc deux copies chiffrées).
 3. **Dossiers sur le graphe** ? Proposé : absents d'abord, puis en cadres.
 4. **Proposer de supprimer l'original** après import ? Proposé : oui, en le mettant dans la
    corbeille du Mac, jamais sans demander.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Nook Hub's OLED black, with one accent: the blue of the cat (docs/DESIGN.md §1, §2).
+/// Black, with one accent (docs/DESIGN.md).
 enum HushTheme {
     static let window = Color.black
     static let line = Color.white.opacity(0.08)
@@ -10,7 +10,7 @@ enum HushTheme {
     static let muted = Color(hex: "#6B7079")
     static let sidebarIdle = Color(hex: "#9CA3AF")
     static let onPrimary = Color(hex: "#0A0B0E")
-    /// The cat's blue. Placeholder until it is sampled from the cat's image.
+    /// Selection, and what is active.
     static let accent = Color(hex: "#4C9BFF")
     static let amber = Color(hex: "#F59E0B")
     static let red = Color(hex: "#FF453A")

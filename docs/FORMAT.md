@@ -1,7 +1,7 @@
 # Format du fichier `.hush` — v1 (brouillon, implémenté dans `core/crates/hush-core`)
 
 Un fichier `.hush` est **un dossier compressé, versionné et chiffré par défaut** : il contient des
-enquêtes, leurs dossiers et tous leurs éléments (le contenu d'un dossier, images, fichiers, textes,
+projets, leurs dossiers et tous leurs éléments (le contenu d'un dossier, images, fichiers, textes,
 liens, tableaux…), **avec tout leur historique**, comme un dépôt Git tenant dans un seul fichier.
 Ce n'est pas une archive zip : il se lit avec Hush ou tout programme qui suit ce document, publié pour
 que le format puisse être audité et relu par d'autres programmes.
@@ -19,9 +19,9 @@ On passe d'un mode à l'autre en réécrivant le fichier (§7).
 Objectifs :
 
 1. **Confidentialité** (mode chiffré) : sans le mot de passe (et le fichier clé s'il y en a un), on ne
-   lit rien, ni les noms de fichiers, ni le nombre d'enquêtes, ni l'historique.
+   lit rien, ni les noms de fichiers, ni le nombre de projets, ni l'historique.
 2. **Intégrité** : toute modification, coupure ou interversion de données est détectée.
-3. **Historique façon Git** : versions, points d'étape, comparaison, restauration, jalons, pistes.
+3. **Historique façon Git** : versions automatiques et marquées, comparaison, restauration, jalons, pistes.
 4. **Gros fichiers** : ajouter une vidéo ne réécrit pas le coffre ; on ne déchiffre que ce qu'on ouvre ;
    un même fichier n'est stocké qu'une fois.
 5. **Récupérable** : une coupure pendant un enregistrement ne perd rien de ce qui était déjà enregistré.
@@ -36,9 +36,9 @@ Objectifs :
 | blob | `chunk` | jusqu'à 1 Mio de données d'un fichier |
 | — | `file` | la liste des `chunk` d'une pièce, sa taille, son type MIME |
 | — | `item` | un élément : image, texte, lien, entité, tableau… (métadonnées + `file` éventuel) |
-| tree | `tree` | une enquête à un instant donné : ses dossiers et ses `item` |
+| tree | `tree` | un projet à un instant donné : ses dossiers et ses `item` |
 | tree racine | `root` | le coffre à un instant donné : nom, réglages, liste des `tree` |
-| commit | `version` | l'état d'une enquête (son `tree`), ses parents, auteur, date, message, actions (§2.2) |
+| commit | `version` | l'état d'un projet (son `tree`), ses parents, auteur, date, message, actions (§2.2) |
 | refs | `refs` | branches (pistes), jalons (tags), `HEAD` |
 
 Chaque objet est **immuable** et désigné par son identifiant :
@@ -102,32 +102,33 @@ enregistrement porte une empreinte au lieu d'une étiquette de chiffrement (§3.
 les accidents (disque, copie interrompue) est donc vérifiée, mais pas contre quelqu'un qui modifie le
 fichier exprès : sans clé, il peut recalculer les empreintes.
 
-### 2.2 Une clé par enquête
+### 2.2 Une clé par projet
 
-Pour pouvoir **partager une seule enquête** sans donner accès au reste du coffre (`SYNC.md`), chaque
-enquête a sa propre clé, tirée au hasard à sa création :
+Pour pouvoir **partager un seul projet** sans donner accès au reste du coffre (`SYNC.md`), chaque
+projet a sa propre clé, tirée au hasard à sa création :
 
 ```
-EK (32 octets aléatoires, un par enquête)
-HKDF-SHA256(EK, "hush v1 enquete …") ─► K_obj_e   chiffre les objets de l'enquête
+EK (32 octets aléatoires, un par projet)
+HKDF-SHA256(EK, "hush v1 enquete …") ─► K_obj_e   chiffre les objets du projet
                                      ─► K_id_e    calcule leurs identifiants
 ```
 
-- Les objets d'une enquête (`chunk`, `file`, `item`, `tree`, et ses `version`) sont chiffrés avec ses
-  clés à elle. Le niveau coffre (`root`, liste des enquêtes, réglages, `REFS`) reste chiffré avec la DEK.
-- Les clés des enquêtes sont rangées dans un objet `trousseau`, chiffré avec la DEK et désigné par le
-  `root`. Ouvrir le coffre donne donc accès à toutes ses enquêtes, comme avant.
-- **Chaque enquête a son propre historique** (ses versions et ses branches) ; l'historique du coffre
-  ne garde que la liste des enquêtes (créée, renommée, supprimée) et la tête de chacune. C'est ce qui
-  permet de synchroniser une enquête seule.
-- Données associées d'un objet d'enquête : `id de l'enquête ‖ id de l'objet` (et non l'id du coffre),
+- Les objets d'un projet (`chunk`, `file`, `item`, `tree`, et ses `version`) sont chiffrés avec ses
+  clés à lui. Le niveau coffre (`root`, liste des projets, réglages, `REFS`) reste chiffré avec la DEK.
+- Les clés des projets sont rangées dans un objet `trousseau`, chiffré avec la DEK et désigné par le
+  `root`. Ouvrir le coffre donne donc accès à tous ses projets, comme avant.
+- **Chaque projet a son propre historique** (ses versions et ses branches) ; l'historique du coffre
+  ne garde que la liste des projets (créé, renommé, supprimé) et la tête de chacun. C'est ce qui
+  permet de synchroniser un projet seul.
+- Données associées d'un objet de projet : `id du projet ‖ id de l'objet` (et non l'id du coffre),
   pour qu'un objet puisse passer **tel quel** d'un fichier `.hush` à un autre. La table du `REFS`
-  indique pour chaque objet sa position **et son enquête** : rien, en dehors du chiffré, ne révèle
-  combien il y a d'enquêtes.
-- Un même fichier ajouté dans deux enquêtes différentes est stocké deux fois (clés différentes) :
-  c'est le prix du cloisonnement. Dans une même enquête, il n'est stocké qu'une fois.
-- **Époques** : retirer un membre d'une enquête partagée tire une nouvelle EK pour la suite
-  (`époque` + 1). Le `trousseau` garde les anciennes pour relire l'historique.
+  indique pour chaque objet sa position **et son projet** : rien, en dehors du chiffré, ne révèle
+  combien il y a de projets.
+- Un même fichier ajouté dans deux projets différents est stocké deux fois (clés différentes) :
+  c'est le prix du cloisonnement. Dans un même projet, il n'est stocké qu'une fois.
+- **Époques** : retirer un membre d'un projet partagé tirera une nouvelle EK pour la suite
+  (`époque` + 1). Le `trousseau` est prêt à garder les anciennes pour relire
+  l'historique. **Pas encore fait** : aujourd'hui un membre exclu ne reçoit plus rien, mais la clé ne change pas.
 
 ### 2.3 Emplacements de clé
 
@@ -205,7 +206,7 @@ chiffré     …       XChaCha20-Poly1305
 **OBJET** — clair = `type d'objet (u8) ‖ drapeaux (u8, bit 0 = deflate) ‖ id (32) ‖ longueur (u32 LE) ‖
 contenu ‖ remplissage`. Le contenu est compressé (deflate) quand ça le réduit d'au moins 5 % ; les
 fichiers déjà compressés (photos, vidéos, zip) restent tels quels. Données associées :
-`portée (16) ‖ id de l'objet (32)`, où la portée est l'uuid de l'enquête pour ses objets, ou l'id du
+`portée (16) ‖ id de l'objet (32)`, où la portée est l'uuid du projet pour ses objets, ou l'id du
 coffre pour le niveau coffre (§2.2). À la lecture, l'id est recalculé sur le contenu décompressé :
 un objet substitué ou modifié est rejeté. Chaque `chunk` est complété à un multiple de 4 Kio pour ne
 pas révéler la taille exacte des pièces.
@@ -221,12 +222,12 @@ remplissage à 4 Kio : il n'y a rien à cacher.
   "seq": 1287,
   "prev": 7340032,
   "root": "<id root>",
-  "objects": [["<id>", 7341120, "<uuid enquête>"], ["<id>", 7342208, null]],
+  "objects": [["<id>", 7341120, "<uuid projet>"], ["<id>", 7342208, null]],
   "full": false
 }
 ```
 
-- `root` : l'état du coffre ; les têtes et jalons de chaque enquête sont dans le `root` (§4).
+- `root` : l'état du coffre ; les têtes et jalons de chaque projet sont dans le `root` (§4).
 - `objects` : (objet, position, portée) des objets ajoutés **depuis le REFS précédent** (`prev`).
   Tous les 64 enregistrements, un REFS `full: true` reprend la table complète, pour ouvrir vite.
 - Données associées : `"refs" ‖ id du coffre ‖ position du REFS (u64 LE)` : un REFS déplacé ou
@@ -257,23 +258,23 @@ remplissage à 4 Kio : il n'y a rien à cacher.
 // donc un ancien fichier se lit tel quel. À la fusion, un nom changé d'un seul côté prend ce côté ;
 // un nom changé différemment des deux côtés est un conflit qui porte ce nom.
 
-// tree — une enquête
-{ "id": "<uuid enquête>", "title": "Phishing banque", "status": "open", "tags": [],
+// tree — un projet
+{ "id": "<uuid projet>", "title": "Phishing banque", "status": "open", "tags": [],
   "items": { "<uuid>": "<id item>", "<uuid>": "<id item>" } }
 
 // root — le coffre (chiffré avec la DEK)
-{ "name": "Mes enquêtes", "settings": { "auto_lock_minutes": 10, "keep_auto_versions_days": 90 },
+{ "name": "Mes projets", "settings": { "auto_lock_minutes": 10, "keep_auto_versions_days": 90 },
   "keyring": "<id trousseau>",
   "investigations": { "<uuid>": { "head": "<id version>", "shared": false } } }
 
-// trousseau — les clés des enquêtes (chiffré avec la DEK)
-{ "<uuid enquête>": [ { "epoch": 0, "key": "<EK en base64>" } ] }
+// trousseau — les clés des projets (chiffré avec la DEK)
+{ "<uuid projet>": [ { "epoch": 0, "key": "<EK en base64>" } ] }
 
-// version — l'équivalent d'un commit, propre à une enquête (chiffrée avec ses clés)
+// version — l'équivalent d'un commit, propre à un projet (chiffrée avec ses clés)
 { "investigation": "<uuid>", "tree": "<id tree>", "parents": ["<id version>"],
   "author": "Seth", "date": "2027-01-12T14:03:11Z",
   "kind": "auto",                 // auto | checkpoint | restore | merge
-  "message": "",                  // rempli pour un point d'étape
+  "message": "",                  // rempli pour une version marquée
   "actions": [ { "op": "add", "item": "<uuid>", "detail": "capture.png" },
                { "op": "edit", "item": "<uuid>", "detail": "note Hypothèses" } ] }
 ```
@@ -317,7 +318,7 @@ jusqu'au dernier REFS `full`) → lire la `version` désignée par `head` → so
 Les octets après le dernier REFS valide (enregistrement interrompu) sont ignorés, puis tronqués au
 prochain enregistrement.
 
-**Enregistrer** (une version automatique toutes les 30 s au plus, ou un point d'étape) : vérifier que le
+**Enregistrer** (une version automatique toutes les 30 s au plus, ou une version marquée) : vérifier que le
 dernier REFS du fichier est toujours celui qu'on a lu (sinon : conflit) → ajouter les nouveaux objets →
 `fsync` → ajouter le REFS → `fsync`. Tant que le REFS n'est pas écrit, l'ancienne version fait foi.
 
@@ -337,9 +338,9 @@ dernier REFS du fichier est toujours celui qu'on a lu (sinon : conflit) → ajou
 
 ## 7. Ménage, compactage, mot de passe
 
-- **Ménage** (*gc*) : on garde tout ce qui est atteignable depuis les branches, les jalons et les
-  points d'étape ; les versions automatiques plus vieilles que `keep_auto_versions_days` sont fusionnées
-  dans le point d'étape suivant. Le reste est supprimé pour de bon.
+- **Ménage** (*gc*), **pas encore fait** : on garde tout ce qui est atteignable depuis les branches, les jalons et les
+  versions marquées ; les versions automatiques plus vieilles que `keep_auto_versions_days` sont fusionnées
+  dans la version marquée suivante. Le reste est supprimé pour de bon.
 - **Compactage** : écrit un nouveau fichier avec seulement les objets gardés (copiés tels quels, sans
   rechiffrer), `fsync`, garde l'ancien en `.hush.bak`, puis le remplace par renommage atomique.
 - **Changer de mot de passe** : même procédé avec un nouvel en-tête ; les objets ne sont pas rechiffrés.
@@ -359,5 +360,5 @@ dernier REFS du fichier est toujours celui qu'on a lu (sinon : conflit) → ajou
 
 - Rust : `hush-core` avec `argon2`, `chacha20poly1305`, `hkdf`, `hmac`, `sha2`, `zeroize`,
   `miniz_oxide`, `similar` (comparaison de texte), `vsss-rs` ou `sharks` (partage de Shamir),
-  `yubikey` / `ctap-hid-fido2` (clés physiques).
+  `yubikey` / `ctap-hid-fido2` (clés physiques, **pas encore fait**).
 - Vecteurs de test (coffre d'exemple + mot de passe) publiés dans `core/tests/vectors/`.

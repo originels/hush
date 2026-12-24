@@ -336,7 +336,7 @@ struct UnlockView: View {
         busy = true
         failure = nil
         let author = store.author
-        // Argon2id takes about a second: let the cat fall asleep first.
+        // Argon2id takes about a second: let the window show that it is working first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             do {
                 let h = recovery

@@ -1,9 +1,13 @@
 # Synchronisation sans compte, via Tor — brouillon
 
-**Principe : un `git push / pull` entre les copies d'une même enquête, sans serveur, sans compte,
+**Principe : un `git push / pull` entre les copies d'un même projet, sans serveur, sans compte,
 sans adresse IP exposée.** Chaque appareil qui synchronise devient un *service onion* Tor ; les copies
 se parlent directement à travers le réseau Tor. Personne, pas même nous, ne voit qui synchronise
 avec qui.
+
+> **À lire d'abord.** Les parties 2 à 6 décrivent le but. Ce qui existe est en §0 bis, §1 bis, §4 bis et
+> §8 bis. Il manque notamment : cacher l'adresse Tor aux non-membres, et changer la clé d'un projet quand
+> un membre en sort.
 
 Statut : **faits** — le partage par fichier (§0 bis), les identités signées et les membres (§5),
 la synchronisation directe par Tor et par un autre membre (§8 bis). **Plus tard** : le relais (§6),
@@ -17,21 +21,21 @@ les ponts Tor, la synchronisation des seules versions manquantes.
 propre mot de passe. La synchronisation recopie des objets chiffrés d'un fichier à l'autre, comme
 `git clone` puis `git pull` : chaque copie est complète et marche hors ligne.
 
-On ne partage pas un coffre, on partage **une enquête**. Exemple :
+On ne partage pas un coffre, on partage **un projet**. Exemple :
 
 ```
- enquete.hush de user1 (son mot de passe)        coffre.hush de user2 (son mot de passe)
+ projets.hush de user1 (son mot de passe)        coffre.hush de user2 (son mot de passe)
  ┌───────────────────────────────┐               ┌───────────────────────────────┐
- │ Phishing banque   (privée)    │               │ Ses propres enquêtes (privées)│
+ │ Phishing banque   (privée)    │               │ Ses propres projets (privés)  │
  │ Faux profils      (privée)    │               │                               │
  │ Hébergeur suspect (partagée) ◄├──── Tor ──────┤► Hébergeur suspect (partagée) │
  └───────────────────────────────┘               └───────────────────────────────┘
 ```
 
 - user1 **n'envoie jamais son fichier**. Pour se connecter, il suffit d'un **code d'invitation**.
-- user2 reçoit **seulement l'enquête partagée**, qu'il range dans un nouveau fichier ou dans un
-  coffre qu'il a déjà. Il ne voit ni les autres enquêtes de user1, ni leur nombre, ni leurs noms.
-- S'ils ne veulent pas passer par Internet du tout, user1 peut aussi **exporter l'enquête seule** dans
+- user2 reçoit **seulement le projet partagé**, qu'il range dans un nouveau fichier ou dans un
+  coffre qu'il a déjà. Il ne voit ni les autres projets de user1, ni leur nombre, ni leurs noms.
+- S'ils ne veulent pas passer par Internet du tout, user1 peut aussi **exporter le projet seul** dans
   un petit `.hush` (avec un mot de passe à usage unique) et le donner sur une clé USB ; user2
   l'importe, puis ils peuvent synchroniser par Tor plus tard s'ils le souhaitent.
 
@@ -42,16 +46,16 @@ Il y a deux étages, et c'est ce qui répond à « est-ce le même code pour dé
 | Étage | Pareil pour les deux ? | Rôle |
 |---|---|---|
 | **Mot de passe** | **non**, chacun le sien | ouvre son propre fichier `.hush` |
-| **Clé du coffre (DEK)** | **non**, chacun la sienne | protège son coffre et la liste de ses enquêtes |
-| **Clé de l'enquête (EK)** | **oui**, la même | chiffre les objets de l'enquête partagée |
+| **Clé du coffre (DEK)** | **non**, chacun la sienne | protège son coffre et la liste de ses projets |
+| **Clé du projet (EK)** | **oui**, la même | chiffre les objets du projet partagé |
 
-- La clé de l'enquête est tirée au hasard par Hush ; personne ne la tape ni ne la voit.
+- La clé du projet est tirée au hasard par Hush ; personne ne la tape ni ne la voit.
 - À l'invitation, elle est transmise une seule fois dans le canal protégé, puis rangée chez user2
   dans **son** trousseau, protégé par **son** mot de passe (`FORMAT.md` §2.2).
-- Les objets de l'enquête sont donc identiques dans les deux fichiers et passent tels quels d'un
+- Les objets du projet sont donc identiques dans les deux fichiers et passent tels quels d'un
   fichier à l'autre, sans jamais être déchiffrés en route.
 - user1 change son mot de passe : rien ne change pour user2. user2 oublie le sien : user1 n'est pas
-  touché (mais user2 doit récupérer l'enquête à nouveau, par une nouvelle invitation).
+  touché (mais user2 doit récupérer le projet à nouveau, par une nouvelle invitation).
 
 ## 0 bis. Partager par fichier (fait)
 
@@ -106,22 +110,18 @@ Un partage est pour quelqu'un d'autre, une **sauvegarde** est pour soi (`vault/b
    le même pseudo, mais pas la même clé. Hush calcule ces 4 caractères lui-même et retire les « # »
    des noms reçus. Ils servent à se reconnaître vite ; 4 caractères se retrouvent en essayant beaucoup
    de clés, donc pour être sûr de quelqu'un, on compare l'empreinte complète de vive voix.
-2. **Il active la synchronisation** dans les Réglages du coffre. Hush démarre Tor intégré
-   (rien à installer).
-3. **Il invite** sur une enquête (clic droit → « Partager… ») un autre appareil ou une autre personne :
-   Hush affiche un **code d'invitation**
-   (QR code, ou 6 mots à dicter au téléphone), valable 10 minutes et une seule fois.
-4. **L'invité** ouvre Hush, choisit « Rejoindre une enquête », saisit le code, puis choisit où la
-   ranger : un **nouveau fichier** (avec **son propre mot de passe**) ou un coffre qu'il a déjà ouvert.
-   L'enquête arrive chez lui par Tor.
-5. Ensuite, ça synchronise tout seul quand les deux sont allumés, ou à la demande (bouton
-   « Synchroniser »). Le chat agite la queue pendant l'échange.
+2. **La synchronisation par Tor** est intégrée, il n'y a rien à installer. Elle se coupe dans les Réglages.
+3. **Il invite** depuis la page Membres : Hush crée un **lien d'invitation**, valable 7 jours et pour une
+   personne si on ne change rien. On peut y ajouter un mot de passe et une salle d'attente, et le révoquer.
+4. **L'invité** choisit « Rejoindre un projet », colle le lien, et le projet arrive par Tor dans son coffre,
+   protégé par **son propre mot de passe**.
+5. Ensuite, ça synchronise tout seul quand les deux sont allumés, ou à la demande.
 
 ## 1 bis. Le compte et les fichiers sont séparés
 
 | | Le compte | Un fichier `.hush` |
 |---|---|---|
-| Ce que c'est | toi : tes clés, ton pseudo, ta photo | des enquêtes, rien d'autre |
+| Ce que c'est | toi : tes clés, ton pseudo, ta photo | des projets, rien d'autre |
 | Où | sur l'appareil, à part | où tu veux |
 | Combien | un seul, pour tous les coffres | autant que tu veux |
 | Pour le retrouver | la clé de récupération | une copie, ou les autres membres |
@@ -133,23 +133,23 @@ les derniers servant à repérer une faute de frappe. Chaque clé en sort par HK
 
 | Étiquette | Donne |
 |---|---|
-| `hush v2 compte` | la clé Ed25519 montrée dans « Mon compte » ; elle ne signe rien dans les enquêtes |
-| `hush v2 enquete <uuid> signature` | la clé de signature dans cette enquête, donc les 4 caractères |
-| `hush v2 enquete <uuid> tor` | l'adresse `.onion` dans cette enquête |
+| `hush v2 compte` | la clé Ed25519 montrée dans « Mon compte » ; elle ne signe rien dans les projets |
+| `hush v2 enquete <uuid> signature` | la clé de signature dans ce projet, donc les 4 caractères |
+| `hush v2 enquete <uuid> tor` | l'adresse `.onion` dans ce projet |
 | `hush v2 coffre <id> tor` | l'ancienne adresse du coffre |
 | `hush v2 sauvegarde` | la clé qui scelle la sauvegarde |
 
 Ces étiquettes ne changent jamais : un test compare le résultat à un calcul fait à part. Une clé ne dit
-rien des autres, donc deux enquêtes ne se relient pas par leurs clés.
+rien des autres, donc deux projets ne se relient pas par leurs clés.
 
 - **Sur l'appareil** : `~/Library/Application Support/Hush/comptes` sur macOS (ailleurs avec `HUSH_HOME`),
   lisible par l'utilisateur seul. On y trouve le compte, et par coffre : les visages, les réglages Tor,
   les liens d'invitation. Rien de tout cela n'est dans le `.hush`.
-- **Envoyer le fichier** donne les enquêtes à qui a le mot de passe. Il les lit avec son propre compte,
+- **Envoyer le fichier** donne les projets à qui a le mot de passe. Il les lit avec son propre compte,
   qui n'en est pas membre.
-- **Récupérer** : la clé suffit, sans fichier ni serveur. En ouvrant une copie d'une enquête, Hush
+- **Récupérer** : la clé suffit, sans fichier ni serveur. En ouvrant une copie d'un projet, Hush
   recalcule la clé qu'on y a, et la trouve parmi les membres. Sans copie, un lien d'un autre membre
-  suffit : le lien porte le numéro de l'enquête, donc on arrive avec la même clé, et on garde son rôle.
+  suffit : le lien porte le numéro du projet, donc on arrive avec la même clé, et on garde son rôle.
 - **La sauvegarde** (`.hushcompte`) garde ce qui ne se calcule pas : la photo, les liens d'invitation, et
   les clés tirées au hasard par les versions d'avant. Seule la clé de récupération l'ouvre.
 - **Un coffre d'avant** a le compte dans le fichier, en clair ou scellé. À l'ouverture, il passe sur
@@ -180,30 +180,35 @@ CLI : `hush account`, `--create`, `--key`, `--save`, `--restore [--backup]`.
 - Connexion **onion à onion** : 6 relais Tor entre les deux, aucun « nœud de sortie » vers Internet.
   Aucun relais ne connaît à la fois l'IP de renard et celle de hibou ; hibou ne voit pas l'IP de
   renard, et inversement.
-- L'adresse `.onion` d'un appareil est **protégée par autorisation** : seuls les membres invités
-  ont la clé qui permet de trouver le service. Pour tous les autres, il n'existe pas.
-- Dans le tunnel Tor, une **seconde poignée de main** (Noise, clés des appareils) vérifie que l'on
-  parle bien à un membre de l'enquête, et pas seulement à quelqu'un qui connaît l'adresse.
-- Et les données qui passent sont **déjà chiffrées** par la clé de l'enquête : ce sont les objets du
-  fichier `.hush` tels quels. Même un relais malveillant ou un membre retiré ne lirait rien de neuf.
+- *Pas encore fait* : protéger l'adresse `.onion` par autorisation, pour que seuls les membres puissent
+  trouver le service. Aujourd'hui, qui connaît l'adresse peut frapper à la porte ; sans clé de membre ni
+  lien valable, elle reste fermée.
+- Dans le tunnel Tor, une **seconde vérification** (chacun signe un défi de l'autre avec sa clé Ed25519) montre que l'on
+  parle bien à un membre du projet, et pas seulement à quelqu'un qui connaît l'adresse.
+- Et les données qui passent sont **déjà chiffrées** par la clé du projet : ce sont les objets du
+  fichier `.hush` tels quels. Un relais Tor malveillant ne lirait rien. Un membre exclu ne reçoit plus
+  rien, mais la clé du projet ne change pas encore quand il sort.
 
-Trois couches : Tor (qui parle à qui), Noise (qui est membre), la clé de l'enquête (le contenu).
+Trois couches : Tor (qui parle à qui), les signatures (qui est membre), la clé du projet (le contenu).
 
-## 3. L'invitation, en détail
+## 3. L'invitation, en détail (prévu)
+
+Ce qui suit est prévu, pas fait : aujourd'hui le secret du lien passe dans le tunnel Tor, et chaque coffre
+n'en garde que l'empreinte (§8 bis).
 
 Le code d'invitation contient : l'adresse `.onion` de l'invitant, une clé d'autorisation à usage
-unique, l'identifiant de l'enquête et un secret court. Le secret sert à un échange **PAKE** (SPAKE2) :
+unique, l'identifiant du projet et un secret court. Le secret sert à un échange **PAKE** (SPAKE2) :
 les deux appareils prouvent qu'ils connaissent le même code sans jamais l'envoyer, ce qui empêche
 quelqu'un qui intercepte d'essayer des codes. Une fois l'échange fait :
 
-- l'invitant envoie la **clé de l'enquête** (EK, `FORMAT.md` §2.2), jamais la clé de son coffre ;
+- l'invitant envoie la **clé du projet** (EK, `FORMAT.md` §2.2), jamais la clé de son coffre ;
 - l'invité la range dans le trousseau de son propre coffre, protégé par son propre mot de passe ;
-- l'invité est ajouté à la **liste des membres de l'enquête**, signée, et reçoit les adresses des
+- l'invité est ajouté à la **liste des membres du projet**, signée, et reçoit les adresses des
   autres appareils.
 
 ## 4. Comment ça synchronise (comme Git)
 
-1. Les deux appareils échangent les têtes de branches **de l'enquête partagée** seulement.
+1. Les deux appareils échangent les têtes de branches **du projet partagé** seulement.
 2. Chacun calcule les versions qui manquent à l'autre, comme `git fetch` (*want / have*).
 3. Les objets manquants passent tels quels, chiffrés ; le récepteur vérifie chaque identifiant et
    chaque étiquette avant de les écrire. Un objet de 1 Mio interrompu reprend où il s'était arrêté.
@@ -217,7 +222,7 @@ quelqu'un qui intercepte d'essayer des codes. Une fois l'échange fait :
 
 ## 4 bis. À la main : valider, envoyer, récupérer
 
-Chaque enquête se synchronise **toute seule** (par défaut) ou **à la main**. Le choix est propre à
+Chaque projet se synchronise **tout seul** (par défaut) ou **à la main**. Le choix est propre à
 chaque coffre : les autres membres ne voient pas la différence.
 
 | Git | Hush | Ce que ça fait |
@@ -242,19 +247,19 @@ CLI : `hush manual --on`, `status`, `commit -m`, `push`, `pull`.
 
 ## 5. Membres
 
-- **Liste des membres** de chaque enquête partagée : nom, empreinte de clé, appareils, date d'entrée, signée par
+- **Liste des membres** de chaque projet partagé : nom, empreinte de clé, appareils, date d'entrée, signée par
   celui qui l'a modifiée.
-- **Retirer un membre** : sa clé est révoquée, ses appareils ne sont plus acceptés, et Hush tire une
-  **nouvelle clé d'enquête** (époque suivante) pour tout ce qui sera écrit ensuite. Ce qu'il avait déjà reçu, il l'a gardé :
+- **Retirer un membre** : sa clé est révoquée, ses appareils ne sont plus acceptés, il ne reçoit plus rien.
+  *Plus tard* : une **nouvelle clé de projet** (époque suivante) pour tout ce qui sera écrit ensuite. Ce qu'il avait déjà reçu, il l'a gardé :
   aucun système ne peut le reprendre.
-- **Rôles** : *écriture* ou *lecture seule* (un client, un relecteur). Un lecteur a la clé de
-  l'enquête, donc il peut lire et même modifier sa propre copie ; mais les autres appareils
+- **Rôles** : *écriture* ou *lecture seule* (un client, un relecteur). Un lecteur a la clé du
+  projet, donc il peut lire et même modifier sa propre copie ; mais les autres appareils
   **refusent toute version qui n'est pas signée par un membre en écriture**. Ses changements restent
   chez lui. *plus tard*
 
 ### Travailler à plusieurs
 
-Tout ce qui suit est stocké comme des éléments de l'enquête : chiffré avec sa clé, versionné,
+Tout ce qui suit est stocké comme des éléments du projet : chiffré avec sa clé, versionné,
 signé par son auteur, synchronisé comme le reste.
 
 - **Commentaires** : un fil de discussion sur chaque élément, carte ou ligne de note ; mentions
@@ -269,7 +274,7 @@ signé par son auteur, synchronisé comme le reste.
 
 En direct, il faut que les deux appareils soient en ligne. Pour s'en passer : un **relais** que
 n'importe quel membre peut lancer sur une machine toujours allumée (`hush relais`, un Raspberry Pi
-suffit). C'est un service onion de plus, qui garde les objets chiffrés **sans avoir la clé de l'enquête** :
+suffit). C'est un service onion de plus, qui garde les objets chiffrés **sans avoir la clé du projet** :
 il ne lit rien, il transmet. *plus tard*
 
 ## 7. Limites, honnêtement
@@ -287,29 +292,21 @@ il ne lit rien, il transmet. *plus tard*
 ## 8 bis. Ce qui est fait (décembre 2026)
 
 - **Arti 0.49** (crate `hush-net`) : client et service onion, clés en mémoire seulement (keystore
-  éphémère), cache dans un dossier temporaire effacé à la fermeture. L'adresse `.onion` vient d'une
-  clé gardée **dans le coffre** : elle ne change pas d'une ouverture à l'autre.
-- **Invitation** : `hush:<adresse onion>:<secret><numéro de l'enquête>`, à usage unique, 2 jours. Seule l'empreinte du
+  éphémère), cache dans un dossier temporaire effacé à la fermeture. L'adresse `.onion` est
+  calculée depuis le compte, une par projet (§1 bis) : elle ne change pas d'une ouverture à l'autre.
+- **Invitation** : `hush:<adresse onion>:<secret><numéro du projet>`, 7 jours et une personne par défaut. Seule l'empreinte du
   secret est gardée. L'adresse dans l'invitation authentifie l'autre coffre (c'est sa clé publique).
 - **Séance** (`hush-core/src/vault/sync.rs`, testée sans réseau) : chacun prouve sa clé Ed25519
   en signant le défi de l'autre ; le serveur vérifie que la clé est dans les membres (ou que
   l'invitation est valable). Puis le client envoie sa copie, le serveur fusionne et renvoie la sienne :
   le client avance jusqu'à elle. Les deux copies finissent identiques, sans fusions vides en boucle.
-- **Membres** : chacun avec son adresse onion, synchronisée avec l'enquête. Synchroniser = essayer
+- **Membres** : chacun avec son adresse onion, synchronisée avec le projet. Synchroniser = essayer
   chaque membre joignable ; comme chaque copie contient tout, les changements d'un membre
   éteint arrivent par un autre (§6, option « par un autre membre »), toujours signés par leur auteur.
 - **App** : réglage « Synchronisation par Tor », Inviter / Synchroniser dans Membres, Rejoindre sur
   l'accueil ; synchronisation automatique à l'ouverture puis toutes les 5 minutes.
 - **CLI** : `hush tor`, `hush serve [--invite]`, `hush join`, `hush sync`.
-- **Pas encore** : seules les versions manquantes (aujourd'hui toute l'enquête passe à chaque
+- **Pas encore** : seules les versions manquantes (aujourd'hui tout le projet passe à chaque
   séance, les objets déjà présents ne sont pas réécrits), restricted discovery (l'adresse suffit
-  pour frapper à la porte ; sans clé de membre, la porte reste fermée), retrait d'un membre.
-
-## 8. Implémentation prévue
-
-- **Arti**, l'implémentation officielle de Tor en Rust, intégrée au cœur : client et service onion,
-  autorisation des clients. *À vérifier au moment du code : le niveau de maturité des services onion
-  dans la version d'Arti disponible.*
-- Noise (`snow`), SPAKE2 (`spake2`), signatures Ed25519 (`ed25519-dalek`).
-- Côté format : un objet `membres`, un champ `signature` dans `version`, une `époque` de clé d'enquête dans les
-  objets (`FORMAT.md` sera complété au moment venu).
+  pour frapper à la porte ; sans clé de membre, la porte reste fermée), nouvelle clé du projet
+  quand un membre en sort.
