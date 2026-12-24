@@ -9,14 +9,25 @@ mod system;
 use hush_view::{copies, web_address, Decision, Device, Fail, KdfParams, LinkOptions, Manual, Pick, Session, Step, Tor};
 use serde_json::Value;
 use tauri::{ipc::Response, AppHandle, DragDropEvent, Manager, RunEvent, State, WebviewEvent};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 use uuid::Uuid;
+
+/// A dialog of the system to choose files. On Windows it is tied to the window: else it has its own place in the
+/// taskbar, and can be lost behind.
+fn dialog(app: &AppHandle) -> FileDialogBuilder<tauri::Wry> {
+    let d = app.dialog().file();
+    #[cfg(windows)]
+    if let Some(w) = app.get_webview_window("main") {
+        return d.set_parent(&w);
+    }
+    d
+}
 
 // `async`: away from the window's thread, which would freeze while a key is derived.
 
 #[tauri::command(async)]
 fn pick(app: AppHandle, keyfile: bool) -> Option<String> {
-    let mut d = app.dialog().file();
+    let mut d = dialog(&app);
     if !keyfile {
         d = d.add_filter("Hush", &["hush"]);
     }
@@ -26,7 +37,7 @@ fn pick(app: AppHandle, keyfile: bool) -> Option<String> {
 /// The files to put in a project.
 #[tauri::command(async)]
 fn pick_files(app: AppHandle, images: bool) -> Vec<String> {
-    let mut d = app.dialog().file();
+    let mut d = dialog(&app);
     if images {
         d = d.add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "heic", "tif", "tiff"]);
     }
@@ -37,7 +48,7 @@ fn pick_files(app: AppHandle, images: bool) -> Vec<String> {
 /// Where a new vault goes.
 #[tauri::command(async)]
 fn place(app: AppHandle, name: String) -> Option<String> {
-    let f = app.dialog().file().add_filter("Hush", &["hush"]).set_file_name(format!("{name}.hush"));
+    let f = dialog(&app).add_filter("Hush", &["hush"]).set_file_name(format!("{name}.hush"));
     let p = f.blocking_save_file()?.into_path().ok()?.into_os_string().into_string().ok()?;
     // Linux gives the name as typed: without its ending, a double-click would not open it
     Some(if p.to_lowercase().ends_with(".hush") { p } else { p + ".hush" })
@@ -202,7 +213,7 @@ fn open_link(url: String) -> Result<(), Fail> {
 /// Asks where, then writes a file out of the vault. False: nowhere.
 #[tauri::command(async)]
 fn export(app: AppHandle, session: State<'_, Session>, inv: Uuid, item: Uuid) -> Result<bool, Fail> {
-    let to = app.dialog().file().set_file_name(session.file_name(inv, item)?).blocking_save_file();
+    let to = dialog(&app).set_file_name(session.file_name(inv, item)?).blocking_save_file();
     let Some(to) = to.and_then(|f| f.into_path().ok()?.into_os_string().into_string().ok()) else { return Ok(false) };
     session.export(inv, item, &to).map(|()| true)
 }

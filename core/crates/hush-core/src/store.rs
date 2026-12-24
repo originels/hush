@@ -152,27 +152,39 @@ impl Store {
         self.check_unchanged()?;
         let tmp = self.path.with_extension("hush.tmp");
         let bak = self.path.with_extension("hush.bak");
+        self.copy_to(&tmp, Some(header))?;
+        // through the handle that holds the lock: on Windows no other one may read a locked file, not even ours
+        self.copy_to(&bak, None)?;
+        // some disks of Windows (USB keys) do not replace a file that is open: it is let go for that moment
+        #[cfg(windows)]
         {
-            let mut opts = OpenOptions::new();
-            opts.write(true).create(true).truncate(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                opts.mode(0o600);
-            }
-            let mut out = opts.open(&tmp)?;
-            out.write_all(header)?;
-            self.file.seek(SeekFrom::Start(HEADER_LEN as u64))?;
-            let mut body = (&mut self.file).take(self.end - HEADER_LEN as u64);
-            std::io::copy(&mut body, &mut out)?;
-            out.sync_all()?;
+            self.file = File::open(&bak)?;
         }
-        std::fs::copy(&self.path, &bak)?;
-        std::fs::rename(&tmp, &self.path)?;
+        let swapped = std::fs::rename(&tmp, &self.path);
         sync_dir(&self.path);
         let file = OpenOptions::new().read(true).write(true).open(&self.path)?;
         file.try_lock().map_err(|_| Error::Locked)?;
         self.file = file;
+        Ok(swapped?)
+    }
+
+    /// The whole file, with another header if one is given.
+    fn copy_to(&mut self, to: &Path, header: Option<&[u8; HEADER_LEN]>) -> Result<()> {
+        let mut opts = OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut out = opts.open(to)?;
+        let from = header.map_or(0, |h| h.len() as u64);
+        if let Some(h) = header {
+            out.write_all(h)?;
+        }
+        self.file.seek(SeekFrom::Start(from))?;
+        std::io::copy(&mut (&mut self.file).take(self.end - from), &mut out)?;
+        out.sync_all()?;
         Ok(())
     }
 }

@@ -36,7 +36,8 @@ switch ($do) {
     # how much of the middle of a picture is white, as a page of paper is: in hundredths
     $i = [System.Drawing.Bitmap]::FromFile($a); $n = 0; $all = 0
     for ($x = [int]($i.Width * .1); $x -lt $i.Width * .9; $x += 8) { for ($y = [int]($i.Height * .2); $y -lt $i.Height * .85; $y += 8) {
-      $c = $i.GetPixel($x, $y); $all++; if ($c.R -gt 245 -and $c.G -gt 245 -and $c.B -gt 245) { $n++ }
+      # not $c: that one is a text, and would make a text of the colour
+      $dot = $i.GetPixel($x, $y); $all++; if ($dot.R -gt 245 -and $dot.G -gt 245 -and $dot.B -gt 245) { $n++ }
     } }
     $i.Dispose(); [string][int](100 * $n / $all)
   }
