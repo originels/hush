@@ -17,6 +17,8 @@
 %lld ajoutés
 %lld anciens membres
 %lld ans
+%lld après
+%lld avant
 %lld dates
 %lld dates n'ont pas été comprises
 %lld dates, de %@ à %@
@@ -274,6 +276,7 @@ Effectif
 Ellipse
 Employeur
 Empreinte (hash)
+En cours à ce moment-là
 En ligne
 En ligne, en attente des autres membres.
 En pause : pas de Wi‑Fi
@@ -903,7 +906,9 @@ fait entrer %@ comme %@
 fait passer %@ %@
 fort
 fuite de données
+fuseau inconnu
 garde, l'entrée dans Tor
+heures en UTC
 hors ligne pour l'instant
 hébergé par
 il faut au moins 2 morceaux du code de secours
@@ -1008,6 +1013,7 @@ véhicule
 À gauche
 À jour
 À jour, %@.
+À l'écran : %lld sur %lld
 À récupérer
 À récupérer : %@
 Âge

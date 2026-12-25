@@ -484,4 +484,43 @@ fn the_dates_of_a_project_are_put_in_order() {
     let photo = v.add_file(p, "photo.png", "image/png", &b"x"[..], None).unwrap();
     v.update_item(p, photo, |i| i.fields = vec![Field::new("Date", "3 novembre 2024")]).unwrap();
     assert_eq!(of(&mut v)[1], line(photo, "Date", Some(2024), Some(11), Some(3), false));
+
+    // hours are put in order in UTC, and a period is at its first date
+    let b = v.create_investigation("Bravo").unwrap();
+    let mut card = NewItem::entity("personne", "Renard");
+    card.fields = [
+        ("Date", "15/06/2021 14:30 UTC+2"),
+        ("Date #2", "15/06/2021 13:00:07"),
+        ("Date #3", "2019 – 2021"),
+        ("Date #4", "vers 2020"),
+        ("Date #5", "jusqu'en 2018"),
+        // these are not dates, or do not say when it happened
+        ("Trouvé le", "15/06/2021"),
+        ("Prix", "1000 – 2000"),
+        ("Taille", "depuis 2019"),
+        ("Vu au forum", "du 12 au 15 juin 2021"),
+    ]
+    .map(|(n, x)| Field::new(n, x))
+    .to_vec();
+    v.add_item(b, card).unwrap();
+    let all = v.timeline(b, Reading::default()).unwrap();
+    assert_eq!(all.iter().map(|m| m.field.as_deref().unwrap()).collect::<Vec<_>>(), ["Date #5", "Date #3", "Date #4", "Vu au forum", "Date", "Date #2"]);
+    let (until, period, near, first) = (&all[0], &all[1], &all[2], &all[4]);
+    assert_eq!((until.period, until.start, until.year), (true, None, Some(2018)));
+    assert_eq!((period.period, period.year, period.to.unwrap().year), (true, Some(2019), 2021));
+    assert!(near.about && !near.period);
+    assert_eq!((first.hour, first.minute, first.zone, first.end.unwrap() - first.start.unwrap()), (Some(12), Some(30), Some(120), 60));
+    assert_eq!((all[5].second, all[5].zone), (Some(7), None));
+
+    // the first and the last time something was seen are one period, unless they are the wrong way round
+    let c = v.create_investigation("Charlie").unwrap();
+    for (title, first, last) in [("a", "février 2018", "2 juillet 2021"), ("b", "2022", "2019"), ("c", "2017", "?")] {
+        let mut card = NewItem::entity("pseudo", title);
+        card.fields = vec![Field::new("Dernière apparition", last), Field::new("Première apparition", first)];
+        v.add_item(c, card).unwrap();
+    }
+    let all = v.timeline(c, Reading::default()).unwrap();
+    assert_eq!(all.iter().map(|m| (m.value.as_str(), m.period)).collect::<Vec<_>>(), [("2017", false), ("février 2018", true), ("2019", false), ("2022", false), ("?", false)]);
+    assert_eq!(all[1].until, Some(("Dernière apparition".into(), "2 juillet 2021".into())));
+    assert_eq!((all[1].year, all[1].to.unwrap().day), (Some(2018), Some(2)));
 }
