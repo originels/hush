@@ -1,15 +1,17 @@
-//! Cuts the streets of some zones out of a map of the world, into the files Hush reads.
+//! Cuts the streets of the world out of a map, into the files Hush reads.
 //!
-//!     cargo run --release -p hush-streets --example cut -- <map> <folder> <release> <zone>…
+//!     cargo run --release -p hush-streets --example cut -- <map> <folder> <how many at once> < files.txt
 //!
 //! `map`: the address of a PMTiles map of Protomaps (https://maps.protomaps.com/builds), made from OpenStreetMap, whose
-//! licence (ODbL) asks to say « © OpenStreetMap » wherever it is drawn. `release`: the country (« pt »). `zone`: « 121-98 »,
-//! a tile of zoom 8. Each gives one file in `folder/release`; `folder/zones/zones.json` says which there are.
+//! licence (ODbL) asks to say « © OpenStreetMap » wherever it is drawn. Each line of what it reads is a file to make, then
+//! its zones, which are tiles of zoom 8: « pt/15-12 121-98 121-97 ». `folder/zones.json` says what was made.
 
 mod source;
 
 use std::collections::HashMap;
+use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use hush_streets::{bind, Kind, Line, Piece, Place, Zones, LEVELS};
 use source::{things, Source, Thing, R};
@@ -64,33 +66,71 @@ fn piece(tile: &[u8], z: u32) -> R<Piece> {
     Ok(p)
 }
 
+/// Whether something of it is worth coming closer for.
+fn has_streets(p: &Piece) -> bool {
+    p.lines.iter().any(|l| matches!(l.kind, Kind::Path | Kind::Minor | Kind::Medium | Kind::Major | Kind::Highway))
+}
+
+/// None: there is no street there.
+fn zone(source: &mut Source, x: u32, y: u32) -> R<Option<Vec<u8>>> {
+    let mut all = HashMap::new();
+    for z in LEVELS {
+        for ((x, y), t) in source.under(8, x.into(), y.into(), z)? {
+            all.insert((z, x as u32, y as u32), piece(&t, z)?);
+        }
+    }
+    Ok(all.values().any(has_streets).then(|| bind((x, y), |z, x, y| all.get(&(z, x, y)).cloned())))
+}
+
 fn main() -> R<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let [map, folder, release, wanted @ ..] = &a[..] else { return Err("cut <map> <folder> <release> <zone>…".into()) };
-    let (folder, mut source) = (Path::new(folder), Source::open(map)?);
-    let list = folder.join("zones/zones.json");
-    let mut zones: Zones = std::fs::read(&list).ok().map(|b| serde_json::from_slice(&b)).transpose()?.unwrap_or_default();
-    zones.date = map.chars().filter(char::is_ascii_digit).collect();
-    std::fs::create_dir_all(folder.join("zones"))?;
-    std::fs::create_dir_all(folder.join(release))?;
-    for w in wanted {
-        let (x, y) = w.split_once('-').ok_or("a zone is « 121-98 »")?;
-        let zone: (u32, u32) = (x.parse()?, y.parse()?);
-        let mut all = HashMap::new();
-        for z in LEVELS {
-            for ((x, y), t) in source.under(8, zone.0.into(), zone.1.into(), z)? {
-                all.insert((z, x as u32, y as u32), piece(&t, z)?);
-            }
+    let [map, folder, at_once] = &a[..] else { return Err("cut <map> <folder> <how many at once>".into()) };
+    let folder = Path::new(folder);
+    let mut sources = (0..at_once.parse()?).map(|_| Source::open(map)).collect::<R<Vec<_>>>()?;
+    let mut zones = Zones { date: map.chars().filter(char::is_ascii_digit).collect(), ..Zones::default() };
+    for line in std::io::stdin().lines() {
+        let line = line?;
+        let mut words = line.split_whitespace();
+        let Some(name) = words.next() else { continue };
+        let wanted = words.map(|w| w.split_once('-').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("a zone is « 121-98 »")).collect::<Result<Vec<(u32, u32)>, _>>()?;
+        let next = AtomicUsize::new(0);
+        let mut made: Vec<(usize, Vec<u8>)> = std::thread::scope(|s| {
+            let work: Vec<_> = sources
+                .iter_mut()
+                .map(|source| {
+                    s.spawn(|| {
+                        let mut mine = vec![];
+                        while let Some((n, (x, y))) = { let n = next.fetch_add(1, Ordering::Relaxed); wanted.get(n).map(|w| (n, *w)) } {
+                            match zone(source, x, y) {
+                                Ok(b) => mine.extend(b.map(|b| (n, b))),
+                                Err(e) => return Err(format!("{x}-{y}: {e}")),
+                            }
+                        }
+                        Ok(mine)
+                    })
+                })
+                .collect();
+            work.into_iter().map(|w| w.join().expect("a thread stopped")).collect::<Result<Vec<_>, _>>()
+        })?
+        .into_iter()
+        .flatten()
+        .collect();
+        made.sort_by_key(|m| m.0);
+        if made.is_empty() {
+            println!("{name}: no street");
+            continue;
         }
-        let b = bind(zone, |z, x, y| all.get(&(z, x, y)).cloned());
-        std::fs::write(folder.join(release).join(format!("{w}.streets")), &b)?;
-        println!("{release}/{w}: {} pieces, {:.1} MB", all.len(), b.len() as f64 / 1e6);
-        // a zone is in one release only
-        for l in zones.zones.values_mut() {
-            l.retain(|z| *z != zone);
+        let path = folder.join(format!("{name}.streets"));
+        std::fs::create_dir_all(path.parent().ok_or("a name is « pt/15-12 »")?)?;
+        let (mut file, mut at, mut list) = (std::fs::File::create(&path)?, 0u64, vec![]);
+        for (n, b) in &made {
+            file.write_all(b)?;
+            list.push((wanted[*n].0, wanted[*n].1, at));
+            at += b.len() as u64;
         }
-        zones.zones.entry(release.clone()).or_default().push(zone);
+        println!("{name}: {} zones, {:.1} MB", made.len(), at as f64 / 1e6);
+        zones.zones.insert(name.into(), list);
     }
-    std::fs::write(&list, serde_json::to_string(&zones)?)?;
+    std::fs::write(folder.join("zones.json"), serde_json::to_string(&zones)?)?;
     Ok(())
 }

@@ -42,15 +42,16 @@ fn fake(file: Vec<u8>) -> Fake {
                 }
             }
             n.fetch_add(1, Ordering::SeqCst);
-            let file = kept.lock().unwrap().clone();
+            // another zone comes before
+            let file = [b"other", &kept.lock().unwrap()[..]].concat();
             let path = line.split(' ').nth(1).unwrap();
-            let zones = br#"{"date": "20261224", "zones": {"pt": [[121, 98]], "../x": [[1, 1]]}}"#;
+            let zones = br#"{"date": "20261224", "zones": {"pt-1/15-12": [[121, 98, 5]], "../x": [[1, 1, 0]]}}"#;
             let mut say = |head: &str, b: &[u8]| {
                 let _ = write!(s, "HTTP/1.1 {head}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b.len()).and_then(|()| s.write_all(b));
             };
             match (path, range) {
                 ("/zones/zones.json", _) => say("200 OK", zones),
-                ("/pt/121-98.streets", _) => {
+                ("/pt-1/15-12.streets", _) => {
                     over.store(false, Ordering::SeqCst);
                     say("302 Found\r\nLocation: /signed", b"")
                 }
@@ -138,4 +139,23 @@ fn without_a_connection_there_are_no_streets() {
     // a file that is not one of ours
     let f = fake(b"something else, long enough".to_vec());
     assert_eq!(Streets::new(&f.from).row(8, 98, 121, 121), Err(Fault::Unreadable));
+}
+
+/// Asks GitHub: cargo test -p hush-streets -- --ignored --nocapture. `AT`: « 35.8989,14.5146 38.71,-9.14 ».
+#[test]
+#[ignore]
+fn the_streets_that_are_published() {
+    let s = Streets::new(FROM);
+    println!("{} zones", s.covered().unwrap().len());
+    for at in std::env::var("AT").unwrap_or("35.8989,14.5146".into()).split(' ') {
+        let (lat, lon) = at.split_once(',').unwrap();
+        let (lat, lon) = (lat.parse::<f64>().unwrap().to_radians(), lon.parse::<f64>().unwrap());
+        let n = f64::from(1 << 14);
+        let (x, y) = (((lon + 180.0) / 360.0 * n) as u32, ((1.0 - lat.tan().asinh() / std::f64::consts::PI) / 2.0 * n) as u32);
+        let since = Instant::now();
+        let p = s.row(14, y, x, x).unwrap().remove(0).expect(at);
+        let names: Vec<_> = p.lines.iter().map(|l| &l.name[..]).filter(|n| !n.is_empty()).collect::<std::collections::BTreeSet<_>>().into_iter().take(5).collect();
+        println!("{at}: {} lines, {} ms, {}", p.lines.len(), since.elapsed().as_millis(), names.join(", "));
+        assert!(p.lines.len() > 5, "{at}");
+    }
 }

@@ -111,8 +111,8 @@ impl Source {
 
     fn part(&self, at: u64, length: u64) -> R<Vec<u8>> {
         let mut wrong = None;
-        for again in 0..4 {
-            std::thread::sleep(std::time::Duration::from_secs(again * 2));
+        for again in 0..6 {
+            std::thread::sleep(std::time::Duration::from_secs(again * again * 3));
             let mut b = Vec::with_capacity(length as usize);
             match self.web.get(&self.url).header("Range", format!("bytes={at}-{}", at + length - 1)).call() {
                 Ok(mut r) if r.status() == 206 => match r.body_mut().as_reader().take(length).read_to_end(&mut b) {
@@ -131,6 +131,9 @@ impl Source {
         let many = 1u64 << (2 * (z - of));
         let base = |z: u32| ((1u64 << (2 * z)) - 1) / 3;
         let first = base(z) + (number(of, x, y) - base(of)) * many;
+        if self.read.len() > 200 {
+            self.read.clear();
+        }
         let mut found = vec![];
         for k in 0..self.root.len() {
             let (e, next) = (&self.root[k], self.root.get(k + 1).map_or(u64::MAX, |e| e.id));

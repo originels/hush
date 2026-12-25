@@ -1,8 +1,9 @@
 //! The streets under the places of a project, from the releases of a GitHub repository of the project.
 //!
-//! The Earth is cut into zones of about 100 km: the tiles of zoom 8 of the usual map of the Web. Each has one file, in
-//! the release of a country, and `zones.json` says which there are. A file is made of small pieces (piece.rs), and starts
-//! with where each one is: only those in sight are asked for, as parts of the file. Nothing is written on the disk.
+//! The Earth is cut into zones of about 100 km: the tiles of zoom 8 of the usual map of the Web. The zones of a
+//! country that are near each other follow one another in a file, in the release of that country; `zones.json` says which
+//! there are and where each begins. A zone is made of small pieces (piece.rs), and starts with where each one is: only
+//! those in sight are asked for, as parts of the file. Nothing is written on the disk.
 //!
 //! The requests say nothing of whoever makes them, but GitHub sees the address they come from, and could tell from the
 //! pieces which streets are looked at: Hush asks before the first one.
@@ -20,11 +21,11 @@ use ureq::ResponseExt;
 
 pub use piece::{Kind, Label, Line, Piece, Place};
 
-/// Where the streets are. Empty: this copy of Hush has none, and does not speak of them.
-/// It can be replaced when compiling, to try streets that are not published.
+/// Where the streets are: https://github.com/originels/hush-streets, which makes them.
+/// It can be replaced when compiling, to try others. Empty: this copy of Hush has none, and does not speak of them.
 const FROM: &str = match option_env!("HUSH_STREETS_FROM") {
     Some(u) => u,
-    None => "",
+    None => "https://github.com/originels/hush-streets/releases/download/",
 };
 
 /// The zooms the pieces are cut at. Between two of them, the nearest is drawn larger or smaller.
@@ -55,15 +56,15 @@ impl Fault {
     }
 }
 
-/// The zones there are, by release: a country.
+/// The zones there are, by file (« pt-20261224/15-12 »: the release, then the name): each with where it begins in it.
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct Zones {
     /// The day of the map they were cut from.
     pub date: String,
-    pub zones: BTreeMap<String, Vec<(u32, u32)>>,
+    pub zones: BTreeMap<String, Vec<(u32, u32, u64)>>,
 }
 
-/// Writes a file: its pieces, by level, from north to south then from west to east. None: there is nothing but land.
+/// Writes a zone: its pieces, by level, from north to south then from west to east. None: there is nothing but land.
 pub fn bind(zone: (u32, u32), piece: impl Fn(u32, u32, u32) -> Option<Piece>) -> Vec<u8> {
     let (mut sizes, mut pieces) = (vec![], vec![]);
     for z in LEVELS {
@@ -82,7 +83,7 @@ pub fn bind(zone: (u32, u32), piece: impl Fn(u32, u32, u32) -> Option<Piece>) ->
     all
 }
 
-/// Where each piece of a file is.
+/// Where each piece of a zone is, from its beginning.
 struct Bound(Vec<Range<u64>>);
 
 impl Bound {
@@ -114,12 +115,22 @@ impl Bound {
     }
 }
 
-/// A file being read: where GitHub said it is, and its pieces.
+/// A zone being read: where GitHub said its file is, and its pieces.
 #[derive(Default)]
 struct Open {
     at: Mutex<Option<(String, Instant)>>,
     bound: Mutex<Option<Arc<Bound>>>,
 }
+
+/// Where a zone is read.
+struct File<'a> {
+    url: String,
+    at: u64,
+    open: &'a Open,
+}
+
+/// The file of each zone, and where the zone begins in it.
+type Where = HashMap<(u32, u32), (String, u64)>;
 
 /// A panic elsewhere leaves nothing half done here.
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -130,7 +141,7 @@ fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct Streets {
     from: String,
     web: ureq::Agent,
-    zones: Mutex<Option<Arc<HashMap<(u32, u32), String>>>>,
+    zones: Mutex<Option<Arc<Where>>>,
     open: Mutex<HashMap<(u32, u32), Arc<Open>>>,
 }
 
@@ -160,7 +171,7 @@ impl Streets {
         Ok(all)
     }
 
-    fn zones(&self) -> Result<Arc<HashMap<(u32, u32), String>>, Fault> {
+    fn zones(&self) -> Result<Arc<Where>, Fault> {
         let mut kept = held(&self.zones);
         if let Some(z) = &*kept {
             return Ok(z.clone());
@@ -168,9 +179,10 @@ impl Streets {
         let mut r = self.web.get(format!("{}zones/zones.json", self.from)).call().map_err(|_| Fault::Unreachable)?;
         let b = r.body_mut().with_config().limit(MOST).read_to_vec().map_err(|_| Fault::Unreachable)?;
         let all: Zones = serde_json::from_slice(&b).map_err(|_| Fault::Unreadable)?;
-        // the name of a release is a word, never a path
+        // a release and a file are words, never another path
         let word = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-        let all: HashMap<_, _> = all.zones.into_iter().filter(|(n, _)| word(n)).flat_map(|(n, l)| l.into_iter().map(move |z| (z, n.clone()))).collect();
+        let named = |n: &str| n.split_once('/').is_some_and(|(release, file)| word(release) && word(file));
+        let all: Where = all.zones.into_iter().filter(|(n, _)| named(n)).flat_map(|(n, l)| l.into_iter().map(move |(x, y, at)| ((x, y), (n.clone(), at)))).collect();
         let all = Arc::new(all);
         *kept = Some(all.clone());
         Ok(all)
@@ -181,44 +193,42 @@ impl Streets {
         if !LEVELS.contains(&z) || y >> z != 0 || east >> z != 0 || west > east || east - west > 64 {
             return Err(Fault::Unreadable);
         }
-        let (zones, by, mut all) = (self.zones()?, z - ZONE, vec![]);
+        let (by, mut all) = (z - ZONE, vec![]);
         for x in west >> by..=east >> by {
             let zone = (x, y >> by);
             let (a, b) = (west.max(x << by), east.min(((x + 1) << by) - 1));
-            match zones.get(&zone) {
-                None => all.extend((a..=b).map(|_| None)),
-                Some(name) => {
-                    let url = format!("{}{name}/{}-{}.streets", self.from, zone.0, zone.1);
-                    let ask = || {
-                        let open = held(&self.open).entry(zone).or_default().clone();
-                        self.pieces(&url, &open, z, y - (zone.1 << by), a - (x << by)..b + 1 - (x << by))
-                    };
-                    let mut read = ask();
-                    if read == Err(Fault::Unreadable) {
-                        // the file may have been replaced since its start was read
-                        held(&self.open).remove(&zone);
-                        read = ask();
-                    }
-                    all.extend(read?.into_iter().map(Some));
-                }
+            let ask = || {
+                let zones = self.zones()?;
+                let Some((name, at)) = zones.get(&zone) else { return Ok((a..=b).map(|_| None).collect()) };
+                let open = held(&self.open).entry(zone).or_default().clone();
+                let file = File { url: format!("{}{name}.streets", self.from), at: *at, open: &open };
+                Ok(self.pieces(&file, z, y - (zone.1 << by), a - (x << by)..b + 1 - (x << by))?.into_iter().map(Some).collect::<Vec<_>>())
+            };
+            let mut read = ask();
+            if read == Err(Fault::Unreadable) {
+                // the streets may have been replaced since they were asked about
+                held(&self.open).remove(&zone);
+                *held(&self.zones) = None;
+                read = ask();
             }
+            all.extend(read?);
         }
         Ok(all)
     }
 
-    fn pieces(&self, url: &str, open: &Open, z: u32, y: u32, x: Range<u32>) -> Result<Vec<Piece>, Fault> {
+    fn pieces(&self, file: &File, z: u32, y: u32, x: Range<u32>) -> Result<Vec<Piece>, Fault> {
         let bound = {
-            let mut kept = held(&open.bound);
+            let mut kept = held(&file.open.bound);
             match &*kept {
                 Some(b) => b.clone(),
                 None => {
-                    let mut start = self.part(url, open, 0..START)?;
+                    let mut start = self.part(file, 0..START)?;
                     let long = Bound::long(&start)?;
                     if long > MOST {
                         return Err(Fault::Unreadable);
                     }
                     if long > start.len() as u64 {
-                        start.extend(self.part(url, open, start.len() as u64..long)?);
+                        start.extend(self.part(file, start.len() as u64..long)?);
                     }
                     kept.insert(Arc::new(Bound::read(&start)?)).clone()
                 }
@@ -230,7 +240,7 @@ impl Streets {
         if whole.end - whole.start > MOST * 4 {
             return Err(Fault::Unreadable);
         }
-        let b = if whole.is_empty() { vec![] } else { self.part(url, open, whole.clone())? };
+        let b = if whole.is_empty() { vec![] } else { self.part(file, whole.clone())? };
         at.into_iter()
             .map(|r| match b.get((r.start - whole.start) as usize..(r.end - whole.start) as usize) {
                 Some([]) => Ok(Piece::default()),
@@ -240,17 +250,22 @@ impl Streets {
             .collect()
     }
 
-    /// A part of a file. GitHub answers with another address, which is asked directly from then on.
-    fn part(&self, url: &str, open: &Open, r: Range<u64>) -> Result<Vec<u8>, Fault> {
-        let known = held(&open.at).clone().filter(|(_, since)| since.elapsed() < GOOD).map(|(u, _)| u);
-        let ask = |u: &str| self.web.get(u).header("Range", format!("bytes={}-{}", r.start, r.end - 1)).call();
+    /// A part of a zone. GitHub answers with another address, which is asked directly from then on.
+    fn part(&self, file: &File, r: Range<u64>) -> Result<Vec<u8>, Fault> {
+        // as a file says, no further than any could go
+        let from = file.at.checked_add(r.start).filter(|n| *n < 1 << 40).ok_or(Fault::Unreadable)?;
+        let known = held(&file.open.at).clone().filter(|(_, since)| since.elapsed() < GOOD).map(|(u, _)| u);
+        let ask = |u: &str| self.web.get(u).header("Range", format!("bytes={from}-{}", from + (r.end - r.start) - 1)).call();
         // that address may have ended before its time
         let answer = match known.map(|u| ask(&u)) {
             Some(Ok(a)) => a,
             Some(Err(e)) if !matches!(e, ureq::Error::StatusCode(_)) => return Err(Fault::Unreachable),
             _ => {
-                let a = ask(url).map_err(|_| Fault::Unreachable)?;
-                *held(&open.at) = Some((a.get_uri().to_string(), Instant::now()));
+                let a = ask(&file.url).map_err(|e| match e {
+                    ureq::Error::StatusCode(404 | 416) => Fault::Unreadable,
+                    _ => Fault::Unreachable,
+                })?;
+                *held(&file.open.at) = Some((a.get_uri().to_string(), Instant::now()));
                 a
             }
         };
