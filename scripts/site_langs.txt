@@ -12,15 +12,8 @@ Download for Mac|Télécharger pour Mac|Descargar para Mac|Für Mac laden
 Download for Windows|Télécharger pour Windows|Descargar para Windows|Für Windows laden
 Download for Linux|Télécharger pour Linux|Descargar para Linux|Für Linux laden
 View on GitHub|Voir sur GitHub|Ver en GitHub|Auf GitHub ansehen
-Domain|Domaine|Dominio|Domain
-Alias|Pseudo|Alias|Pseudonym
 Custom node|Nœud personnalisé|Nodo personalizado|Eigener Knoten
 Custom|Personnalisé|Personalizado|Benutzerdefiniert
-1 KB · SVG|1 ko · SVG|1 kB · SVG|1 kB · SVG
-created|a créé|creó|hat erstellt
-drew|a dessiné|dibujó|hat gezeichnet
-A project graph: the alias originels linked to Nook, Tumble and Hush, a logo and a domain|Le graphe d’un projet : le pseudo originels relié à Nook, Tumble et Hush, à un logo et à un domaine|El grafo de un proyecto: el alias originels enlazado a Nook, Tumble y Hush, a un logo y a un dominio|Der Graph eines Projekts: das Pseudonym originels, verknüpft mit Nook, Tumble und Hush, einem Logo und einer Domain
-You|Toi|Tú|Du
 Before you trust it|Avant de t’y fier|Antes de confiar en él|Bevor du ihm vertraust
 Hush is young, and its cryptography has not been checked by an external audit yet. Don't give it data whose leak could put someone in danger. The file format is documented so anyone can review it.|Hush est jeune, et sa cryptographie n’a pas encore été vérifiée par un audit externe. Ne lui confie pas de données dont la fuite mettrait quelqu’un en danger. Le format du fichier est documenté pour que chacun puisse le vérifier.|Hush es joven y su criptografía aún no ha pasado una auditoría externa. No le confíes datos cuya filtración pueda poner a alguien en peligro. El formato del archivo está documentado para que cualquiera pueda revisarlo.|Hush ist jung, und seine Kryptografie wurde noch nicht extern geprüft. Gib ihm keine Daten, deren Leck jemanden in Gefahr bringen könnte. Das Dateiformat ist dokumentiert, damit jeder es prüfen kann.
 Read the format|Lire le format|Leer el formato|Format lesen
@@ -35,104 +28,10 @@ License|Licence|Licencia|Lizenz
 Hush is a free app for open-source research. Your files, notes and leads sit on one graph, in an encrypted file that remembers every version. Share it by file or over Tor.|Hush est un logiciel libre de recherche en sources ouvertes. Tes fichiers, tes notes et tes pistes tiennent sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. Partage-le par fichier ou par Tor.|Hush es una app libre para investigar en fuentes abiertas. Tus archivos, notas y pistas están en un solo grafo, dentro de un archivo cifrado que recuerda cada versión. Compártelo por archivo o por Tor.|Hush ist eine freie App für Open-Source-Recherche. Deine Dateien, Notizen und Spuren liegen auf einem Graphen, in einer verschlüsselten Datei, die sich jede Version merkt. Teile sie als Datei oder über Tor.
 Free, open-source research app: one encrypted .hush file holds your files, notes, links and graph, versioned like Git and shared over Tor. No sign-up, no server.|Logiciel de recherche libre : un fichier .hush chiffré garde tes fichiers, notes, liens et graphe, versionné comme Git et partagé par Tor. Sans inscription ni serveur.|App de investigación libre: un archivo .hush cifrado guarda tus archivos, notas, enlaces y grafo, versionado como Git y compartido por Tor. Sin registro ni servidor.|Freie Recherche-App: Eine verschlüsselte .hush-Datei hält deine Dateien, Notizen, Links und deinen Graphen, versioniert wie Git und über Tor geteilt. Ohne Anmeldung, ohne Server.
 Early release, not audited yet|Version précoce, pas encore auditée|Versión temprana, aún sin auditar|Frühe Version, noch nicht geprüft
-Try it: drag a card, then open Cartography, Chronology or Members from the sidebar.|Essaie : déplace une carte, puis ouvre Cartographie, Chronologie ou Membres dans la barre latérale.|Pruébalo: mueve una tarjeta y abre Cartografía, Cronología o Miembros en la barra lateral.|Probier es aus: Zieh eine Karte und öffne Kartografie, Chronologie oder Mitglieder in der Seitenleiste.
-That part is waiting in the real app.|Cette partie t’attend dans la vraie app.|Esa parte te espera en la app de verdad.|Dieser Teil wartet in der echten App.
-Merged into the original.|Fusionné dans l’original.|Fusionado en el original.|Ins Original zusammengeführt.
-The app's sidebar|La barre latérale de l’app|La barra lateral de la app|Die Seitenleiste der App
-6 items · 5 links|6 éléments · 5 liens|6 elementos · 5 vínculos|6 Einträge · 5 Verbindungen
 Files|Fichiers|Archivos|Dateien
-Topology|Topologie|Topología|Topologie
-Cartography|Cartographie|Cartografía|Kartografie
-Chronology|Chronologie|Cronología|Chronologie
-Media library|Médiathèque|Mediateca|Mediathek
-Log|Journal|Registro|Protokoll
-No places|Aucun lieu|Ningún lugar|Keine Orte
-Write a city, a country or coordinates in the details of a card: it takes its place here by itself.|Écris une ville, un pays ou des coordonnées dans les détails d’une carte : elle se place ici toute seule.|Escribe una ciudad, un país o unas coordenadas en los detalles de una tarjeta: se coloca aquí sola.|Schreib eine Stadt, ein Land oder Koordinaten in die Details einer Karte: Sie ordnet sich hier von selbst ein.
-Trash|Corbeille|Papelera|Papierkorb
-Members|Membres|Miembros|Mitglieder
-Synced|Synchronisé|Sincronizado|Synchronisiert
-Offline|Hors ligne|Sin conexión|Offline
-Research|Recherches|Investigación|Recherche
-5 versions|5 versions|5 versiones|5 Versionen
-Moved 2 cards|2 cartes déplacées|2 tarjetas movidas|2 Karten verschoben
-First draft ready|Premier brouillon prêt|Primer borrador listo|Erster Entwurf fertig
-Linked Hush to originels|Hush relié à originels|Hush vinculado a originels|Hush mit originels verbunden
-Added hush-logo.svg|Ajout de hush-logo.svg|Añadido hush-logo.svg|hush-logo.svg hinzugefügt
-New project|Nouveau projet|Nuevo proyecto|Neues Projekt
-current|actuelle|actual|aktuell
-Everything can be recovered|Tout reste récupérable|Todo se puede recuperar|Alles lässt sich wiederherstellen
-Ideas for later|Idées pour plus tard|Ideas para más tarde|Ideen für später
-Note|Note|Nota|Notiz
-Recover|Récupérer|Recuperar|Wiederherstellen
-The Trash is empty|La corbeille est vide|La papelera está vacía|Der Papierkorb ist leer
-You are owner|Tu es propriétaire|Eres propietario|Du bist Eigentümer
-Invitations|Invitations|Invitaciones|Einladungen
-Rules|Règles|Reglas|Regeln
-Decisions|Décisions|Decisiones|Entscheidungen
-Waiting room|Salle d’attente|Sala de espera|Warteraum
-Came with the link “Fact-checkers”|Par le lien « Vérificateurs »|Con el enlace «Verificadores»|Über den Link „Faktenchecker“
-Fact-checkers|Vérificateurs|Verificadores|Faktenchecker
-Refuse|Refuser|Rechazar|Ablehnen
-Let in|Laisser entrer|Dejar entrar|Hereinlassen
-you|toi|tú|du
-Tor address known · successor|Adresse Tor connue · successeur|Dirección Tor conocida · sucesor|Tor-Adresse bekannt · Nachfolger
-Tor address known|Adresse Tor connue|Dirección Tor conocida|Tor-Adresse bekannt
-Owner|Propriétaire|Propietario|Eigentümer
-Editor|Rédacteur|Editor|Bearbeiter
-Reader|Lecteur|Lector|Leser
-Reader · 1/5 used · waiting room|Lecteur · 1/5 utilisés · salle d’attente|Lector · 1/5 usados · sala de espera|Leser · 1/5 genutzt · Warteraum
-6 days left|encore 6 jours|quedan 6 días|noch 6 Tage
-Two admins to remove someone|Deux admins pour exclure|Dos admins para expulsar|Zwei Admins zum Ausschließen
-A single admin can no longer remove an editor: a second admin, or the owner, has to agree.|Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d’accord.|Un admin solo ya no puede expulsar a un editor: un segundo admin, o el propietario, debe estar de acuerdo.|Ein einzelner Admin kann keinen Bearbeiter mehr ausschließen: Ein zweiter Admin oder der Eigentümer muss zustimmen.
-Successor|Successeur|Sucesor|Nachfolger
-mika#A41C can claim the project after 90 days without word from the owner.|mika#A41C pourra réclamer le projet après 90 jours sans nouvelles du propriétaire.|mika#A41C podrá reclamar el proyecto tras 90 días sin noticias del propietario.|mika#A41C kann das Projekt beanspruchen, wenn sich der Eigentümer 90 Tage lang nicht meldet.
-lets noor in as reader|fait entrer noor comme lecteur|deja entrar a noor como lector|lässt noor als Leser herein
-names mika as successor|désigne mika comme successeur|designa a mika como sucesor|bestimmt mika als Nachfolger
-requires two admins to remove someone|exige deux admins pour exclure|exige dos admins para expulsar|verlangt zwei Admins zum Ausschließen
-lets sol in as editor|fait entrer sol comme rédacteur|deja entrar a sol como editor|lässt sol als Bearbeiter herein
-creates the project|crée le projet|crea el proyecto|erstellt das Projekt
-Up to date, 2 minutes ago.|À jour, il y a 2 minutes.|Al día, hace 2 minutos.|Aktuell, vor 2 Minuten.
-Nothing is shared with the other members.|Rien n’est partagé avec les autres membres.|No se comparte nada con los demás miembros.|Mit den anderen Mitgliedern wird nichts geteilt.
-Tor is not connected.|Tor n’est pas connecté.|Tor no está conectado.|Tor ist nicht verbunden.
-Turn off|Désactiver|Desactivar|Ausschalten
-Turn on|Activer|Activar|Einschalten
-The route over Tor|Le chemin par Tor|La ruta por Tor|Der Weg über Tor
-this Mac|ce Mac|este Mac|dieser Mac
-Finland|Finlande|Finlandia|Finnland
-Iceland|Islande|Islandia|Island
-Canada|Canada|Canadá|Kanada
-the way into Tor|l’entrée dans Tor|la entrada a Tor|der Eingang zu Tor
-rendezvous point|point de rendez-vous|punto de encuentro|Treffpunkt
-3 hidden relays|3 relais cachés|3 repetidores ocultos|3 verborgene Relais
-chosen by the other member|choisis par l’autre membre|elegidos por el otro miembro|vom anderen Mitglied gewählt
-their .onion vault|son coffre .onion|su bóveda .onion|sein .onion-Tresor
-Account|Compte|Cuenta|Konto
-Research · Encrypted|Recherches · Chiffré|Investigación · Cifrada|Recherche · Verschlüsselt
-Settings|Réglages|Ajustes|Einstellungen
-Lock|Verrouiller|Bloquear|Sperren
-Close the project|Sortir du projet|Cerrar el proyecto|Projekt schließen
-1 file · 1 KB · Space to preview|1 fichier · 1 ko · Espace pour un aperçu|1 archivo · 1 kB · Espacio para la vista previa|1 Datei · 1 kB · Leertaste für Vorschau
-1 KB|1 ko|1 kB|1 kB
-Add files|Ajouter des fichiers|Añadir archivos|Dateien hinzufügen
-Projects|Projets|Proyectos|Projekte
-Hello originels|Bonjour originels|Hola, originels|Hallo originels
-Research (encrypted) · 3 projects.|Recherches (chiffré) · 3 projets.|Investigación (cifrada) · 3 proyectos.|Recherche (verschlüsselt) · 3 Projekte.
-Add a project|Ajouter un projet|Añadir un proyecto|Projekt hinzufügen
-Your copy “Mary Celeste” has changes the original does not have.|Ta copie « Mary Celeste » a des changements que l’original n’a pas.|Tu copia «Mary Celeste» tiene cambios que el original no tiene.|Deine Kopie „Mary Celeste“ hat Änderungen, die das Original nicht hat.
-Merge…|Fusionner…|Fusionar…|Zusammenführen…
-My copy|Ma copie|Mi copia|Meine Kopie
-Voynich manuscript|Manuscrit de Voynich|Manuscrito Voynich|Voynich-Manuskript
-6 items · 5 links · 3 members|6 éléments · 5 liens · 3 membres|6 elementos · 5 vínculos · 3 miembros|6 Einträge · 5 Verbindungen · 3 Mitglieder
-6 items · 6 links|6 éléments · 6 liens|6 elementos · 6 vínculos|6 Einträge · 6 Verbindungen
-3 items · 2 links|3 éléments · 2 liens|3 elementos · 2 vínculos|3 Einträge · 2 Verbindungen
-Edited 2 minutes ago|Modifié il y a 2 minutes|Modificado hace 2 minutos|Geändert vor 2 Minuten
-Edited yesterday|Modifié hier|Modificado ayer|Gestern geändert
-Edited last week|Modifié la semaine dernière|Modificado la semana pasada|Letzte Woche geändert
 Share a file, or work together live.|Partage un fichier, ou travaillez ensemble en direct.|Comparte un archivo o trabajen juntos en directo.|Teile eine Datei oder arbeitet live zusammen.
 With a file|Avec un fichier|Con un archivo|Mit einer Datei
-Code|Code|Código|Code
 Over Tor|Par Tor|Por Tor|Über Tor
-Try it: open Cartography, Chronology or Members from the sidebar.|Essaie : ouvre Cartographie, Chronologie ou Membres dans la barre latérale.|Pruébalo: abre Cartografía, Cronología o Miembros en la barra lateral.|Probier es aus: Öffne Kartografie, Chronologie oder Mitglieder in der Seitenleiste.
 macOS 15 or later|macOS 15 ou plus récent|macOS 15 o posterior|macOS 15 oder neuer
 Windows 10 or 11|Windows 10 ou 11|Windows 10 u 11|Windows 10 oder 11
 Copy|Copier|Copiar|Kopieren
