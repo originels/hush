@@ -51,7 +51,7 @@ pub(crate) fn far_from((lat, lon): At, z: u32) -> (At, f64, impl Fn(At) -> f64) 
 }
 
 /// Words that people leave out, or write in another way.
-const SMALL: [&str; 21] = ["de", "du", "des", "d", "la", "le", "les", "l", "of", "the", "da", "do", "dos", "das", "del", "della", "di", "van", "der", "den", "und"];
+const SMALL: [&str; 22] = ["dom", "de", "du", "des", "d", "la", "le", "les", "l", "of", "the", "da", "do", "dos", "das", "del", "della", "di", "van", "der", "den", "und"];
 
 /// The words for « street » people leave out where the lists have them, as they are compared: « Pikk 20 » is in « Pikk tänav ».
 const STREET: [&str; 17] = ["rue", "street", "calle", "rua", "via", "tanav", "ulica", "ulice", "gatve", "iela", "улица", "вулиця", "utca", "strada", "carrer", "carrera", "katu"];
@@ -72,6 +72,28 @@ pub(crate) fn key(name: &str, fold: fn(&str) -> String) -> Vec<String> {
         "av" | "ave" | "avda" if n == 0 || n == last => "avenue".into(),
         "avenida" => "avenue".into(),
         "r" if n == 0 => "rue".into(),
+        "rua" => "rue".into(),
+        // the list of Portugal has nothing but these
+        "tv" if n == 0 => "travessa".into(),
+        "lg" if n == 0 => "largo".into(),
+        "bc" if n == 0 => "beco".into(),
+        "cc" if n == 0 => "calcada".into(),
+        "pc" if n == 0 => "praca".into(),
+        "pct" if n == 0 => "praceta".into(),
+        "estr" if n == 0 => "estrada".into(),
+        "az" if n == 0 => "azinhaga".into(),
+        "al" if n == 0 => "alameda".into(),
+        "cpo" if n == 0 => "campo".into(),
+        "qta" if n == 0 => "quinta".into(),
+        "s" | "sao" | "sta" | "santa" | "sto" | "santo" if n > 0 && n < last => "saint".into(),
+        "gen" if n > 0 && n < last => "general".into(),
+        "eng" if n > 0 && n < last => "engenheiro".into(),
+        "ten" if n > 0 && n < last => "tenente".into(),
+        "cor" if n > 0 && n < last => "coronel".into(),
+        "cap" if n > 0 && n < last => "capitao".into(),
+        "mq" if n > 0 && n < last => "marques".into(),
+        "dq" if n > 0 && n < last => "duque".into(),
+        "doutor" | "doctor" => "docteur".into(),
         "ch" | "che" if n == 0 => "chemin".into(),
         "pl" if n == 0 => "place".into(),
         "rte" => "route".into(),
@@ -267,7 +289,7 @@ mod tests {
     use super::*;
 
     fn low(s: &str) -> String {
-        s.to_lowercase().replace(['é', 'è'], "e").replace('ß', "ss").replace(['\'', '-', '.', '’'], " ").split_whitespace().map(|w| if w == "st" { "saint" } else { w }).collect::<Vec<_>>().join(" ")
+        s.to_lowercase().replace(['é', 'è'], "e").replace('ã', "a").replace('ç', "c").replace('ß', "ss").replace(['\'', '-', '.', '’'], " ").split_whitespace().map(|w| if w == "st" { "saint" } else { w }).collect::<Vec<_>>().join(" ")
     }
 
     #[test]
@@ -276,6 +298,7 @@ mod tests {
             ("12 rue des Lilas", "Rue des Lilas"), ("12 bis, rue des lilas", "Rue des Lilas"), ("12B rue lilas", "Rue des Lilas"), ("4 bd de la République", "Boulevard de la République"),
             ("7 av. Foch", "Avenue Foch"), ("3 rue du 8 mai 1945", "Rue du 8 Mai 1945"), ("Unter den Linden 77", "Unter den Linden"), ("Hauptstr. 4", "Hauptstraße"), ("4 Main St", "Main Street"),
             ("Avenida da Liberdade 110", "Avenida da Liberdade"), ("1 place St-Pierre", "Place Saint-Pierre"), ("5 rue de l'Église", "Rue de l’Église"),
+            ("Rua da Conceição 45", "R CONCEIÇÃO"), ("Rua de São Julião 72", "R S JULIÃO"), ("Travessa Dom Vasco 3", "TV D VASCO"), ("Praça do Comércio 1", "PC COMÉRCIO"), ("Rua Doutor Rodrigo de Sousa 2", "R DR RODRIGO DE SOUSA"),
         ] {
             assert!(street_ways(written, low).contains(&key(map, low)), "{written}: {:?} {:?}", street_ways(written, low), key(map, low));
         }

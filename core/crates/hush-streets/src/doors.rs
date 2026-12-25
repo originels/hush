@@ -112,6 +112,22 @@ fn plain(number: &str, fold: fn(&str) -> String) -> String {
     fold(number).replace(' ', "")
 }
 
+/// How well a door of a list goes with a number, the best first: the same; the first of two (« 15/17 »); between the two.
+fn goes(door: &str, wanted: &str, fold: fn(&str) -> String) -> Option<u8> {
+    if plain(door, fold) == wanted {
+        return Some(0);
+    }
+    let (first, second) = door.split_once(['/', '-'])?;
+    if plain(first, fold) == wanted {
+        return Some(1);
+    }
+    let digits = |s: &str| s.trim_end_matches(char::is_alphabetic).parse::<u32>().ok();
+    let (a, b, w) = (digits(first)?, digits(second)?, wanted.parse::<u32>().ok()?);
+    // « 10/1 » is a building of the 10, and « 5-120 » a house of the block 5
+    let far = if door.contains('/') { 6 } else { 40 };
+    (a < w && w <= b && b - a <= far && a % 2 == w % 2 && a % 2 == b % 2).then_some(2)
+}
+
 impl Streets {
     /// The door of an address, or its street when the number is not in the list. `value`: all that was written, where its
     /// town may be, and the number (« 12, rue Nerval, Lyon »).
@@ -181,7 +197,10 @@ fn choose(mut seen: Vec<Seen>, wanted: &[String], tile: f64, far: &dyn Fn(At) ->
         .into_iter()
         .filter_map(|g| {
             let doors: Vec<&(String, At)> = g.iter().flat_map(|s| &s.doors).collect();
-            let exact = wanted.iter().find_map(|w| doors.iter().find(|d| plain(&d.0, fold) == plain(w, fold)));
+            let exact = wanted.iter().find_map(|w| {
+                let w = plain(w, fold);
+                doors.iter().filter_map(|d| Some((goes(&d.0, &w, fold)?, d))).min_by_key(|d| d.0).map(|d| d.1)
+            });
             let at = match exact {
                 Some(d) => d.1,
                 // the door the nearest to the middle of the others
@@ -231,6 +250,14 @@ mod tests {
         assert_eq!(p, back);
         for n in 0..p.pack().len() {
             assert_eq!(Piece::unpack(&p.pack()[..n]), None);
+        }
+    }
+
+    #[test]
+    fn a_door_with_two_numbers() {
+        for (door, wanted, goes_) in [("15", "15", Some(0)), ("15/17", "15", Some(1)), ("12-bis", "12bis", Some(0)), ("15/17", "17", Some(2)), ("111-115", "113", Some(2)), ("111-115", "112", None), ("137-143a", "143", Some(2)),
+            ("10/1", "1", None), ("10/1", "10", Some(1)), ("1/17", "17", None), ("5-121", "7", None), ("15a", "15", None), ("b-c", "7", None)] {
+            assert_eq!(goes(door, wanted, |s| low(s).replace('/', " ")), goes_, "{door} {wanted}");
         }
     }
 
