@@ -66,6 +66,14 @@ The SHA-256 of every file is in [checksums.txt](https://github.com/originels/hus
 
 The app only goes online for Tor, to sync with the members of a project. It is on by default, and you can turn it off.
 
+<div align="center">
+
+<img src="docs/assets/map.png" width="860" alt="Cartography: a place of the project on the streets of Gibraltar">
+
+<img src="docs/assets/timeline.png" width="860" alt="Chronology: the dates of the project in order, from November to December 1872">
+
+</div>
+
 ### Not there yet
 
 - Locking by itself after a while, Touch ID and hardware keys.
