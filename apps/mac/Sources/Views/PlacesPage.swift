@@ -285,7 +285,7 @@ struct GlobeBoard: View {
         .focusEffectDisabled()
         .focused($focused)
         .onKeyPress(phases: [.down, .repeat], action: key)
-        .accessibilityLabel(Text(verbatim: tr("Lieux")))
+        .accessibilityLabel(Text(verbatim: tr("Cartographie")))
         .accessibilityChildren {
             ForEach(places) { p in
                 Button { chosen = [p.id] } label: { Text(verbatim: (p.titles.prefix(3) + [p.name]).joined(separator: ", ") + ", " + tr("\(p.count) éléments")) }

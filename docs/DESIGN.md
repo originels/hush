@@ -32,8 +32,8 @@ Un **H fait de deux cartes et de leurs liens**, comme sur le graphe. Il est dess
 
 - **Accueil** : les projets du coffre, et de quoi en créer, en ajouter ou en rejoindre un.
 - **Un projet** s'ouvre sur son **graphe**. La page **Fichiers** montre les mêmes pièces, rangées.
-- **Barre latérale** : une capsule qui flotte à gauche ou à droite, repliée en icônes ou dépliée. Graphe,
-  Fichiers, Historique, Corbeille, Membres, l'état de la synchronisation, puis « Sortir du projet ».
+- **Barre latérale** : une capsule qui flotte à gauche ou à droite, repliée en icônes ou dépliée. Topologie
+  (le graphe), Fichiers, Chronologie, Cartographie, Historique, Corbeille, Membres, l'état de la synchronisation, puis « Sortir du projet ».
 - **Panneaux** : Historique et changements, Corbeille, Membres et Tor s'ouvrent à côté de la barre, sans
   quitter le graphe.
 - **Réglages** : une seule fenêtre, pour l'app, le coffre et le projet ouvert.

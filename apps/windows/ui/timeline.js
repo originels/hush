@@ -82,7 +82,7 @@ function showDates() {
   plotted = seen;
   // another project, or other dates, are read from their whole; the same ones stay where they were
   if (ready && seen.length) { cancelAnimationFrame(sliding); span = within(span ?? room()); }
-  box.replaceChildren(hero(tr("Frise"), about, pills, writable ? add : ""), ...all.length ? [...seen.length ? [chart, said] : [], starts] : !ready ? [] : [datesOf === "all" ? nothing("calendar", tr("Aucune date"), tr("Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.")) : nothing("calendar", tr("Rien trouvé"))]);
+  box.replaceChildren(hero(tr("Chronologie"), about, pills, writable ? add : ""), ...all.length ? [...seen.length ? [chart, said] : [], starts] : !ready ? [] : [datesOf === "all" ? nothing("calendar", tr("Aucune date"), tr("Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.")) : nothing("calendar", tr("Rien trouvé"))]);
   showSpan(all.filter(d => d.year == null));
   starts.scrollTop = top;
   if (held_ >= 0) box.querySelectorAll("button:not(.event)")[held_]?.focus({ preventScroll: true });

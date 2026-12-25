@@ -79,7 +79,7 @@ function drawSide() {
   tor.classList.toggle("lit", panel === "tor");
   const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
-    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), row("calendar", tr("Frise"), () => { closePanel(); turn("times"); }, page === "times"), row("globe", tr("Lieux"), () => { closePanel(); turn("places"); }, page === "places"), before, bin, crew_, el("hr"), tor, who);
+    row("network", tr("Topologie"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), row("calendar", tr("Chronologie"), () => { closePanel(); turn("times"); }, page === "times"), row("globe", tr("Cartographie"), () => { closePanel(); turn("places"); }, page === "places"), before, bin, crew_, el("hr"), tor, who);
   if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
 }
 // opens under the pointer, not when it only goes by

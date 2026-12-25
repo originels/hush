@@ -330,13 +330,13 @@ function boardMenu(x, y, at) {
   const see = [["cursorarrow", tr("Tout sélectionner"), pickAll, { key: "Ctrl+A" }],
     ...away.length && writable ? [["eye", tr("Montrer les cachées · %lld", away.length), () => setFlags(away, f => ({ ...f, hidden: false }))]] : [],
     ["fit", tr("Tout voir"), fit, { key: "0" }], ["map", $("map").hidden ? tr("Afficher la mini-carte") : tr("Cacher la mini-carte"), turnMap]];
-  if (!writable) return menu(x, y, [find, see], [tr("Graphe")]);
+  if (!writable) return menu(x, y, [find, see], [tr("Topologie")]);
   menu(x, y, [
     [["note", tr("Pense-bête"), () => writeMark(fresh("sticky", at.x, at.y, 180, 130))], ["letter", tr("Texte"), () => writeMark(fresh("label", at.x, at.y - 11, 24, 22))], ["nodes", tr("Nœud personnalisé"), () => editCard(null, "entity", at)], ["photo", tr("Image"), () => pickFiles(at, true)]], find,
     [...see, ["spread", tr("Écarter les cartes"), () => settleCards(new Map(place), 16, false), { off: few }]],
     [["wand", tr("Ranger"), arrange, { off: few }], ...[["grid", tr("Grille"), "grid"], ["rows", tr("Rangées serrées"), "rows"], ["tree", tr("Hiérarchie verticale"), "down"], ["tree", tr("Hiérarchie horizontale"), "across"], ["network", tr("Arbre en cercle"), "radial"]].map(([s, t, l]) => [s, t, () => lay(l), { off: few }])],
     [["trash", tr("Vider le graphe"), empty, { danger: true, off: !cards.length && !tree.marks.length }]],
-  ], [tr("Graphe")]);
+  ], [tr("Topologie")]);
 }
 async function empty() {
   if (!await ask(tr("Vider le graphe ?"), tr("Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant."), tr("Vider le graphe"), "danger")) return;

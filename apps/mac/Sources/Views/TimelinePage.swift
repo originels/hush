@@ -149,7 +149,7 @@ struct TimelinePage: View {
         let shown = (dates ?? []).compactMap { d in store.item(d.item).map { (d, $0) } }.filter { filter.takes($0.1) }
         let known = shown.filter { $0.0.year != nil }, unread = shown.filter { $0.0.year == nil }
         let all = known.map { Dated(date: $0.0, item: $0.1) }, room = TimeSpan.room(known.map(\.0)), span = (span ?? room).within(room)
-        PageFrame(title: tr("Frise"), subtitle: about(known.map(\.0))) {
+        PageFrame(title: tr("Chronologie"), subtitle: about(known.map(\.0))) {
             HStack(spacing: 6) {
                 ForEach(DateFilter.allCases, id: \.self) { f in FilterPill(title: f.title, on: f == filter) {
                     guard f != filter else { return }

@@ -473,7 +473,7 @@ function drawAround() {
     return b;
   }));
   plane.setAttribute("role", "img");
-  plane.setAttribute("aria-label", `${tr("Lieux")} : ${about}`);
+  plane.setAttribute("aria-label", `${tr("Cartographie")} : ${about}`);
   if (focus >= 0) layer.querySelectorAll("button")[focus]?.focus({ preventScroll: true });
 }
 new ResizeObserver(() => soon()).observe(plane);

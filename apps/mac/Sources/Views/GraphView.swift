@@ -306,7 +306,7 @@ struct GraphView: View {
                             GraphMenuPanel(kicker: item.shownType, title: item.title, groups: cardMenu(item, pos: pos, nodes: nodes), at: m.at, room: CGSize(width: geo.size.width - side.right, height: geo.size.height),
                                            color: item.color, paint: { store.update(item.uuid, ["color": $0]) }) { menu = nil }
                         } else {
-                            GraphMenuPanel(kicker: tr("Graphe"), groups: boardMenu(at: m.at, pos: pos, nodes: nodes, links: links), at: m.at, room: CGSize(width: geo.size.width - side.right, height: geo.size.height)) { menu = nil }
+                            GraphMenuPanel(kicker: tr("Topologie"), groups: boardMenu(at: m.at, pos: pos, nodes: nodes, links: links), at: m.at, room: CGSize(width: geo.size.width - side.right, height: geo.size.height)) { menu = nil }
                         }
                     }
                     .id(m.id)

@@ -135,6 +135,7 @@ Carte SIM
 Carte d'identité, passeport ou permis
 Carte verrouillée
 Cartes déplacées ou dessins modifiés
+Cartographie
 Ce code n'ouvre pas ce fichier.
 Ce coffre
 Ce fichier est trop gros pour un aperçu.
@@ -183,6 +184,7 @@ Choisis un projet
 Choisis une carte, puis écris sa date
 Choisis une carte, puis écris sa ville
 Choisis une sauvegarde ou un partage (fichier .hush).
+Chronologie
 Cible
 Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
@@ -329,7 +331,6 @@ Flèche renommée
 Fonction
 Forme juridique
 Fournisseur
-Frise
 Fuites de données
 Fuseau horaire
 Fusion
@@ -351,7 +352,6 @@ Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et ch
 Glisse pour agrandir la carte, double-clic pour sa taille d'origine
 Glisser pour changer l'ordre
 Grand
-Graphe
 Gravité
 Grille
 Gris
@@ -432,7 +432,6 @@ Liens de « %@ »
 Liens, dessins ou placement
 Lieu
 Lieu de naissance
-Lieux
 Lire la vidéo
 Lit et reçoit les changements, n'écrit rien.
 Logiciel
@@ -770,6 +769,7 @@ Toi
 Ton coffre est prêt.
 Ton compte reste sur ce Mac, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur.
 Ton pseudo
+Topologie
 Tor injoignable
 Tor n'est pas connecté.
 Tor n'est pas prêt

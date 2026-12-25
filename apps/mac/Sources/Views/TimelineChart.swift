@@ -333,7 +333,7 @@ struct TimelineChart: View {
             return .handled
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: tr("Frise")))
+        .accessibilityLabel(Text(verbatim: tr("Chronologie")))
     }
 
     private func axis(_ marks: [TimeMark]) -> some View {

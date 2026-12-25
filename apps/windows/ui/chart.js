@@ -10,7 +10,7 @@ let span = null, plotted = [], markedDates = new Set(), sliding = 0, slid = fals
 const chart = el("section", "chart"), plot = el("div", "plot"), axis = el("div", "axis");
 plot.tabIndex = 0;
 plot.setAttribute("role", "group");
-plot.setAttribute("aria-label", tr("Frise"));
+plot.setAttribute("aria-label", tr("Chronologie"));
 chart.append(plot, axis);
 
 const keyOf = d => `${d.item} ${d.field ?? ""}`;

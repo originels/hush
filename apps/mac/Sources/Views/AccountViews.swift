@@ -286,7 +286,7 @@ private struct StreetSettings: View {
 
     var body: some View {
         if streets.possible {
-            SettingsGroup(title: "Lieux") {
+            SettingsGroup(title: "Cartographie") {
                 SettingsRow(symbol: "mappin.and.ellipse", title: Text("Afficher les rues"),
                             detail: Text("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.")) {
                     Toggle("Afficher les rues", isOn: Binding(get: { streets.said == true }, set: { streets.choose($0) })).toggleStyle(.switch).labelsHidden().controlSize(.small)
