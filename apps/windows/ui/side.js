@@ -20,10 +20,12 @@ function turn(p) {
   if (p !== "graph") { closeFind(); closeDetails(); }
   $("files").hidden = p !== "files";
   $("times").hidden = p !== "times";
+  $("places").hidden = p !== "places";
   board.style.visibility = p === "graph" ? "" : "hidden";
   $("over").classList.toggle("files", p !== "graph");
   drawSide();
-  if (p === "files") { drawFiles(); $("files").focus(); } else if (p === "times") { showDates(); drawDates(); $("times").focus(); } else board.focus();
+  if (p === "files") { drawFiles(); $("files").focus(); } else if (p === "times") { showDates(); drawDates(); $("times").focus(); } else if (p === "places") { aroundPlaces(); drawPlaces(); globe.focus({ focusVisible: false }); } else board.focus();
+  if (p !== "places") streets.forget();
 }
 
 /** One's own picture, or the first letter of the name. */
@@ -77,7 +79,7 @@ function drawSide() {
   tor.classList.toggle("lit", panel === "tor");
   const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
-    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), row("calendar", tr("Frise"), () => { closePanel(); turn("times"); }, page === "times"), before, bin, crew_, el("hr"), tor, who);
+    row("network", tr("Graphe"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), row("calendar", tr("Frise"), () => { closePanel(); turn("times"); }, page === "times"), row("globe", tr("Lieux"), () => { closePanel(); turn("places"); }, page === "places"), before, bin, crew_, el("hr"), tor, who);
   if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
 }
 // opens under the pointer, not when it only goes by

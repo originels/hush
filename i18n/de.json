@@ -110,6 +110,7 @@
   "Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.": "Bevor du jemanden hereinlässt, vergleicht mündlich die 4 Zeichen der Person. Sie erhält das Projekt beim nächsten Versuch.",
   "Bleu": "Blau",
   "Bonjour %@": "Hallo %@",
+  "Bâtiments en 3D": "Gebäude in 3D",
   "Ce fichier est trop gros pour un aperçu.": "Diese Datei ist zu groß für eine Vorschau.",
   "Ce lien a un mot de passe": "Dieser Link hat ein Passwort",
   "Ce que la flèche veut dire": "Was der Pfeil bedeutet",
@@ -1116,5 +1117,44 @@
   "Relancer": "Neu starten",
   "Téléchargement de Hush %@ : %lld %%": "Hush %@ wird geladen: %lld %%",
   "Vérifier": "Prüfen",
-  "À jour": "Aktuell"
+  "À jour": "Aktuell",
+  "%lld lieux": {
+    "one": "%lld Ort",
+    "other": "%lld Orte"
+  },
+  "%lld lieux à préciser": {
+    "one": "%lld Ort zu klären",
+    "other": "%lld Orte zu klären"
+  },
+  "%lld pays": {
+    "one": "%lld Land",
+    "other": "%lld Länder"
+  },
+  "Ajouter un lieu": "Ort hinzufügen",
+  "Aucun lieu": "Keine Orte",
+  "Choisis la carte à placer": "Karte zum Platzieren wählen",
+  "Choisis une carte, puis écris sa ville": "Wähle eine Karte und schreib ihre Stadt",
+  "Le pays est connu, pas la ville": "Das Land ist bekannt, die Stadt nicht",
+  "Lieux": "Orte",
+  "Revenir au globe": "Zurück zum Globus",
+  "Voir sur le graphe": "Im Graphen ansehen",
+  "plusieurs villes ont ce nom": "mehrere Städte heißen so",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Schreib eine Stadt, ein Land oder Koordinaten in die Details einer Karte: Sie ordnet sich hier von selbst ein.",
+  "Afficher les rues": "Straßen anzeigen",
+  "Afficher les rues ?": "Straßen anzeigen?",
+  "Non merci": "Nein danke",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "Sie kommen beim Heranzoomen in kleinen Stücken vom GitHub von Hush, und nichts bleibt auf deinem Computer. GitHub sieht deine IP-Adresse und kann erraten, welche Gegend du dir ansiehst.",
+  "rue non placée": "Straße nicht verortet",
+  "la ville manque": "die Stadt fehlt",
+  "ville inconnue": "unbekannte Stadt",
+  "cette ville n'est pas dans ce pays": "diese Stadt liegt nicht in diesem Land",
+  "pays inconnu": "unbekanntes Land",
+  "plusieurs pays ont ce nom": "mehrere Länder heißen so",
+  "coordonnées illisibles": "unlesbare Koordinaten",
+  "Le point est au centre de la ville. Hush cherche la rue quand les rues sont affichées ; sinon, écris des coordonnées.": "Der Punkt liegt in der Stadtmitte. Hush sucht die Straße, wenn Straßen angezeigt werden; sonst schreib Koordinaten.",
+  "plusieurs rues ont ce nom": "mehrere Straßen heißen so",
+  "rue introuvable": "Straße nicht gefunden",
+  "recherche de la rue…": "Straße wird gesucht…",
+  "Voir de près": "Aus der Nähe ansehen",
+  "Copier les coordonnées": "Koordinaten kopieren"
 }

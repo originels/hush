@@ -94,7 +94,7 @@ struct CardDate: Decodable, Hashable, Sendable {
     }
 }
 
-private enum DateFilter: CaseIterable {
+enum DateFilter: CaseIterable {
     case all, accounts, people, files
 
     var title: String {

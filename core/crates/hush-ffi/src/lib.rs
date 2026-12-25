@@ -149,6 +149,16 @@ pub extern "C" fn hush_update(request: *const c_char, on: Option<extern "C" fn(u
     })
 }
 
+/// The streets of the page of places: see `hush_streets::answer`. Waits on the network.
+#[no_mangle]
+pub extern "C" fn hush_streets(request: *const c_char) -> *mut c_char {
+    guard(std::ptr::null_mut(), || {
+        let q: Value = serde_json::from_str(&need(request, "demande")?)?;
+        let r = hush_streets::answer(&q, hush_core::fold).map_err(|f| Fail { code: f.code().into(), message: "rues indisponibles".into() })?;
+        Ok(out(r.to_string()))
+    })
+}
+
 /// What the header says, without a password.
 #[no_mangle]
 pub extern "C" fn hush_info(path: *const c_char) -> *mut c_char {
@@ -484,6 +494,15 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             let dates: Vec<hush_core::Field> = serde_json::from_value(r.get("dates").cloned().unwrap_or_default())?;
             json!(dates.iter().map(|d| hush_core::read_date(&d.name, &d.value, how)).collect::<Vec<_>>())
         }
+        // where the cards of a project are, then what was not understood: { inv, lang }
+        "places" => serde_json::to_value(v.places(u(r, "inv")?, &os(r, "lang").unwrap_or_default())?)?,
+        // what is drawn under them: { lang }, then the names of the cities in sight: { lang, lat: [south, north], lon: [west, east], most }
+        "atlas" => serde_json::to_value(hush_core::atlas(&os(r, "lang").unwrap_or_default()))?,
+        "cities_in" => {
+            let two = |k: &str| -> R<(f64, f64)> { Ok(serde_json::from_value(r.get(k).cloned().unwrap_or_default())?) };
+            let most = r.get("most").and_then(Value::as_u64).unwrap_or(100) as usize;
+            serde_json::to_value(hush_core::cities_in(&os(r, "lang").unwrap_or_default(), two("lat")?, two("lon")?, most))?
+        }
         "set_investigation" => {
             let status = match os(r, "status").as_deref() {
                 None => None,
@@ -793,6 +812,18 @@ mod tests {
 
     fn call(v: &mut Vault, r: Value) -> Value {
         dispatch(v, &r).unwrap_or_else(|e| panic!("{r}: {}", e.message))
+    }
+
+    #[test]
+    fn the_page_of_places_has_what_it_draws() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = CreateOptions { name: "Test".into(), credentials: Some(Credentials::password("test")), kdf: KdfParams::insecure_fast(), author: "renard".into() };
+        let mut v = Vault::create(&dir.path().join("t.hush"), options).unwrap();
+        let atlas = call(&mut v, json!({ "op": "atlas", "lang": "fr" }));
+        assert!(["rings", "dots", "countries"].iter().all(|k| atlas[k].as_array().is_some_and(|a| a.len() > 200)));
+        let seen = call(&mut v, json!({ "op": "cities_in", "lang": "fr", "lat": [48, 49], "lon": [2, 3], "most": 1 }));
+        assert_eq!((seen[0]["name"].as_str(), seen.as_array().unwrap().len()), (Some("Paris"), 1));
+        assert!(dispatch(&mut v, &json!({ "op": "cities_in", "lang": "fr", "lat": 48 })).is_err());
     }
 
     #[test]

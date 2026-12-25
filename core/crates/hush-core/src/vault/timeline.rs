@@ -602,7 +602,7 @@ fn two(first: &str, last: &str, strict: bool, how: Reading) -> Option<Said> {
 }
 
 /// « Date #2 » is another « Date ».
-fn base(name: &str) -> &str {
+pub(super) fn base(name: &str) -> &str {
     match name.rsplit_once(" #") {
         Some((b, n)) if !b.is_empty() && !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()) => b,
         _ => name,

@@ -1,0 +1,13 @@
+[package]
+name = "hush-streets"
+description = "The streets under the places of a project, by small pieces, from the project's GitHub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+miniz_oxide = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }

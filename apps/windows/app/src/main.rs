@@ -8,7 +8,7 @@ mod system;
 mod update;
 
 use hush_view::{copies, web_address, Decision, Device, Fail, Field, KdfParams, LinkOptions, Looked, Manual, Pick, Reading, Session, Step, Tor};
-use serde_json::Value;
+use serde_json::{json, Value};
 use tauri::{ipc::Response, AppHandle, DragDropEvent, Manager, RunEvent, State, WebviewEvent};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 use uuid::Uuid;
@@ -89,6 +89,28 @@ fn timeline(session: State<'_, Session>, inv: Uuid, how: Reading) -> Result<Valu
 #[tauri::command(async)]
 fn read_dates(dates: Vec<Field>, how: Reading) -> Value {
     Session::read_dates(&dates, how)
+}
+
+#[tauri::command(async)]
+fn places(session: State<'_, Session>, inv: Uuid, lang: String) -> Result<Value, Fail> {
+    session.places(inv, &lang)
+}
+
+/// What is drawn under the places, and the names of the cities in sight.
+#[tauri::command(async)]
+fn atlas(lang: String) -> Value {
+    json!(hush_view::atlas(&lang))
+}
+
+/// The streets under them. Waits on the network.
+#[tauri::command(async)]
+fn streets(ask: Value) -> Result<Value, Fail> {
+    hush_view::streets::answer(&ask, hush_view::fold).map_err(|f| Fail { code: f.code(), message: "rues indisponibles".into() })
+}
+
+#[tauri::command(async)]
+fn cities_in(lang: String, lat: (f64, f64), lon: (f64, f64), most: usize) -> Value {
+    json!(hush_view::cities_in(&lang, lat, lon, most))
 }
 
 #[tauri::command(async)]
@@ -318,7 +340,7 @@ fn main() {
         .manage(Session::new(Device::standard().expect("no folder for this user")))
         .manage(update::Update::default())
         .invoke_handler(tauri::generate_handler![
-            pick, pick_files, place, given, info, open, project, same, timeline, read_dates, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
+            pick, pick_files, place, given, info, open, project, same, timeline, read_dates, places, atlas, cities_in, streets, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
             rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, members, decide, member_photo, create_link, manual, sync_info, tor,
             sync, join, unsaved, close, update::update_way, update::update_look, update::update_fetch, update::update_install, update::update_restart, frame::frame, frame::maximize_at
         ])

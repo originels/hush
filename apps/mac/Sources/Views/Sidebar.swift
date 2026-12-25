@@ -71,6 +71,7 @@ struct Sidebar: View {
             }
             SidebarRow(title: tr("Fichiers"), symbol: "folder", badge: store.items.filter { $0.file != nil }.count, open: open, selected: store.page == .files) { store.page = .files }
             SidebarRow(title: tr("Frise"), symbol: "calendar", open: open, selected: store.page == .timeline) { store.page = .timeline }
+            SidebarRow(title: tr("Lieux"), symbol: "globe", open: open, selected: store.page == .places) { store.page = .places }
             historyRow
             SidebarRow(title: tr("Corbeille"), symbol: "trash", badge: store.current?.trash.count ?? 0, open: open, lit: panel == .trash) { toggle(.trash) }
             SidebarRow(title: tr("Membres"), symbol: "person.2",

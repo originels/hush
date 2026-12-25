@@ -119,6 +119,9 @@ The documents are in French: [the file format](docs/FORMAT.md), so that anyone c
 program, [sharing and sync](docs/SYNC.md), [files and folders](docs/FICHIERS.md), [the app's design](docs/DESIGN.md)
 and [ideas](docs/FEATURES.md).
 
+The streets and buildings of the map are kept in [hush-streets](https://github.com/originels/hush-streets), and come from
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+
 ## Responsible use
 
 Hush is for journalism, research, fact checking and defending rights. It is not made to watch, track or harass

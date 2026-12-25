@@ -107,6 +107,7 @@
   "Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.": "Birini içeri almadan önce 4 karakterini sesli olarak karşılaştırın. Projeyi bir sonraki denemesinde alır.",
   "Bleu": "Mavi",
   "Bonjour %@": "Merhaba %@",
+  "Bâtiments en 3D": "3B binalar",
   "Ce fichier est trop gros pour un aperçu.": "Bu dosya önizleme için çok büyük.",
   "Ce lien a un mot de passe": "Bu bağlantının parolası var",
   "Ce que la flèche veut dire": "Okun anlamı",
@@ -1110,5 +1111,44 @@
   "Relancer": "Yeniden başlat",
   "Téléchargement de Hush %@ : %lld %%": "Hush %@ indiriliyor: %%%lld",
   "Vérifier": "Denetle",
-  "À jour": "Güncel"
+  "À jour": "Güncel",
+  "%lld lieux": {
+    "one": "%lld yer",
+    "other": "%lld yer"
+  },
+  "%lld lieux à préciser": {
+    "one": "Netleştirilecek %lld yer",
+    "other": "Netleştirilecek %lld yer"
+  },
+  "%lld pays": {
+    "one": "%lld ülke",
+    "other": "%lld ülke"
+  },
+  "Ajouter un lieu": "Yer ekle",
+  "Aucun lieu": "Yer yok",
+  "Choisis la carte à placer": "Yerleştirilecek kartı seç",
+  "Choisis une carte, puis écris sa ville": "Bir kart seç, sonra şehrini yaz",
+  "Le pays est connu, pas la ville": "Ülke biliniyor, şehir bilinmiyor",
+  "Lieux": "Yerler",
+  "Revenir au globe": "Küreye dön",
+  "Voir sur le graphe": "Grafikte gör",
+  "plusieurs villes ont ce nom": "birden fazla şehrin adı bu",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Bir kartın ayrıntılarına şehir, ülke ya da koordinat yaz: burada kendiliğinden yerini alır.",
+  "Afficher les rues": "Sokakları göster",
+  "Afficher les rues ?": "Sokaklar gösterilsin mi?",
+  "Non merci": "Hayır, teşekkürler",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "Yakınlaştırdıkça Hush'ın GitHub'ından küçük parçalar hâlinde gelir ve bilgisayarında hiçbir şey saklanmaz. GitHub IP adresini görür ve baktığın bölgeyi tahmin edebilir.",
+  "rue non placée": "sokak yerleştirilmedi",
+  "la ville manque": "şehir eksik",
+  "ville inconnue": "bilinmeyen şehir",
+  "cette ville n'est pas dans ce pays": "bu şehir bu ülkede değil",
+  "pays inconnu": "bilinmeyen ülke",
+  "plusieurs pays ont ce nom": "birden fazla ülkenin adı bu",
+  "coordonnées illisibles": "okunamayan koordinatlar",
+  "Le point est au centre de la ville. Hush cherche la rue quand les rues sont affichées ; sinon, écris des coordonnées.": "Nokta şehrin merkezinde. Hush, sokaklar gösterilirken sokağı arar; yoksa koordinat yaz.",
+  "plusieurs rues ont ce nom": "birden fazla sokağın adı bu",
+  "rue introuvable": "sokak bulunamadı",
+  "recherche de la rue…": "sokak aranıyor…",
+  "Voir de près": "Yakından bak",
+  "Copier les coordonnées": "Koordinatları kopyala"
 }

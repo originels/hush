@@ -89,6 +89,7 @@
   "Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.": "在让某人加入之前，请口头核对其 4 个字符。对方下次尝试时会收到项目。",
   "Bleu": "蓝色",
   "Bonjour %@": "你好，%@",
+  "Bâtiments en 3D": "3D 建筑",
   "Ce fichier est trop gros pour un aperçu.": "此文件太大，无法预览。",
   "Ce lien a un mot de passe": "此链接设有密码",
   "Ce que la flèche veut dire": "箭头的含义",
@@ -1086,5 +1087,41 @@
   "Relancer": "重新启动",
   "Téléchargement de Hush %@ : %lld %%": "正在下载 Hush %@：%lld%%",
   "Vérifier": "检查",
-  "À jour": "已是最新"
+  "À jour": "已是最新",
+  "%lld lieux": {
+    "other": "%lld 个地点"
+  },
+  "%lld lieux à préciser": {
+    "other": "%lld 个地点待明确"
+  },
+  "%lld pays": {
+    "other": "%lld 个国家"
+  },
+  "Ajouter un lieu": "添加地点",
+  "Aucun lieu": "没有地点",
+  "Choisis la carte à placer": "选择要定位的卡片",
+  "Choisis une carte, puis écris sa ville": "选择一张卡片，然后写下它的城市",
+  "Le pays est connu, pas la ville": "已知国家，未知城市",
+  "Lieux": "地点",
+  "Revenir au globe": "返回地球仪",
+  "Voir sur le graphe": "在关系图中查看",
+  "plusieurs villes ont ce nom": "有多个城市同名",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "在卡片的详细信息中写下城市、国家或坐标：它会自动出现在这里。",
+  "Afficher les rues": "显示街道",
+  "Afficher les rues ?": "显示街道？",
+  "Non merci": "不用了",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "街道数据来自 Hush 的 GitHub，放大时一小块一小块地获取，不会在你的电脑上保存任何内容。GitHub 能看到你的 IP 地址，并可能推测出你正在查看的区域。",
+  "rue non placée": "街道未定位",
+  "la ville manque": "缺少城市",
+  "ville inconnue": "未知城市",
+  "cette ville n'est pas dans ce pays": "该城市不在这个国家",
+  "pays inconnu": "未知国家",
+  "plusieurs pays ont ce nom": "有多个国家同名",
+  "coordonnées illisibles": "坐标无法识别",
+  "Le point est au centre de la ville. Hush cherche la rue quand les rues sont affichées ; sinon, écris des coordonnées.": "该点位于市中心。显示街道时，Hush 会查找街道；否则请填写坐标。",
+  "plusieurs rues ont ce nom": "有多条街道同名",
+  "rue introuvable": "未找到街道",
+  "recherche de la rue…": "正在查找街道…",
+  "Voir de près": "近看",
+  "Copier les coordonnées": "复制坐标"
 }
