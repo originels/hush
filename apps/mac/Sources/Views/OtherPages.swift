@@ -21,7 +21,7 @@ struct FilesPage: View {
         // a folder that is not on the graph yet can only be found here
         let folders = store.items.filter { $0.kind == .folder && store.current?.tree.flags[$0.uuid]?.aside == true }
         let total = files.reduce(UInt64(0)) { $0 + ($1.file?.size ?? 0) }
-        PageFrame(title: tr("Fichiers"), subtitle: [tr("\(files.count) fichiers"), total.humanSize, store.current?.tree.title ?? "", tr("Espace pour un aperçu")].joined(separator: " · ")) {
+        PageFrame(title: tr("Médiathèque"), subtitle: [tr("\(files.count) fichiers"), total.humanSize, store.current?.tree.title ?? "", tr("Espace pour un aperçu")].joined(separator: " · ")) {
             Button(action: pick) { Label("Ajouter des fichiers", systemImage: "plus") }
                 .buttonStyle(HushButtonStyle(primary: true))
                 .help("Choisis des fichiers ou des dossiers, ou glisse-les sur la page")

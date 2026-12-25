@@ -510,7 +510,7 @@ function pickItem(prompt, none, list, take, first) {
   box.focus();
 }
 const searchAll = () => pickItem(tr("Rechercher dans le projet"), tr("Vide pour l'instant"), items, i => bring(i.uuid));
-const pickAttached = () => pickItem(tr("Chercher un fichier"), tr("Aucun fichier dans ce projet. Ajoute-les dans la page Fichiers."), items.filter(i => i.file), i => bring(i.uuid));
+const pickAttached = () => pickItem(tr("Chercher un fichier"), tr("Aucun fichier dans ce projet. Ajoute-les dans la Médiathèque."), items.filter(i => i.file), i => bring(i.uuid));
 
 // ── The details of a card, beside the graph ──
 let detailed = null, unsaidDetails = null;
@@ -764,9 +764,9 @@ function drawMap() {
   c.globalAlpha = 1;
   c.beginPath();
   c.roundRect((v.x - x0) * k + ox + 0.75, (v.y - y0) * k + oy + 0.75, Math.max(2, v.w * k - 1.5), Math.max(2, v.h * k - 1.5), 10);
-  c.fillStyle = "rgba(76,155,255,.1)";
+  c.fillStyle = "rgba(255,255,255,.1)";
   c.fill();
-  c.strokeStyle = COLORS.blue;
+  c.strokeStyle = "#f5f6f8";
   c.lineWidth = 1.5;
   c.stroke();
 }

@@ -103,6 +103,7 @@ struct MarkdownView: View {
             }
             if run.link != nil {
                 a[run.range].foregroundColor = HushTheme.accent
+                a[run.range].underlineStyle = .single
             }
         }
         return Text(a)

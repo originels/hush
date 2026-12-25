@@ -229,7 +229,7 @@ function lookOf(f) {
   return LOOKS[["text", "audio", "video"].find(k => f.mime.startsWith(k + "/"))] ?? LOOKS.other;
 }
 function tint(i) {
-  return COLORS[i.color] ?? { link: "#5ec8e5", image: LOOKS.image[1], text: "#f5b544", file: i.file ? lookOf(i.file)[1] : LOOKS.other[1] }[i.kind] ?? COLORS.blue;
+  return COLORS[i.color] ?? { entity: "#c9ccd2", folder: "#c9ccd2", link: "#9aa1ac", image: LOOKS.image[1], text: "#f5b544", file: i.file ? lookOf(i.file)[1] : LOOKS.other[1] }[i.kind] ?? "#c9ccd2";
 }
 const isCustom = i => i.kind === "entity" && (!i.entity_type || i.entity_type.toLowerCase() === "autre");
 function symbol(i) {

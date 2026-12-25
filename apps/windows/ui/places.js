@@ -200,7 +200,7 @@ function paint() {
   g.textBaseline = "middle";
   const letters = getComputedStyle(document.body).fontFamily, round = s => s.count > 1 ? 11 : s.only ? 8 : 5;
   for (const s of spots_) {
-    const colour = isOn(s) ? "#4c9bff" : "#f5f6f8", r = round(s);
+    const colour = isOn(s) ? "#f5f6f8" : "#9aa1ac", r = round(s);
     g.beginPath(); g.arc(s.x, s.y, r + 3, 0, 7); g.fillStyle = "#000"; g.fill();
     g.beginPath(); g.arc(s.x, s.y, r, 0, 7);
     // a country without a city: the point is not where the card is

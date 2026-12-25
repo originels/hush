@@ -209,12 +209,12 @@ enum SyncLabel {
         d.ago
     }
 
-    /// Grey when nothing goes through, one blue while waiting, a brighter one once connected.
+    /// Grey when nothing goes through, white once connected, and between the two while waiting.
     static func tint(_ p: VaultStore.SyncPhase) -> Color {
         switch p {
         case .off, .noWifi, .failed: HushTheme.muted
-        case .connecting, .syncing, .waiting: Color(hex: "#6484B8")
-        case .upToDate, .alone: Color(hex: "#7CC7FF")
+        case .connecting, .syncing, .waiting: Color(hex: "#B0B3B9")
+        case .upToDate, .alone: HushTheme.text
         }
     }
 }

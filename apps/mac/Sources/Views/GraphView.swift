@@ -1331,7 +1331,7 @@ struct GraphView: View {
             }
         } else if let p = picking {
             GraphPicker(prompt: p == .files ? tr("Chercher un fichier") : tr("Rechercher dans le projet"),
-                        empty: p == .files ? tr("Aucun fichier dans ce projet. Ajoute-les dans la page Fichiers.") : tr("Rien encore"),
+                        empty: p == .files ? tr("Aucun fichier dans ce projet. Ajoute-les dans la Médiathèque.") : tr("Rien encore"),
                         items: p == .files ? store.items.filter { $0.file != nil } : store.items) { item in
                 picking = nil
                 focused = true
@@ -2186,7 +2186,7 @@ struct ValuePanel: View {
                 .buttonStyle(.plain)
                 Spacer(minLength: 0)
                 Button(action: save) {
-                    Text("Enregistrer").foregroundColor(.white)
+                    Text("Enregistrer").foregroundColor(HushTheme.onPrimary)
                         .padding(.horizontal, 15).frame(height: 30)
                         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HushTheme.accent))
                         .contentShape(Rectangle())
@@ -2285,7 +2285,7 @@ struct ValuePanel: View {
                 Image(systemName: symbol).font(.system(size: 11.5)).frame(width: 15)
                     .foregroundColor(on ? HushTheme.accent : HushTheme.secondary)
                 Text(verbatim: title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-                    .foregroundColor(on ? HushTheme.accent : HushTheme.text)
+                    .foregroundColor(on ? HushTheme.accent : HushTheme.secondary)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 28)

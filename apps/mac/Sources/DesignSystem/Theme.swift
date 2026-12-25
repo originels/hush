@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Black, with one accent (docs/DESIGN.md).
+/// Black, white and greys (docs/DESIGN.md).
 enum HushTheme {
     static let window = Color.black
     static let line = Color.white.opacity(0.08)
@@ -10,8 +10,10 @@ enum HushTheme {
     static let muted = Color(hex: "#6B7079")
     static let sidebarIdle = Color(hex: "#9CA3AF")
     static let onPrimary = Color(hex: "#0A0B0E")
-    /// Selection, and what is active.
-    static let accent = Color(hex: "#4C9BFF")
+    /// Selection, and what is active: white. What is written on it is in `onPrimary`.
+    static let accent = Color(hex: "#F5F6F8")
+    /// A switch that is on: its knob is white.
+    static let switched = Color(hex: "#8E939C")
     static let amber = Color(hex: "#F59E0B")
     static let red = Color(hex: "#FF453A")
     static let green = Color(hex: "#34D399")

@@ -13,6 +13,7 @@ struct HushApp: App {
                 .environmentObject(store)
                 .frame(minWidth: 980, minHeight: 640)
                 .preferredColorScheme(.dark)
+                .tint(HushTheme.switched)
                 .environment(\.layoutDirection, appLayoutDirection)
                 .environment(\.locale, Shown.now.formats)
                 .onAppear { delegate.store = store }

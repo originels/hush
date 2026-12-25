@@ -401,7 +401,7 @@ struct CreateVaultView: View {
                 }
             }
             .toggleStyle(.switch)
-            .tint(HushTheme.accent)
+            .tint(HushTheme.switched)
 
             if encrypt {
                 HushLabel("Mot de passe")

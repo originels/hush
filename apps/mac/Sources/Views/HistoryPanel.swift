@@ -19,7 +19,7 @@ struct HistoryPanel: View {
     var body: some View {
         let manual = store.manual.flatMap { $0.manual ? $0 : nil }
         VStack(alignment: .leading, spacing: 0) {
-            PanelTitle(title: tr("Historique"), detail: tr("\(store.history.count) versions"))
+            PanelTitle(title: tr("Journal"), detail: tr("\(store.history.count) versions"))
             if manual != nil {
                 Picker("", selection: $tab) {
                     Text("Changements").tag(Tab.changes)

@@ -8,7 +8,7 @@ enum CardColor: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .blue: HushTheme.accent
+        case .blue: Color(hex: "#4C9BFF")
         case .violet: Color(hex: "#A78BFA")
         case .green: Color(hex: "#34D399")
         case .amber: Color(hex: "#F5B544")
@@ -34,12 +34,12 @@ extension Item {
     var tint: Color {
         if let c = color.flatMap(CardColor.init(rawValue:)) { return c.color }
         switch kind {
-        case .entity: return HushTheme.accent
-        case .link: return Color(hex: "#5EC8E5")
+        case .entity: return Color(hex: "#C9CCD2")
+        case .link: return Color(hex: "#9AA1AC")
         case .image: return FileLook.image.color
         case .text: return Color(hex: "#F5B544")
         case .file: return file.map { FileLook($0).color } ?? FileLook.other.color
-        case .folder: return HushTheme.accent
+        case .folder: return Color(hex: "#C9CCD2")
         }
     }
 

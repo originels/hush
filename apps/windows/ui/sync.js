@@ -171,7 +171,7 @@ function manualSwitch() {
     if (await byHand({ op: "set", on: to }) && !to) syncNow(inv, true);
   };
   const both = [[false, tr("Automatique")], [true, tr("Manuel")]].map(([v, t]) => { const b = action(t, v === on ? "on" : "", () => set(v)); b.setAttribute("aria-pressed", v === on); return b; });
-  return [el("strong", "", tr("Synchroniser ce projet")), el("div", "pair", ...both), el("p", "soft", on ? tr("Tu valides, tu envoies et tu récupères depuis « Historique ». Tes brouillons restent chez toi.") : tr("Tes changements partent et arrivent tout seuls."))];
+  return [el("strong", "", tr("Synchroniser ce projet")), el("div", "pair", ...both), el("p", "soft", on ? tr("Tu valides, tu envoies et tu récupères depuis « Journal ». Tes brouillons restent chez toi.") : tr("Tes changements partent et arrivent tout seuls."))];
 }
 const country = code => { try { return new Intl.DisplayNames(lang, { type: "region" }).of(code.toUpperCase()); } catch { return code; } };
 const flagOf = code => /^[a-z]{2}$/i.test(code ?? "") ? String.fromCodePoint(...[...code.toUpperCase()].map(c => 127397 + c.charCodeAt())) : "🌐";

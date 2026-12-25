@@ -69,9 +69,9 @@ struct Sidebar: View {
             SidebarRow(title: tr("Topologie"), symbol: "point.3.connected.trianglepath.dotted", open: open, selected: store.onBoard) {
                 if !store.onBoard, let inv = store.current?.tree.uuid { store.open(inv) }
             }
-            SidebarRow(title: tr("Fichiers"), symbol: "folder", badge: store.items.filter { $0.file != nil }.count, open: open, selected: store.page == .files) { store.page = .files }
-            SidebarRow(title: tr("Chronologie"), symbol: "calendar", open: open, selected: store.page == .timeline) { store.page = .timeline }
             SidebarRow(title: tr("Cartographie"), symbol: "globe", open: open, selected: store.page == .places) { store.page = .places }
+            SidebarRow(title: tr("Chronologie"), symbol: "calendar", open: open, selected: store.page == .timeline) { store.page = .timeline }
+            SidebarRow(title: tr("Médiathèque"), symbol: "folder", badge: store.items.filter { $0.file != nil }.count, open: open, selected: store.page == .files) { store.page = .files }
             historyRow
             SidebarRow(title: tr("Corbeille"), symbol: "trash", badge: store.current?.trash.count ?? 0, open: open, lit: panel == .trash) { toggle(.trash) }
             SidebarRow(title: tr("Membres"), symbol: "person.2",
@@ -135,13 +135,13 @@ struct Sidebar: View {
              m.received == 0 ? nil : "↓\(m.received)"].compactMap { $0 }.joined(separator: "  ")
         } ?? ""
         return Button { toggle(.history) } label: {
-            SidebarRowLabel(title: tr("Historique"), badge: note.isEmpty ? store.history.count : 0, note: note.isEmpty ? nil : note,
+            SidebarRowLabel(title: tr("Journal"), badge: note.isEmpty ? store.history.count : 0, note: note.isEmpty ? nil : note,
                             alert: (m?.received ?? 0) > 0, open: open, lit: panel == .history) {
                 Image(systemName: "clock.arrow.circlepath")
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(note.isEmpty ? tr("Historique") : [tr("Historique"), tr("Changements"), note].joined(separator: " "))
+        .accessibilityLabel(note.isEmpty ? tr("Journal") : [tr("Journal"), tr("Changements"), note].joined(separator: " "))
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: SidebarPlace.folded / 2, style: .continuous) }

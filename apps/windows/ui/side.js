@@ -71,7 +71,7 @@ function drawSide() {
   bin.classList.toggle("lit", panel === "trash");
   // by hand, what waits is said instead: drafts, to send, to take in
   const m = byHandNow(), comes = m ? sum(m.incoming, i => i.versions.length) : 0, waits_ = m ? [m.pending && m.pending.toLocaleString(lang), m.to_send.length && "↑" + m.to_send.length, comes && "↓" + comes].filter(Boolean).join("  ") : "";
-  const before = row("clock", tr("Historique"), () => openPanel("history"), false, waits_ || versions, comes > 0);
+  const before = row("clock", tr("Journal"), () => openPanel("history"), false, waits_ || versions, comes > 0);
   before.classList.toggle("lit", panel === "history");
   const crew_ = row("person.2", tr("Membres"), () => openPanel("members"), false, crew?.view.members.filter(isIn).length ?? 0, crewWaits());
   crew_.classList.toggle("lit", panel === "members");
@@ -79,7 +79,7 @@ function drawSide() {
   tor.classList.toggle("lit", panel === "tor");
   const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
-    row("network", tr("Topologie"), () => { closePanel(); turn("graph"); }, page === "graph"), row("folder", tr("Fichiers"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), row("calendar", tr("Chronologie"), () => { closePanel(); turn("times"); }, page === "times"), row("globe", tr("Cartographie"), () => { closePanel(); turn("places"); }, page === "places"), before, bin, crew_, el("hr"), tor, who);
+    row("network", tr("Topologie"), () => { closePanel(); turn("graph"); }, page === "graph"), row("globe", tr("Cartographie"), () => { closePanel(); turn("places"); }, page === "places"), row("calendar", tr("Chronologie"), () => { closePanel(); turn("times"); }, page === "times"), row("folder", tr("Médiathèque"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, crew_, el("hr"), tor, who);
   if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
 }
 // opens under the pointer, not when it only goes by
@@ -197,7 +197,7 @@ function drawFiles() {
   if (!byId(chosenFile)) chosenFile = null;
   overFile = null;
   const about = list.length ? [tr("%lld fichiers", list.length), size(sum(list, i => i.file.size)), called, tr("Espace pour un aperçu")].join(" · ") : called;
-  box.replaceChildren(hero(tr("Fichiers"), about, writable ? add() : ""), all.length ? el("div", "shelves", ...all.map(i => {
+  box.replaceChildren(hero(tr("Médiathèque"), about, writable ? add() : ""), all.length ? el("div", "shelves", ...all.map(i => {
     const picture_ = el("div", "face", icon(symbol(i), 34)), name = el("strong", "", i.title), t = el("button", i.uuid === chosenFile ? "shelf on" : "shelf", picture_, name, el("div", "under", el("small", "", i.file ? size(i.file.size) : typeName(i)), writable && !place.has(i.uuid) ? toGraph() : ""));
     name.dir = "auto";
     t.dataset.id = i.uuid;

@@ -474,7 +474,7 @@ private struct GraphToolButton<Icon: View>: View {
         Button(action: action) {
             icon()
                 .font(.system(size: 15, weight: .medium))
-                .foregroundColor(on ? .white : HushTheme.body)
+                .foregroundColor(on ? HushTheme.onPrimary : HushTheme.body)
                 .frame(width: 36, height: 36)
                 .background(Circle()
                     .fill(on ? HushTheme.accent : Color.white.opacity(hover ? 0.08 : 0)))

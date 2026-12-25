@@ -555,7 +555,7 @@ struct CardSheet: View {
             }
             .buttonStyle(.plain)
             Button(action: editing == nil ? add : save) {
-                Text(editing != nil ? "Enregistrer" : titleTaken || detailTaken ? "Ajouter quand même" : "Ajouter l'entité").font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
+                Text(editing != nil ? "Enregistrer" : titleTaken || detailTaken ? "Ajouter quand même" : "Ajouter l'entité").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.onPrimary)
                     .padding(.horizontal, 16).frame(height: 34)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(HushTheme.accent))
                     .contentShape(Rectangle())

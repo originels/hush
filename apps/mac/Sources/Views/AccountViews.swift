@@ -420,7 +420,7 @@ private struct TorRow: View {
 
     private func color(_ state: String?) -> Color {
         switch state {
-        case "online": HushTheme.accent
+        case "online": HushTheme.text
         case "starting": SyncLabel.tint(.connecting)
         default: HushTheme.muted
         }

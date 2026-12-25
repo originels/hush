@@ -66,7 +66,7 @@ function historyPanel() {
   list.onscroll = () => { past.top = list.scrollTop; };
   const top = past.top;
   queueMicrotask(() => { if (top) list.scrollTop = top; });
-  const top_ = el("header", "title", el("strong", "", tr("Historique")), el("small", "", tr("%lld versions", versions)));
+  const top_ = el("header", "title", el("strong", "", tr("Journal")), el("small", "", tr("%lld versions", versions)));
   if (!byHandNow()) return [top_, el("hr"), list];
   const both = el("div", "pair", ...[["changes", tr("Changements")], ["versions", tr("Versions")]].map(([k, t]) => { const b = action(t, pastTab === k ? "on" : "", () => { pastTab = k; drawPanel(); }); b.setAttribute("aria-pressed", pastTab === k); return b; }));
   return [top_, both, el("hr"), pastTab === "changes" ? el("div", "list hands", ...changesList()) : list];

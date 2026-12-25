@@ -95,7 +95,7 @@ Attribution
 Aucun autre membre joignable par Tor pour l'instant.
 Aucun changement depuis ta dernière validation.
 Aucun fichier
-Aucun fichier dans ce projet. Ajoute-les dans la page Fichiers.
+Aucun fichier dans ce projet. Ajoute-les dans la Médiathèque.
 Aucun lien en cours. Un lien laisse entrer une ou plusieurs personnes, avec le rôle que tu choisis.
 Aucun lieu
 Aucun projet ouvert
@@ -387,6 +387,7 @@ J'ai mon mot de passe
 Je suis toujours là
 Jetable
 Jeux vidéo
+Journal
 Kilométrage
 L'adresse d'un portefeuille
 L'app
@@ -480,6 +481,7 @@ Mot de passe ou code
 Mot de passe oublié ? Code de secours
 Motif
 Musique
+Médiathèque
 Métadonnées
 Nationalité
 Navigateur
@@ -805,7 +807,7 @@ Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une
 Tu peux garder ta copie pour continuer à part, ou la supprimer. Le détail de ses versions n'existe que dans la copie.
 Tu peux écrire « 15 juin 2021, 14:30 », « 2019 – 2021 », « depuis 2019 » ou « vers 2019 ».
 Tu reprends ta place dans ce projet.
-Tu valides, tu envoies et tu récupères depuis « Historique ». Tes brouillons restent chez toi.
+Tu valides, tu envoies et tu récupères depuis « Journal ». Tes brouillons restent chez toi.
 Type
 Type de carte
 Type de fichier

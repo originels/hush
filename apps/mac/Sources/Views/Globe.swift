@@ -442,10 +442,10 @@ final class GlobePainter {
             g.strokeEllipse(in: CGRect(x: v.centre.x - v.radius, y: v.centre.y - v.radius, width: v.radius * 2, height: v.radius * 2))
         }
 
-        let spots = GlobeSpot.all(places, in: v), ink = grey(0xF5F6F8), blue = grey(0x4C9BFF)
+        let spots = GlobeSpot.all(places, in: v), ink = grey(0x9AA1AC), picked = grey(0xF5F6F8)
         let isOn = { (s: GlobeSpot) in s.places.contains { chosen.contains($0.id) } }
         for s in spots {
-            let color = isOn(s) ? blue : ink, r = s.radius
+            let color = isOn(s) ? picked : ink, r = s.radius
             let circle = { (r: CGFloat) in CGRect(x: s.at.x - r, y: s.at.y - r, width: r * 2, height: r * 2) }
             g.setFillColor(.black)
             g.fillEllipse(in: circle(r + 3))

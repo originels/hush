@@ -151,7 +151,7 @@ struct ManualSwitch: View {
             }
             .pickerStyle(.segmented).labelsHidden()
             Text(verbatim: manual
-                 ? tr("Tu valides, tu envoies et tu récupères depuis « Historique ». Tes brouillons restent chez toi.")
+                 ? tr("Tu valides, tu envoies et tu récupères depuis « Journal ». Tes brouillons restent chez toi.")
                  : tr("Tes changements partent et arrivent tout seuls."))
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
