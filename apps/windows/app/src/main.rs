@@ -251,7 +251,13 @@ fn open_link(url: String) -> Result<(), Fail> {
 /// Asks where, then writes a file out of the vault. False: nowhere.
 #[tauri::command(async)]
 fn export(app: AppHandle, session: State<'_, Session>, inv: Uuid, item: Uuid) -> Result<bool, Fail> {
-    let to = dialog(&app).set_file_name(session.file_name(inv, item)?).blocking_save_file();
+    let name = session.file_name(inv, item)?;
+    let mut d = dialog(&app).set_file_name(&name);
+    // Windows hides the ending of the name: without this one, a file given another name would lose it
+    if let Some(ending) = std::path::Path::new(&name).extension().and_then(|e| e.to_str()) {
+        d = d.add_filter(ending.to_uppercase(), &[ending]);
+    }
+    let to = d.blocking_save_file();
     let Some(to) = to.and_then(|f| f.into_path().ok()?.into_os_string().into_string().ok()) else { return Ok(false) };
     session.export(inv, item, &to).map(|()| true)
 }

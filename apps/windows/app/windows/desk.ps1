@@ -52,6 +52,8 @@ switch ($do) {
     [U.W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60
     [U.W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
   }
+  # typed key by key, a path can lose its colon on Windows 11
+  "paste" { Set-Clipboard -Value $a; [System.Windows.Forms.SendKeys]::SendWait("^v") }
   "keys" { [System.Windows.Forms.SendKeys]::SendWait($a) }
   "front" { $t = New-Object System.Text.StringBuilder 256; [void][U.W]::GetWindowText([U.W]::GetForegroundWindow(), $t, 256); $t.ToString() }
 }

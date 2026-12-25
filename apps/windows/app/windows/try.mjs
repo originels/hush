@@ -203,11 +203,22 @@ await check("a file is exported with the dialog of Windows", async () => {
   const to = join(WORK, "exported.pdf");
   await front(app.pid);
   const done = a.run("return await invoke('export', { inv: current, item: items.find(i => i.file?.name === 'page.pdf').uuid })");
-  done.catch(() => {});
+  let answered = false;
+  done.catch(() => {}).finally(() => { answered = true; });
   await wait(4000);
   screen("4-export");
-  desk("keys", to.replace(/[+^%~(){}[\]]/g, "{$&}") + "{ENTER}");
-  must(await Promise.race([done, wait(20000).then(() => { throw new Error("the dialog did not answer, in front: " + desk("front")); })]), "nothing was exported");
+  try {
+    // another name, without its ending: Hush gives it back
+    desk("paste", to.replace(/\.pdf$/, ""));
+    await wait(500);
+    desk("keys", "{ENTER}");
+    must(await Promise.race([done, wait(20000).then(() => { throw new Error("the dialog did not answer, in front: " + desk("front")); })]), "nothing was exported");
+  } catch (e) {
+    screen("4-export-stuck");
+    // left open, it would keep the window from everything that follows
+    for (let i = 0; i < 3 && !answered; i++) { desk("keys", "{ESC}"); await wait(700); }
+    throw e;
+  }
   must(readFileSync(to).equals(Buffer.from(pdf)), "the file is not the same");
 });
 /** The middle of a button of the frame, in pixels of the screen. */
