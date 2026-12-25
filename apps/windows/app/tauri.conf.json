@@ -30,6 +30,7 @@
         "installMode": "currentUser",
         "displayLanguageSelector": true,
         "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/hooks.nsh",
         "languages": ["English", "French", "Spanish", "German", "PortugueseBR", "Russian", "Turkish", "Arabic", "Farsi", "SimpChinese"]
       }
     }

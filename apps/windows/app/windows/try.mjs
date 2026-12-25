@@ -17,7 +17,9 @@ const powershell = (...args) => execFileSync("powershell", ["-NoProfile", "-Exec
 // only an error that stops it counts: PowerShell also fails when its last command found nothing
 const ps = line => powershell("-Command", `$ErrorActionPreference = 'Stop'; ${line}; exit 0`);
 const desk = (...a) => powershell("-File", join(HERE, "desk.ps1"), ...a.map(String));
-const screen = name => desk("screen", join(OUT, name + ".png"));
+/** These computers may open a terminal by themselves, over everything, to offer Linux. */
+const clear = () => ps("Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*wsl*' } | Stop-Process -Force");
+const screen = name => { clear(); return desk("screen", join(OUT, name + ".png")); };
 
 let failed = 0;
 /** One thing to try. What fails is told, with a picture, and the rest goes on. */
@@ -104,6 +106,7 @@ function inspected(port, folder) {
 
 /** The menu of Windows, or whatever else took the keyboard, is closed, and Hush comes to the front. */
 async function front(pid, ...place) {
+  clear();
   if (/^(Search|Start)/.test(desk("front"))) { desk("keys", "{ESC}"); await wait(800); }
   desk("place", pid, ...place.length ? place : [0, 0, 1024, 720]);
   await wait(800);
@@ -292,14 +295,15 @@ await check("both close by their own button", async () => {
   return `codes ${app.exitCode}, ${other?.exitCode}`;
 });
 await check("the new version took the place of the first", async () => {
+  let seen = false;
   const changed = () => { try { return !readFileSync(exe).equals(first); } catch { return false; } };
-  try { await until(changed, 60, "still the first one"); } catch (e) {
+  try { await until(() => { seen ||= ps("@(Get-Process Hush-Windows* -ErrorAction SilentlyContinue).Count") !== "0"; return changed(); }, 60, "still the first one"); } catch (e) {
     // why not: what runs, what was kept, and whether the same installer does it when asked by hand
     const kept = join(process.env.LOCALAPPDATA, "io.github.originels.hush", "update", "9.0.0", "Hush-Windows.exe");
     const runs = ps("(Get-Process Hush*, msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + ' ' + $_.Id }) -join ', '");
     let hand = "not kept";
     if (existsSync(kept)) try { execFileSync(kept, ["/S", "/UPDATE"], { timeout: 120000 }); hand = changed() ? "it works" : "nothing changes"; } catch (x) { hand = String(x.message).slice(0, 200); }
-    throw new Error(`${e.message} · running: ${runs || "nothing"} · by hand: ${hand}`);
+    throw new Error(`${e.message} · running: ${runs || "nothing"} · the installer was ${seen ? "" : "not "}seen · by hand: ${hand}`);
   }
   await wait(3000);
   must(ps("@(Get-Process Hush -ErrorAction SilentlyContinue).Count") === "0", "Hush started again, though nobody asked");
