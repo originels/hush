@@ -1207,5 +1207,40 @@
   "Relancer": "إعادة التشغيل",
   "Téléchargement de Hush %@ : %lld %%": "جارٍ تنزيل Hush %@: %lld%%",
   "Vérifier": "تحقّق",
-  "À jour": "محدَّث"
+  "À jour": "محدَّث",
+  "%lld lieux": {
+    "zero": "%lld أماكن",
+    "one": "%lld مكان",
+    "two": "%lld مكانان",
+    "few": "%lld أماكن",
+    "many": "%lld مكانًا",
+    "other": "%lld مكان"
+  },
+  "%lld lieux à préciser": {
+    "zero": "%lld أماكن تحتاج إلى توضيح",
+    "one": "%lld مكان يحتاج إلى توضيح",
+    "two": "%lld مكانان يحتاجان إلى توضيح",
+    "few": "%lld أماكن تحتاج إلى توضيح",
+    "many": "%lld مكانًا يحتاج إلى توضيح",
+    "other": "%lld مكان يحتاج إلى توضيح"
+  },
+  "%lld pays": {
+    "zero": "%lld بلدان",
+    "one": "%lld بلد",
+    "two": "%lld بلدان",
+    "few": "%lld بلدان",
+    "many": "%lld بلدًا",
+    "other": "%lld بلد"
+  },
+  "Ajouter un lieu": "إضافة مكان",
+  "Aucun lieu": "لا توجد أماكن",
+  "Choisis la carte à placer": "اختر البطاقة لتحديد مكانها",
+  "Choisis une carte, puis écris sa ville": "اختر بطاقة ثم اكتب مدينتها",
+  "Le pays est connu, pas la ville": "البلد معروف، لكن المدينة غير معروفة",
+  "Lieux": "الأماكن",
+  "Revenir au globe": "العودة إلى الكرة الأرضية",
+  "Voir sur le graphe": "عرض على المخطط",
+  "pas compris": "غير مفهوم",
+  "plusieurs villes ont ce nom": "عدة مدن تحمل هذا الاسم",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "اكتب مدينة أو بلدًا أو إحداثيات في تفاصيل بطاقة: ستأخذ مكانها هنا تلقائيًا."
 }

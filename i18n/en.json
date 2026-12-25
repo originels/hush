@@ -1097,5 +1097,28 @@
   "Relancer": "Relaunch",
   "Téléchargement de Hush %@ : %lld %%": "Downloading Hush %@: %lld%%",
   "Vérifier": "Check",
-  "À jour": "Up to date"
+  "À jour": "Up to date",
+  "%lld lieux": {
+    "one": "%lld place",
+    "other": "%lld places"
+  },
+  "%lld lieux à préciser": {
+    "one": "%lld place to clarify",
+    "other": "%lld places to clarify"
+  },
+  "%lld pays": {
+    "one": "%lld country",
+    "other": "%lld countries"
+  },
+  "Ajouter un lieu": "Add a place",
+  "Aucun lieu": "No places",
+  "Choisis la carte à placer": "Choose the card to place",
+  "Choisis une carte, puis écris sa ville": "Choose a card, then write its city",
+  "Le pays est connu, pas la ville": "The country is known, not the city",
+  "Lieux": "Places",
+  "Revenir au globe": "Back to the globe",
+  "Voir sur le graphe": "See on the graph",
+  "pas compris": "not understood",
+  "plusieurs villes ont ce nom": "several cities have this name",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Write a city, a country or coordinates in the details of a card: it takes its place here by itself."
 }

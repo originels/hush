@@ -1097,5 +1097,28 @@
   "Relancer": "Yeniden başlat",
   "Téléchargement de Hush %@ : %lld %%": "Hush %@ indiriliyor: %%%lld",
   "Vérifier": "Denetle",
-  "À jour": "Güncel"
+  "À jour": "Güncel",
+  "%lld lieux": {
+    "one": "%lld yer",
+    "other": "%lld yer"
+  },
+  "%lld lieux à préciser": {
+    "one": "Netleştirilecek %lld yer",
+    "other": "Netleştirilecek %lld yer"
+  },
+  "%lld pays": {
+    "one": "%lld ülke",
+    "other": "%lld ülke"
+  },
+  "Ajouter un lieu": "Yer ekle",
+  "Aucun lieu": "Yer yok",
+  "Choisis la carte à placer": "Yerleştirilecek kartı seç",
+  "Choisis une carte, puis écris sa ville": "Bir kart seç, sonra şehrini yaz",
+  "Le pays est connu, pas la ville": "Ülke biliniyor, şehir bilinmiyor",
+  "Lieux": "Yerler",
+  "Revenir au globe": "Küreye dön",
+  "Voir sur le graphe": "Grafikte gör",
+  "pas compris": "anlaşılamadı",
+  "plusieurs villes ont ce nom": "birden fazla şehrin adı bu",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Bir kartın ayrıntılarına şehir, ülke ya da koordinat yaz: burada kendiliğinden yerini alır."
 }

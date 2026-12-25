@@ -20,6 +20,7 @@ use crate::model::*;
 use crate::shamir;
 use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 
+mod atlas;
 mod account;
 mod backup;
 mod card;
@@ -28,6 +29,7 @@ mod copy;
 mod forward;
 mod gov;
 mod manual;
+mod places;
 mod same;
 mod share;
 mod sign;
@@ -38,6 +40,8 @@ pub use gov::{decision_id, replay, Claim, DecisionInfo, Gov, MemberInfo, Members
 pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_with_password, Ask, LinkInfo, LinkOptions, SyncInfo};
 pub use manual::{Incoming, ManualStatus, Stage};
 pub use copy::CopyInfo;
+pub use atlas::{atlas, cities_in, Atlas, CityName, CountryName};
+pub use places::{Choice, Precision, Spot};
 pub use same::{Looked, Same};
 pub use timeline::{Moment, Reading};
 pub use share::{normalize_code, Offer, OfferedCopy, Outcome, Pick, Received};

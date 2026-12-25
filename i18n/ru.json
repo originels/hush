@@ -1155,5 +1155,34 @@
   "Relancer": "Перезапустить",
   "Téléchargement de Hush %@ : %lld %%": "Загрузка Hush %@: %lld %%",
   "Vérifier": "Проверить",
-  "À jour": "Последняя версия"
+  "À jour": "Последняя версия",
+  "%lld lieux": {
+    "one": "%lld место",
+    "few": "%lld места",
+    "many": "%lld мест",
+    "other": "%lld места"
+  },
+  "%lld lieux à préciser": {
+    "one": "%lld место нужно уточнить",
+    "few": "%lld места нужно уточнить",
+    "many": "%lld мест нужно уточнить",
+    "other": "%lld места нужно уточнить"
+  },
+  "%lld pays": {
+    "one": "%lld страна",
+    "few": "%lld страны",
+    "many": "%lld стран",
+    "other": "%lld страны"
+  },
+  "Ajouter un lieu": "Добавить место",
+  "Aucun lieu": "Нет мест",
+  "Choisis la carte à placer": "Выберите карточку для места",
+  "Choisis une carte, puis écris sa ville": "Выберите карточку и напишите её город",
+  "Le pays est connu, pas la ville": "Известна страна, но не город",
+  "Lieux": "Места",
+  "Revenir au globe": "Вернуться к глобусу",
+  "Voir sur le graphe": "Показать на графе",
+  "pas compris": "не распознано",
+  "plusieurs villes ont ce nom": "так называются несколько городов",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Напишите город, страну или координаты в деталях карточки: она появится здесь сама."
 }

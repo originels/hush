@@ -94,5 +94,17 @@
   "%lld dates n'ont pas été comprises": {
     "one": "%lld date n'a pas été comprise",
     "other": "%lld dates n'ont pas été comprises"
+  },
+  "%lld lieux": {
+    "one": "%lld lieu",
+    "other": "%lld lieux"
+  },
+  "%lld lieux à préciser": {
+    "one": "%lld lieu à préciser",
+    "other": "%lld lieux à préciser"
+  },
+  "%lld pays": {
+    "one": "%lld pays",
+    "other": "%lld pays"
   }
 }

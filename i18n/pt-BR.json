@@ -1097,5 +1097,28 @@
   "Relancer": "Reabrir",
   "Téléchargement de Hush %@ : %lld %%": "Baixando o Hush %@: %lld%%",
   "Vérifier": "Verificar",
-  "À jour": "Atualizado"
+  "À jour": "Atualizado",
+  "%lld lieux": {
+    "one": "%lld local",
+    "other": "%lld locais"
+  },
+  "%lld lieux à préciser": {
+    "one": "%lld local a esclarecer",
+    "other": "%lld locais a esclarecer"
+  },
+  "%lld pays": {
+    "one": "%lld país",
+    "other": "%lld países"
+  },
+  "Ajouter un lieu": "Adicionar um local",
+  "Aucun lieu": "Nenhum local",
+  "Choisis la carte à placer": "Escolha o cartão para posicionar",
+  "Choisis une carte, puis écris sa ville": "Escolha um cartão e escreva a cidade",
+  "Le pays est connu, pas la ville": "O país é conhecido, a cidade não",
+  "Lieux": "Locais",
+  "Revenir au globe": "Voltar ao globo",
+  "Voir sur le graphe": "Ver no grafo",
+  "pas compris": "não entendido",
+  "plusieurs villes ont ce nom": "várias cidades têm este nome",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Escreva uma cidade, um país ou coordenadas nos detalhes de um cartão: ele aparece aqui sozinho."
 }

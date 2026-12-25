@@ -105,6 +105,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.'''
 
 
+# What GeoNames asks for: its name, its licence, and that it was changed.
+PLACES = '''Data of the places Hush knows (countries, regions and cities): GeoNames, https://www.geonames.org, under the
+Creative Commons Attribution 4.0 licence, https://creativecommons.org/licenses/by/4.0/. Hush keeps a part of it, in
+another form (scripts/places.py). Where the names of the countries are written: Natural Earth,
+https://www.naturalearthdata.com, public domain.'''
+
+
 def write(out, folder, crates, target):
     packages = shipped(folder, crates, target)
     by_text, silent, listed = {}, [], []
@@ -129,6 +136,7 @@ def write(out, folder, crates, target):
     if "windows" in target:
         parts.append(WEBVIEW2)
     parts.append(LOGOS)
+    parts.append(PLACES)
     for text, users in sorted(by_text.items(), key=lambda x: (-len(x[1]), x[1])):
         parts.append("Licence of: " + ", ".join(users) + "\n\n" + text)
     with open(os.path.join(out, "THIRD_PARTY_LICENSES.txt"), "w", encoding="utf-8") as f:

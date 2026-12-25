@@ -1103,5 +1103,28 @@
   "Relancer": "Neu starten",
   "Téléchargement de Hush %@ : %lld %%": "Hush %@ wird geladen: %lld %%",
   "Vérifier": "Prüfen",
-  "À jour": "Aktuell"
+  "À jour": "Aktuell",
+  "%lld lieux": {
+    "one": "%lld Ort",
+    "other": "%lld Orte"
+  },
+  "%lld lieux à préciser": {
+    "one": "%lld Ort zu klären",
+    "other": "%lld Orte zu klären"
+  },
+  "%lld pays": {
+    "one": "%lld Land",
+    "other": "%lld Länder"
+  },
+  "Ajouter un lieu": "Ort hinzufügen",
+  "Aucun lieu": "Keine Orte",
+  "Choisis la carte à placer": "Karte zum Platzieren wählen",
+  "Choisis une carte, puis écris sa ville": "Wähle eine Karte und schreib ihre Stadt",
+  "Le pays est connu, pas la ville": "Das Land ist bekannt, die Stadt nicht",
+  "Lieux": "Orte",
+  "Revenir au globe": "Zurück zum Globus",
+  "Voir sur le graphe": "Im Graphen ansehen",
+  "pas compris": "nicht verstanden",
+  "plusieurs villes ont ce nom": "mehrere Städte heißen so",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Schreib eine Stadt, ein Land oder Koordinaten in die Details einer Karte: Sie ordnet sich hier von selbst ein."
 }

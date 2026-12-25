@@ -7,6 +7,7 @@ enum Page: Hashable {
     case investigation(UUID)
     case files
     case timeline
+    case places
 }
 
 /// The open vault and what the window shows. Every write goes through the core and is saved at once.
@@ -93,7 +94,7 @@ final class VaultStore: ObservableObject {
         switch page {
         case .home: nil
         case .investigation(let u): u
-        case .files, .timeline: current?.tree.uuid
+        case .files, .timeline, .places: current?.tree.uuid
         }
     }
 
@@ -431,6 +432,25 @@ final class VaultStore: ObservableObject {
             self.error = error.localizedDescription
             return []
         }
+    }
+
+    /// Where the cards of the project are, then what was not understood.
+    func places() async -> [CardPlace] {
+        guard let h = handle, let inv = currentInvestigation else { return [] }
+        do {
+            return try await h.getInBackground("places", ["inv": inv, "lang": appLocale.identifier])
+        } catch is CancellationError {
+            return []
+        } catch {
+            self.error = error.localizedDescription
+            return []
+        }
+    }
+
+    /// What is drawn under them, and the names of the cities in sight. Both come with the app.
+    func atlas() async -> Atlas? { try? await handle?.getInBackground("atlas", ["lang": appLocale.identifier]) }
+    func cities(in sight: [String: [Double]]) async -> [CityName] {
+        (try? await handle?.getInBackground("cities_in", ["lang": appLocale.identifier, "lat": sight["lat"], "lon": sight["lon"], "most": 140])) ?? []
     }
 
     /// Goes to a card found elsewhere: its project first, then its place on the graph.

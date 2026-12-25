@@ -1097,5 +1097,28 @@
   "Relancer": "راه‌اندازی دوباره",
   "Téléchargement de Hush %@ : %lld %%": "در حال بارگیری Hush %@: %lld%%",
   "Vérifier": "بررسی",
-  "À jour": "به‌روز است"
+  "À jour": "به‌روز است",
+  "%lld lieux": {
+    "one": "%lld مکان",
+    "other": "%lld مکان"
+  },
+  "%lld lieux à préciser": {
+    "one": "%lld مکان نیاز به توضیح دارد",
+    "other": "%lld مکان نیاز به توضیح دارد"
+  },
+  "%lld pays": {
+    "one": "%lld کشور",
+    "other": "%lld کشور"
+  },
+  "Ajouter un lieu": "افزودن مکان",
+  "Aucun lieu": "هیچ مکانی نیست",
+  "Choisis la carte à placer": "کارتی را برای مکان انتخاب کن",
+  "Choisis une carte, puis écris sa ville": "کارتی را انتخاب کن، بعد شهرش را بنویس",
+  "Le pays est connu, pas la ville": "کشور معلوم است، شهر نه",
+  "Lieux": "مکان‌ها",
+  "Revenir au globe": "بازگشت به کره",
+  "Voir sur le graphe": "دیدن روی گراف",
+  "pas compris": "فهمیده نشد",
+  "plusieurs villes ont ce nom": "چند شهر این نام را دارند",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "در جزئیات یک کارت شهر، کشور یا مختصات بنویس: خودش اینجا جا می‌گیرد."
 }

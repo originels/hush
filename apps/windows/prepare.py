@@ -94,7 +94,7 @@ lost = sorted(s for s in named if re.sub(r"\.fill$", "", s) not in drawn and not
 assert not lost, f"no drawing in ui/icons.js for: {lost}"
 
 # the texts these screens use, and the names of the types and details
-ui = "".join(read(HERE, "ui", f) for f in ("app.js", "edit.js", "files.js", "frame.js", "graph.js", "draw.js", "history.js", "members.js", "sync.js", "projects.js", "receive.js", "side.js", "timeline.js", "settings.js", "update.js", "welcome.js", "index.html"))
+ui = "".join(read(HERE, "ui", f) for f in ("app.js", "edit.js", "files.js", "frame.js", "graph.js", "draw.js", "history.js", "members.js", "sync.js", "projects.js", "receive.js", "side.js", "timeline.js", "places.js", "settings.js", "update.js", "welcome.js", "index.html"))
 used = set(re.findall(r'tr\("((?:[^"\\]|\\.)+)"', ui)) | set(re.findall(r'data-tr="([^"]+)"', ui))
 used |= {label for label, _ in groups} | {t for pair in about.values() for t in pair}
 used |= set(data["types"]) | set(data["fields"]) | set(re.findall(r'label: tr\("([^"]+)"\)', read(design, "EntityTypes.swift")))

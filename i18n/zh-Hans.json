@@ -1073,5 +1073,25 @@
   "Relancer": "重新启动",
   "Téléchargement de Hush %@ : %lld %%": "正在下载 Hush %@：%lld%%",
   "Vérifier": "检查",
-  "À jour": "已是最新"
+  "À jour": "已是最新",
+  "%lld lieux": {
+    "other": "%lld 个地点"
+  },
+  "%lld lieux à préciser": {
+    "other": "%lld 个地点待明确"
+  },
+  "%lld pays": {
+    "other": "%lld 个国家"
+  },
+  "Ajouter un lieu": "添加地点",
+  "Aucun lieu": "没有地点",
+  "Choisis la carte à placer": "选择要定位的卡片",
+  "Choisis une carte, puis écris sa ville": "选择一张卡片，然后写下它的城市",
+  "Le pays est connu, pas la ville": "已知国家，未知城市",
+  "Lieux": "地点",
+  "Revenir au globe": "返回地球仪",
+  "Voir sur le graphe": "在关系图中查看",
+  "pas compris": "无法识别",
+  "plusieurs villes ont ce nom": "有多个城市同名",
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "在卡片的详细信息中写下城市、国家或坐标：它会自动出现在这里。"
 }

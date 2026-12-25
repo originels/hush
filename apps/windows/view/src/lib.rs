@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use copies::Copies;
 use hush_core::strength::{estimate, Strength};
 use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, Field, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
-pub use hush_core::{Device, KdfParams, LinkOptions, Looked, Pick, Reading};
+pub use hush_core::{atlas, cities_in, Device, KdfParams, LinkOptions, Looked, Pick, Reading};
 pub use members::{Decision, Manual};
 pub use net::Tor;
 pub use hush_update as update;
@@ -406,6 +406,11 @@ impl Session {
     /// The dates of a project, the oldest first, then those that were not understood.
     pub fn timeline(&self, inv: Uuid, how: Reading) -> R<Value> {
         self.with(|v| Ok(json!(v.timeline(inv, how)?)))
+    }
+
+    /// Where the cards of a project are, then the details that were not understood.
+    pub fn places(&self, inv: Uuid, lang: &str) -> R<Value> {
+        self.with(|v| Ok(json!(v.places(inv, lang)?)))
     }
 
     /// Every version, the newest first, each with the four characters of the key that signed it.

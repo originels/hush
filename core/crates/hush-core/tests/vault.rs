@@ -485,3 +485,22 @@ fn the_dates_of_a_project_are_put_in_order() {
     v.update_item(p, photo, |i| i.fields = vec![Field::new("Date", "3 novembre 2024")]).unwrap();
     assert_eq!(of(&mut v)[1], line(photo, "Date", Some(2024), Some(11), Some(3), false));
 }
+
+/// The places of a project are those of its cards; nothing of them is kept in the vault.
+#[test]
+fn the_places_of_a_project_are_read_in_its_cards() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut v = new_vault(&dir.path().join("p.hush"), true);
+    let p = v.create_investigation("Alpha").unwrap();
+    let mut card = NewItem::entity("personne", "Renard");
+    card.fields = vec![Field::new("Ville", "Lisbonne"), Field::new("Pays", "Portugal"), Field::new("Lieu de naissance", "chez Paul")];
+    let renard = v.add_item(p, card).unwrap();
+    let before = v.history(p).unwrap().len();
+    let seen = v.places(p, "de").unwrap();
+    assert_eq!(seen.len(), 2);
+    assert_eq!((seen[0].item, seen[0].city.as_deref(), seen[0].country.as_deref()), (renard, Some("Lissabon"), Some("PT")));
+    assert_eq!((seen[1].field.as_deref(), seen[1].precision), (Some("Lieu de naissance"), None));
+    assert_eq!(v.history(p).unwrap().len(), before);
+    v.delete_item(p, renard).unwrap();
+    assert!(v.places(p, "de").unwrap().is_empty());
+}

@@ -25,10 +25,13 @@
 %lld jours
 %lld liens
 %lld liens terminés
+%lld lieux
+%lld lieux à préciser
 %lld membres
 %lld minutes
 %lld modifiés
 %lld pages
+%lld pays
 %lld personnes
 %lld projets.
 %lld sur %lld
@@ -65,6 +68,7 @@ Ajouter au rapport
 Ajouter des fichiers
 Ajouter l'entité
 Ajouter quand même
+Ajouter un lieu
 Ajouter un projet
 Ajouter une date
 Ajouter à mon coffre
@@ -89,6 +93,7 @@ Aucun changement depuis ta dernière validation.
 Aucun fichier
 Aucun fichier dans ce projet. Ajoute-les dans la page Fichiers.
 Aucun lien en cours. Un lien laisse entrer une ou plusieurs personnes, avec le rôle que tu choisis.
+Aucun lieu
 Aucun projet ouvert
 Aucun projet pour l'instant
 Aucun successeur désigné.
@@ -167,8 +172,10 @@ Choisir une photo
 Choisis ce que tu sais. Ce qui reste vide est ignoré.
 Choisis des fichiers ou des dossiers, ou glisse-les sur la page
 Choisis la carte à dater
+Choisis la carte à placer
 Choisis un projet
 Choisis une carte, puis écris sa date
+Choisis une carte, puis écris sa ville
 Choisis une sauvegarde ou un partage (fichier .hush).
 Cible
 Clic : sélectionner la flèche · double-clic : la modifier
@@ -393,6 +400,7 @@ Le coffre ouvert sera enregistré et verrouillé.
 Le hash d'un fichier ou d'un mot de passe
 Le même dans tous tes coffres, gardé sur ce Mac.
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
+Le pays est connu, pas la ville
 Le projet dans un fichier, avec ta place dedans.
 Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
 Le projet redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
@@ -414,6 +422,7 @@ Liens de « %@ »
 Liens, dessins ou placement
 Lieu
 Lieu de naissance
+Lieux
 Lire la vidéo
 Lit et reçoit les changements, n'écrit rien.
 Logiciel
@@ -629,6 +638,7 @@ Retirer un lien
 Retour
 Retour à la version %@
 Revenir
+Revenir au globe
 Revenir à 100 %
 Revenir à cette version
 Revenir à cette version ?
@@ -835,6 +845,7 @@ Violet
 Visible par les membres
 Voir la carte
 Voir son historique
+Voir sur le graphe
 Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.
 Vérifier
@@ -953,6 +964,7 @@ on ne devient pas propriétaire par un lien
 organisation
 oui
 par « %@ » · %@
+pas compris
 pas d'identité
 pas de Wi‑Fi
 pas de compte sur cet appareil
@@ -962,6 +974,7 @@ photo illisible
 photo trop lourde
 pièce d'identité
 plus de place
+plusieurs villes ont ce nom
 point de rendez-vous
 possède
 pseudo
@@ -1016,6 +1029,7 @@ véhicule
 École
 Écrire un texte
 Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.
+Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.
 Écrit, fait des points de sauvegarde, tranche les conflits.
 Écrite avant que Hush signe les versions.
 Étendre aux voisins

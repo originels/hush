@@ -2658,7 +2658,7 @@ private struct GraphBar: ViewModifier {
     }
 }
 
-private struct GraphBarButton: View {
+struct GraphBarButton: View {
     let symbol: String
     let help: String
     var on = false

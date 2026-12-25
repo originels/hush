@@ -36,7 +36,7 @@ struct CardDate: Decodable, Hashable, Sendable {
     }
 }
 
-private enum DateFilter: CaseIterable {
+enum DateFilter: CaseIterable {
     case all, accounts, people, files
 
     var title: String {
@@ -158,7 +158,7 @@ struct TimelinePage: View {
     }
 }
 
-private struct FilterPill: View {
+struct FilterPill: View {
     let title: String
     let on: Bool
     let action: () -> Void
