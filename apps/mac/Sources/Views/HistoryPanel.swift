@@ -38,6 +38,7 @@ struct HistoryPanel: View {
             }
             .id(manual != nil && tab == .changes)
         }
+        .scrollIndicators(.never)
         .modifier(PanelFrame(width: Self.width, close: close))
     }
 }
