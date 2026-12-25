@@ -8,6 +8,7 @@ fn street(n: u32) -> Piece {
     Piece {
         lines: vec![line(Kind::Water, "", &[(-80, 0), (4176, 0), (9, 4176)]), line(Kind::Minor, &format!("Rua {n}"), &[(100, 100), (1100, 110), (2100, 100), (2100, 900)])],
         places: vec![Place { kind: Kind::Village, name: "Alfama".into(), x: 12, y: 4000 }],
+        ..Piece::default()
     }
 }
 
@@ -50,7 +51,7 @@ fn fake(file: Vec<u8>) -> Fake {
                 let _ = write!(s, "HTTP/1.1 {head}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b.len()).and_then(|()| s.write_all(b));
             };
             match (path, range) {
-                ("/zones/zones.json", _) => say("200 OK", zones),
+                ("/zones/zones.json" | "/zones/buildings.json", _) => say("200 OK", zones),
                 ("/pt-1/15-12.streets", _) => {
                     over.store(false, Ordering::SeqCst);
                     say("302 Found\r\nLocation: /signed", b"")
@@ -88,15 +89,15 @@ fn a_name_is_on_the_straight_part_of_its_street() {
     assert_eq!(l.len(), 1);
     assert_eq!((l[0].x, l[0].y, l[0].angle, l[0].long), (1100.0, 100.0, 0.0, 2000.0));
     // read from left to right, whichever way the street goes
-    let back = |points: Vec<(i32, i32)>| Piece { lines: vec![Line { kind: Kind::Major, name: "A".into(), points }], places: vec![] }.labels()[0].angle;
+    let back = |points: Vec<(i32, i32)>| Piece { lines: vec![Line { kind: Kind::Major, name: "A".into(), points }], ..Piece::default() }.labels()[0].angle;
     assert_eq!(back(vec![(1000, 1000), (0, 0)]), back(vec![(0, 0), (1000, 1000)]));
     // the next piece writes it
-    assert!(Piece { lines: vec![Line { kind: Kind::Major, name: "A".into(), points: vec![(4000, 5), (4300, 5)] }], places: vec![] }.labels().is_empty());
+    assert!(Piece { lines: vec![Line { kind: Kind::Major, name: "A".into(), points: vec![(4000, 5), (4300, 5)] }], ..Piece::default() }.labels().is_empty());
 }
 
 #[test]
 fn only_what_is_in_sight_is_asked_for() {
-    let f = fake(bind((121, 98), |z, x, y| (z < 14 || x % 2 == 0).then(|| street(z * 1000 + x + y))));
+    let f = fake(bind((121, 98), &LEVELS, |z, x, y| (z < 14 || x % 2 == 0).then(|| street(z * 1000 + x + y))));
     let s = Streets::new(&f.from);
     assert_eq!(f.asked.load(Ordering::SeqCst), 0);
     assert_eq!(s.covered(), Ok(vec![(121, 98)]));
@@ -123,10 +124,10 @@ fn only_what_is_in_sight_is_asked_for() {
 
 #[test]
 fn a_file_that_was_replaced_is_read_again() {
-    let f = fake(bind((121, 98), |z, x, y| Some(street(z * 1000 + x + y))));
+    let f = fake(bind((121, 98), &LEVELS, |z, x, y| Some(street(z * 1000 + x + y))));
     let s = Streets::new(&f.from);
     assert_eq!(s.row(8, 98, 121, 121).unwrap(), vec![Some(street(8219))]);
-    *f.file.lock().unwrap() = bind((121, 98), |z, x, y| (z > 8).then(|| street(z * 999 + x + y)));
+    *f.file.lock().unwrap() = bind((121, 98), &LEVELS, |z, x, y| (z > 8).then(|| street(z * 999 + x + y)));
     let (x, y) = (121 << 6, 98 << 6);
     assert_eq!(s.row(14, y + 9, x + 9, x + 9).unwrap(), vec![Some(street(14 * 999 + x + y + 18))]);
 }
@@ -139,6 +140,17 @@ fn without_a_connection_there_are_no_streets() {
     // a file that is not one of ours
     let f = fake(b"something else, long enough".to_vec());
     assert_eq!(Streets::new(&f.from).row(8, 98, 121, 121), Err(Fault::Unreadable));
+}
+
+#[test]
+fn buildings_have_files_of_their_own() {
+    let house = |n: u32| Piece { buildings: vec![Building { height: 12, base: 3, rings: vec![vec![(0, 0), (90, 0), (90, n as i32), (0, 80)], vec![(20, 20), (20, 40), (40, 40)]] }], ..Piece::default() };
+    assert_eq!(Piece::unpack(&house(7).pack()), Some(house(7)));
+    assert_eq!(serde_json::to_string(&house(80)).unwrap(), r#"{"lines":[],"labels":[],"places":[],"buildings":[[12,3,[[0,0,90,0,0,80,-90,0],[20,20,0,20,20,0]]]]}"#);
+    let f = fake(bind((121, 98), &BUILT, |_, x, y| Some(house(x + y))));
+    let (x, y) = (121 << 6, 98 << 6);
+    assert_eq!(Streets::buildings(&f.from).row(14, y + 2, x + 63, x + 64), Ok(vec![Some(house(x + y + 65)), None]));
+    assert_eq!(Streets::buildings(&f.from).row(12, y >> 2, x >> 2, x >> 2), Err(Fault::Unreadable));
 }
 
 /// Asks GitHub: cargo test -p hush-streets -- --ignored --nocapture. `AT`: « 35.8989,14.5146 38.71,-9.14 ».

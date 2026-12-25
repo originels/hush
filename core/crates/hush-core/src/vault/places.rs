@@ -32,6 +32,23 @@ pub struct Choice {
     pub lon: f64,
 }
 
+/// What keeps a detail from saying where it is, or from saying it better.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trouble {
+    /// The point is the one of the city: Hush does not know where the street is.
+    Street,
+    /// A street, or a name, without a city.
+    CityMissing,
+    CityUnknown,
+    /// There is such a city, but not in the country that is written.
+    CityElsewhere,
+    CityMany,
+    CountryUnknown,
+    CountryMany,
+    Coordinates,
+}
+
 /// A place of a card. Without a precision, it was not understood, or could be one of `choices`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Spot {
@@ -49,6 +66,14 @@ pub struct Spot {
     pub country_name: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<Choice>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trouble: Option<Trouble>,
+    /// The words it comes from, as they were written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+    /// With a street to look for: how far from the middle of the city it may be, in km. A guess, from how many live there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub around: Option<f64>,
 }
 
 /// The columns of names in places.bin, after the usual one.
@@ -172,7 +197,7 @@ fn cities(wanted: &HashSet<String>) -> HashMap<String, Vec<City>> {
 }
 
 /// A name as it is compared: in lower case, without accents nor signs, one space between two words.
-fn fold(name: &str) -> String {
+pub fn fold(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for c in name.chars().flat_map(char::to_lowercase) {
         let c = match c {
@@ -473,6 +498,102 @@ fn read_city(text: &Text, country: Option<&Named>, known: &HashMap<String, Vec<C
     best.1
 }
 
+/// The two halves a name could be made of, in every way.
+fn halves(name: &str) -> impl Iterator<Item = (&str, &str)> {
+    name.match_indices(' ').map(|(n, _)| (&name[..n], &name[n + 1..])).filter(|(a, b)| a.chars().count() > 2 && b.chars().count() > 2)
+}
+
+/// Two towns that are one now, « Évry-Courcouronnes », which the list may still have apart: the larger of the two, how many
+/// live in both, and the name as it was written. They have to be next to each other: this is not a guess.
+fn merged(e: &Entry, country: Option<&Named>, known: &HashMap<String, Vec<City>>) -> Option<(City, u32, String)> {
+    let lands: Vec<Named> = e.text.parts.iter().map(|(p, _)| named(p)).chain(country.cloned()).filter(|n| !n.is_empty()).collect();
+    let near = |a: &City, b: &City| {
+        let (up, side) = (a.lat - b.lat, (a.lon - b.lon) * a.lat.to_radians().cos());
+        a.country == b.country && (0.001..0.1).contains(&up.hypot(side))
+    };
+    pieces(&e.value).into_iter().rev().filter(|p| !street_like(p, false)).find_map(|p| {
+        let name = fold(bare(p));
+        let mut pairs = halves(&name).flat_map(|(a, b)| known.get(a).into_iter().flatten().flat_map(move |a| known.get(b).into_iter().flatten().map(move |b| (a, b))));
+        let (a, b) = pairs.find(|(a, b)| near(a, b) && lands.iter().all(|n| n.holds(a)))?;
+        Some((if a.people >= b.people { *a } else { *b }, a.people + b.people, bare(p).to_string()))
+    })
+}
+
+// ── What is wrong ──
+
+/// What the streets are called, in the languages of Hush. Those of German and of Chinese are the end of a word.
+const STREETS: [&str; 49] = [
+    "rue", "avenue", "av", "ave", "boulevard", "bd", "blvd", "place", "quai", "chemin", "impasse", "allee", "route", "cours", "square", "passage", "street", "road", "rd", "lane",
+    "drive", "way", "court", "loop", "calle", "avenida", "plaza", "paseo", "carrer", "rua", "travessa", "praca", "largo", "via", "viale", "piazza", "platz", "weg", "allee", "ulitsa", "улица", "ул",
+    "проспект", "переулок", "شارع", "طریق", "خیابان", "کوچه", "sokak",
+];
+const STREET_ENDS: [&str; 9] = ["strasse", "str", "gasse", "caddesi", "sokagi", "路", "街", "巷", "号"];
+
+fn street_like(piece: &str, first: bool) -> bool {
+    // the number of a house is short; a longer one is the code of a town
+    let house = piece.split_whitespace().any(|w| w.starts_with(|c: char| c.is_numeric()) && w.chars().filter(|c| c.is_numeric()).count() <= if first { 4 } else { 3 });
+    house || fold(piece).split(' ').any(|w| STREETS.contains(&w) || STREET_ENDS.iter().any(|e| w.ends_with(e)))
+}
+
+/// What is written, a street apart from the town after it, without the countries and the regions.
+fn pieces(value: &str) -> Vec<&str> {
+    let mut all = vec![];
+    for p in value.split([',', ';', '\n', '،', '，', '、', '·', '|', '(', ')']).map(str::trim).filter(|p| !p.is_empty()) {
+        // « 12 rue X 69001 Lyon »: the code of a town is between the two
+        let code = p.split_whitespace().filter(|w| w.len() >= 4 && w.chars().all(|c| c.is_ascii_digit() || c == '-')).last().map(|w| w.as_ptr() as usize - p.as_ptr() as usize);
+        match code {
+            Some(at) if at > 0 && p[at..].contains(char::is_whitespace) => all.extend([p[..at].trim(), p[at..].trim()]),
+            _ => all.push(p),
+        }
+    }
+    all.retain(|p| named(p).is_empty() && p.chars().any(char::is_alphabetic));
+    all
+}
+
+/// The name in a piece, without the code before or after it.
+fn bare(piece: &str) -> &str {
+    let number = |w: &str| w.chars().any(char::is_numeric);
+    let mut p = piece.trim();
+    while let Some((w, rest)) = p.split_once(char::is_whitespace).filter(|(w, _)| number(w)) {
+        let _ = w;
+        p = rest.trim_start();
+    }
+    while let Some((rest, _)) = p.rsplit_once(char::is_whitespace).filter(|(_, w)| number(w)) {
+        p = rest.trim_end();
+    }
+    p
+}
+
+/// Whether a piece is the name of a city Hush has, wherever it is.
+fn is_city(piece: &str, known: &HashMap<String, Vec<City>>) -> bool {
+    cut(piece).ways.iter().any(|w| known.contains_key(&w.name))
+}
+
+/// Why no city was read in a detail, and the words it comes from.
+fn trouble(e: &Entry, many: bool, known: &HashMap<String, Vec<City>>) -> (Trouble, Option<String>) {
+    let all = pieces(&e.value);
+    let said = |p: &str| Some(bare(p).to_string());
+    if let Some(p) = all.iter().rev().find(|p| is_city(p, known)) {
+        return (if many { Trouble::CityMany } else { Trouble::CityElsewhere }, said(p));
+    }
+    if many {
+        return (Trouble::CityMany, None);
+    }
+    // the title of a card is seldom the name of a city
+    match all.iter().enumerate().rev().find(|(n, p)| !street_like(p, *n == 0 && all.len() > 1)) {
+        Some((_, p)) if e.kind != Kind::Title => (Trouble::CityUnknown, said(p)),
+        _ => (Trouble::CityMissing, None),
+    }
+}
+
+/// The street of a group whose city is known.
+fn street(group: &[Entry], known: &HashMap<String, Vec<City>>) -> Option<String> {
+    group.iter().filter(|e| matches!(e.kind, Kind::Address | Kind::Place)).find_map(|e| {
+        let all = pieces(&e.value);
+        all.iter().enumerate().find(|(n, p)| !is_city(p, known) && street_like(p, *n == 0)).map(|(_, p)| p.to_string())
+    })
+}
+
 // ── The cards ──
 
 /// What a detail says of a place, the most precise first.
@@ -549,7 +670,7 @@ fn groups(i: &Item) -> Vec<Vec<Entry>> {
 }
 
 fn spot(item: Uuid, e: &Entry) -> Spot {
-    Spot { item, field: e.field.clone(), value: e.value.clone(), precision: None, lat: None, lon: None, city: None, country: None, country_name: None, choices: vec![] }
+    Spot { item, field: e.field.clone(), value: e.value.clone(), precision: None, lat: None, lon: None, city: None, country: None, country_name: None, choices: vec![], trouble: None, part: None, around: None }
 }
 
 /// The column of names of a language, English for one Hush does not have.
@@ -560,7 +681,9 @@ pub(super) fn column(lang: &str) -> usize {
 fn spots(items: &[Item], lang: &str) -> Vec<Spot> {
     let lang = column(lang);
     let cards: Vec<(Uuid, Vec<Vec<Entry>>)> = items.iter().map(|i| (i.uuid, groups(i))).collect();
-    let wanted = cards.iter().flat_map(|(_, g)| g.iter().flatten()).flat_map(|e| e.text.ways.iter().map(|w| w.name.clone())).collect();
+    let wanted = cards.iter().flat_map(|(_, g)| g.iter().flatten()).flat_map(|e| &e.text.ways)
+        .flat_map(|w| [w.name.clone()].into_iter().chain(halves(&w.name).flat_map(|(a, b)| [a.to_string(), b.to_string()])))
+        .collect();
     let known = cities(&wanted);
     let (mut seen, mut misread) = (vec![], vec![]);
     for (item, group) in cards.iter().flat_map(|(i, gs)| gs.iter().map(move |g| (*i, g))) {
@@ -578,11 +701,16 @@ fn locate(item: Uuid, group: &[Entry], known: &HashMap<String, Vec<City>>, lang:
     let land = group.iter().find(|e| e.kind == Kind::Country).map(|e| (e, named(&e.value)));
     let country = land.as_ref().map(|(_, n)| n).filter(|n| !n.is_empty());
     let mut missed: Option<Spot> = None;
+    // a choice says more than an unknown name, which says more than a street alone
+    let weight = |s: &Spot| if !s.choices.is_empty() { 3 } else if s.trouble == Some(Trouble::CityMissing) { 1 } else { 2 };
     let mut miss = |e: &Entry, choices: Vec<Choice>| {
-        if e.known && (missed.is_none() || missed.as_ref().is_some_and(|m| m.choices.is_empty()) && !choices.is_empty()) {
-            missed = Some(Spot { choices, ..spot(item, e) });
+        let (why, part) = if e.kind == Kind::Coordinates { (Trouble::Coordinates, None) } else { trouble(e, !choices.is_empty(), known) };
+        let s = Spot { choices, trouble: Some(why), part, ..spot(item, e) };
+        if e.known && missed.as_ref().is_none_or(|m| weight(m) < weight(&s)) {
+            missed = Some(s);
         }
     };
+    let lost = |e: &Entry| Spot { trouble: Some(if named(&e.value).is_empty() { Trouble::CountryUnknown } else { Trouble::CountryMany }), ..spot(item, e) };
     let name = |s: Spot, code: &'static str| Spot { country: Some(code.to_string()), country_name: l.countries.get(code).map(|c| c.names.shown(lang).to_string()), ..s };
     let (mut exact, mut city): (Option<Spot>, Option<Spot>) = (None, None);
     for e in group.iter().filter(|e| e.kind != Kind::Country) {
@@ -599,11 +727,18 @@ fn locate(item: Uuid, group: &[Entry], known: &HashMap<String, Vec<City>>, lang:
         if city.is_some() {
             continue;
         }
-        match read_city(&e.text, country, known).as_slice() {
-            [c] => {
-                let s = Spot { precision: Some(Precision::City), lat: Some(c.lat), lon: Some(c.lon), city: Some(c.names.shown(lang).to_string()), ..spot(item, e) };
-                city = Some(name(s, c.country));
-            }
+        let read = read_city(&e.text, country, known);
+        let one = match read.as_slice() {
+            [c] => Some((*c, c.people, c.names.shown(lang).to_string())),
+            [] => merged(e, country, known),
+            _ => None,
+        };
+        if let Some((c, people, called)) = one {
+            let around = Some((2.5 + f64::from(people).sqrt() * 0.0045).min(12.0));
+            city = Some(name(Spot { precision: Some(Precision::City), lat: Some(c.lat), lon: Some(c.lon), city: Some(called), around, ..spot(item, e) }, c.country));
+            continue;
+        }
+        match read.as_slice() {
             // nothing else to say of a card that is only a name
             [] if e.kind == Kind::Title && group.len() > 1 => {}
             many => miss(e, many.iter().take(MOST_CHOICES).map(|c| choice(c, lang)).collect()),
@@ -622,8 +757,9 @@ fn locate(item: Uuid, group: &[Entry], known: &HashMap<String, Vec<City>>, lang:
         };
         return (Some(s), told);
     }
-    if city.is_some() {
-        return (city, told);
+    if let Some(s) = city {
+        let part = street(group, known);
+        return (Some(Spot { trouble: part.as_ref().map(|_| Trouble::Street), around: s.around.filter(|_| part.is_some()), part, ..s }), told);
     }
     // « Lieu : France »: a country, where a city could be
     let written = group.iter().filter(|e| !matches!(e.kind, Kind::Country | Kind::Coordinates)).find_map(|e| {
@@ -636,12 +772,12 @@ fn locate(item: Uuid, group: &[Entry], known: &HashMap<String, Vec<City>>, lang:
         (_, None, Some((e, code, whole))) => (e, Some(code), whole),
         (land, _, _) => {
             // nothing is known: the first detail that should have said it
-            return (None, told.or_else(|| land.as_ref().filter(|(e, _)| e.known).map(|(e, _)| spot(item, e))));
+            return (None, told.or_else(|| land.as_ref().filter(|(e, _)| e.known).map(|(e, _)| lost(e))));
         }
     };
     let found = code.and_then(|c| l.countries.get(c)).map(|c| name(Spot { precision: Some(Precision::Country), lat: Some(c.lat), lon: Some(c.lon), ..spot(item, from) }, c.code));
     match found {
-        None => (None, told.or_else(|| from.known.then(|| spot(item, from)))),
+        None => (None, told.or_else(|| from.known.then(|| lost(from)))),
         found => (found, told.filter(|_| !whole)),
     }
 }
@@ -778,6 +914,53 @@ mod tests {
         cards.extend([titled("lieu", "Rotterdam", &[]), titled("lieu", "Entrepôt du port", &[]), titled("lieu", "Entrepôt", &[("Pays", "Pays-Bas")]), titled("personne", "Paris", &[])]);
         let want: Vec<_> = cases.iter().map(|(_, w)| *w).chain(["Rotterdam/NL", "?", "/NL", ""]).collect();
         assert_eq!(told(&cards), want);
+    }
+
+    #[test]
+    fn towns_that_became_one() {
+        each("Ville", &[("Évry-Courcouronnes", "Évry-Courcouronnes/FR"), ("evry courcouronnes", "evry courcouronnes/FR"), ("91000 Évry-Courcouronnes, France", "Évry-Courcouronnes/FR"),
+            // far from each other, elsewhere, or only one of them
+            ("Lyon-Marseille", "?"), ("Évry-Courcouronnes, Allemagne", "/DE ?"), ("Évry-Xyzzy", "?"), ("Paris-Lyon", "?")]);
+        each("Adresse", &[("4 rue des Lilas, 91000 Évry-Courcouronnes", "Évry-Courcouronnes/FR"), ("12 avenue Lyon Villeurbanne", "?")]);
+        assert_eq!(told(&[card(&[("Ville", "Évry-Courcouronnes"), ("Adresse", "4 Place. des Lilas"), ("Code postal", "91000"), ("Pays", "France")])]), ["Évry-Courcouronnes/FR"]);
+    }
+
+    /// What is wrong is told, with the words it comes from.
+    #[test]
+    fn what_is_wrong_is_told() {
+        use Trouble::*;
+        let cases: &[(&[(&str, &str)], Option<(Trouble, &str)>)] = &[
+            (&[("Adresse", "12 rue des Lilas")], Some((CityMissing, ""))),
+            (&[("Adresse", "12 rue des Lilas, France")], Some((CityMissing, ""))),
+            (&[("Adresse", "12 rue de Lyon")], Some((CityMissing, ""))),
+            (&[("Adresse", "Hauptstraße 4")], Some((CityMissing, ""))),
+            (&[("Adresse", "12 rue des Lilas, 69001 Lyom")], Some((CityUnknown, "Lyom"))),
+            (&[("Adresse", "12 rue des Lilas 69001 Lyom, France")], Some((CityUnknown, "Lyom"))),
+            (&[("Ville", "Xyzzy")], Some((CityUnknown, "Xyzzy"))),
+            (&[("Adresse", "3 rue des Lilas"), ("Ville", "Lyom")], Some((CityUnknown, "Lyom"))),
+            (&[("Ville", "Lyon, Allemagne")], Some((CityElsewhere, "Lyon"))),
+            (&[("Ville", "Lyon"), ("Pays", "Allemagne")], Some((CityElsewhere, "Lyon"))),
+            (&[("Adresse", "4 Main Street, Springfield")], Some((CityMany, "Springfield"))),
+            (&[("Pays", "Atlantide")], Some((CountryUnknown, ""))),
+            (&[("Pays", "Congo")], Some((CountryMany, ""))),
+            (&[("Coordonnées", "au port")], Some((Coordinates, ""))),
+            (&[("Adresse", "12 rue de Lyon, 75012 Paris")], Some((Street, "12 rue de Lyon"))),
+            (&[("Adresse", "12 rue de Lyon 75012 Paris")], Some((Street, "12 rue de Lyon"))),
+            (&[("Adresse", "1600 Pennsylvania Avenue NW, Washington, DC 20500")], Some((Street, "1600 Pennsylvania Avenue NW"))),
+            (&[("Adresse", "3 rue des Lilas"), ("Ville", "Lyon")], Some((Street, "3 rue des Lilas"))),
+            (&[("Adresse", "69001 Lyon")], None),
+            (&[("Adresse", "1000 Bruxelles")], None),
+            (&[("Ville", "Lyon")], None),
+            (&[("Adresse", "3 rue des Lilas"), ("Coordonnées", "45.76, 4.84")], None),
+        ];
+        for (fields, want) in cases {
+            let all = spots(&[card(fields)], "fr");
+            let got = all.iter().find_map(|s| s.trouble.map(|t| (t, s.part.as_deref().unwrap_or(""))));
+            assert_eq!(got, *want, "{fields:?}");
+            // what was not understood always says why, in words that were written
+            assert!(all.iter().all(|s| s.precision.is_some() || s.trouble.is_some()), "{fields:?}");
+            assert!(all.iter().all(|s| s.part.as_ref().is_none_or(|p| fields.iter().any(|f| f.1.contains(p.as_str())))), "{fields:?}");
+        }
     }
 
     /// Whatever the language, what Hush offers to write is understood, and is the same city.

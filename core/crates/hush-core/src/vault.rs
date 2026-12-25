@@ -41,7 +41,7 @@ pub use sync::{parse_invite, serve_peer, serve_peer_at, sync_with, Door, sync_wi
 pub use manual::{Incoming, ManualStatus, Stage};
 pub use copy::CopyInfo;
 pub use atlas::{atlas, cities_in, Atlas, CityName, CountryName};
-pub use places::{Choice, Precision, Spot};
+pub use places::{fold, Choice, Precision, Spot};
 pub use same::{Looked, Same};
 pub use timeline::{Moment, Reading};
 pub use share::{normalize_code, Offer, OfferedCopy, Outcome, Pick, Received};

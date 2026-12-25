@@ -202,9 +202,16 @@ Le chemin parcouru pendant le projet, de la première trouvaille à la conclusio
 - Les flèches du graphe deviennent des arcs sur le globe (un serveur en Allemagne, un paiement aux
   Pays-Bas…). **v0.1**
 - Zoomer passe du globe à une carte plate, avec regroupement des points proches. **v0.1**
+- Le globe et la carte prennent toute la fenêtre, comme le graphe, et ont le même dessin : fond noir, terres en points, traits blancs. **v0.4**
 - Hors ligne par défaut : les pays et les villes sont fournis avec l'app. Les rues sont en option : Hush demande avant,
   les prend par petits morceaux sur le GitHub du projet au fil du zoom, et n'en garde rien. GitHub peut deviner la zone
   regardée. Sans connexion, la carte s'arrête aux villes. **v0.4**
+- De près, les bâtiments, les quais et les pistes d'aéroport apparaissent avec les rues, et un bouton « 3D » donne leur
+  hauteur aux bâtiments (trois étages quand OpenStreetMap ne la connaît pas). **v0.4**
+- Une adresse dit ce qui l'empêche d'être placée : rue, ville, pays ou coordonnées. Quand les rues sont affichées, Hush
+  cherche celle de l'adresse dans la carte de sa ville et y met le point ; l'adresse ne quitte pas l'ordinateur. **v0.4**
+- Le point se met au numéro de la maison dans la quarantaine de pays qui publient leurs adresses, sur la rue ailleurs. Il
+  porte le nom de sa carte. **v0.4**
 
 ## 9. La chronologie
 

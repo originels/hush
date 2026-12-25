@@ -13,46 +13,109 @@ struct CardPlace: Decodable, Hashable, Sendable {
     let value: String
     /// « exact », « city » or « country ».
     let precision: String?
-    let lat: Double?
-    let lon: Double?
+    private(set) var lat: Double?
+    private(set) var lon: Double?
     let city: String?
     let country: String?
     let countryName: String?
     let choices: [Choice]?
+    /// What keeps it from being placed, or from being placed better, and the words it comes from.
+    private(set) var trouble: String?
+    let part: String?
+    /// How far from the middle of its city the street may be, in km.
+    let around: Double?
+    /// The street it was put on, as the map names it, and where it was before.
+    private(set) var street: String?
+    private(set) var before: String?
+
+    /// The street to look for. None: there is none, or it was found.
+    var wanted: Streets.Wanted? {
+        guard trouble == "street", let part, let lat, let lon, let around else { return nil }
+        return .init(street: part, value: value, city: city ?? "", lat: lat, lon: lon, km: around)
+    }
+    /// Once its street was looked for.
+    @MainActor func after(_ found: [Streets.Wanted: Streets.Found]) -> CardPlace {
+        guard let wanted, let r = found[wanted] else { return self }
+        var p = self
+        switch r {
+        case .at(let lat, let lon, let name): (p.before, p.lat, p.lon, p.street, p.trouble) = (key, lat, lon, name, nil)
+        case .many: p.trouble = "street_many"
+        case .none: p.trouble = "street_unknown"
+        case .looking: p.trouble = "street_looking"
+        }
+        return p
+    }
+    /// The places that have the same are one.
+    var key: String { precision == "country" ? country ?? "" : String(format: street == nil ? "%.3f,%.3f" : "%.5f,%.5f", lat ?? 0, lon ?? 0) }
+
+    /// What is wrong, in a few words.
+    var wrong: String? {
+        switch trouble {
+        case "street": tr("rue non placée")
+        case "street_many": tr("plusieurs rues ont ce nom")
+        case "street_unknown": tr("rue introuvable")
+        case "street_looking": tr("recherche de la rue…")
+        case "city_missing": tr("la ville manque")
+        case "city_unknown": tr("ville inconnue")
+        case "city_elsewhere": tr("cette ville n'est pas dans ce pays")
+        case "city_many": tr("plusieurs villes ont ce nom")
+        case "country_unknown": tr("pays inconnu")
+        case "country_many": tr("plusieurs pays ont ce nom")
+        case "coordinates": tr("coordonnées illisibles")
+        default: nil
+        }
+    }
+    /// As it was written, with this city in the stead of the one that could be several: the street before it stays.
+    func with(_ label: String) -> String {
+        guard let part, let r = value.range(of: part) else { return label }
+        let after = value[r.upperBound...], said = after.trimmingCharacters(in: CharacterSet(charactersIn: ",; \n"))
+        return value[..<r.lowerBound] + label + (label.contains(said) || said.isEmpty ? "" : after)
+    }
+    /// As it was written, with what is wrong in amber.
+    var marked: AttributedString {
+        var all = AttributedString(value)
+        if let part, let r = all.range(of: part) { all[r].foregroundColor = HushTheme.amber }
+        return all
+    }
 }
 
-/// The cards of a project on the globe. It is made of the places in their details, and keeps nothing of its own.
+/// The cards of a project on the globe, on the whole page as the graph. It is made of the places in their details, and keeps nothing of its own.
 struct PlacesPage: View {
     @EnvironmentObject var store: VaultStore
+    @ObservedObject private var streets = Streets.shared
     @State private var found: [CardPlace]?
     @State private var land: Land?
     @State private var filter = DateFilter.all
     @State private var choosing = false
     /// The card a place is being added to.
     @State private var placing: Item?
+    private let place = SidebarPlace()
 
     var body: some View {
-        let shown = (found ?? []).compactMap { p in store.item(p.item).map { (p, $0) } }.filter { filter.takes($0.1) }
+        let shown = (found ?? []).compactMap { p in store.item(p.item).map { (p.after(streets.found), $0) } }.filter { filter.takes($0.1) }
         let groups = Self.gathered(shown.filter { $0.0.precision != nil }), unread = shown.filter { $0.0.precision == nil }
-        let countries = Set(groups.compactMap(\.place.code)).count
-        PageFrame(title: tr("Lieux"), subtitle: groups.isEmpty ? store.current?.tree.title ?? ""
-                  : [tr("\(groups.count) lieux"), countries > 0 ? tr("\(countries) pays") : nil].compactMap { $0 }.joined(separator: " · ")) {
-            HStack(spacing: 6) {
-                ForEach(DateFilter.allCases, id: \.self) { f in FilterPill(title: f.title, on: f == filter) { filter = f } }
-                add.padding(.leading, 6)
-            }
-        } content: {
+        Group {
             if let land, found != nil {
                 GlobeBoard(land: land, groups: groups, unread: unread, empty: filter == .all ? tr("Aucun lieu") : tr("Rien trouvé"), hint: filter == .all,
                            cities: { await store.cities(in: $0) }, open: { store.openItem($0) },
                            show: { i in if let inv = store.currentInvestigation { store.open(inv); store.toShow = i } }, settle: settle)
                     // another project: another side of the world
                     .id(store.currentInvestigation)
-                    // the map goes to the edges of the window
-                    .padding([.horizontal, .bottom], -GlobeBoard.margin)
             } else {
                 Color.clear
             }
+        }
+        // beside the top of the globe, not over it
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 6) {
+                ForEach(DateFilter.allCases, id: \.self) { f in FilterPill(title: f.title, on: f == filter) { filter = f } }
+                add.padding(.leading, 6)
+            }
+            .padding(6)
+            .floating(Capsule())
+            .padding(.top, 14)
+            .padding(.trailing, GlobeBoard.margin)
+            .padding(place.side.edge, place.lane)
         }
         .task(id: store.items) {
             if land == nil, let a = await store.atlas() { land = await Task.detached { Land(a) }.value }
@@ -79,7 +142,7 @@ struct PlacesPage: View {
     private func settle(_ p: CardPlace, _ i: Item, _ label: String) {
         var all = (i.fields ?? []).map { ["name": $0.name, "value": $0.value] }
         if let n = (i.fields ?? []).firstIndex(where: { $0.name == p.field && $0.value.trimmingCharacters(in: .whitespacesAndNewlines) == p.value }) {
-            all[n]["value"] = label
+            all[n]["value"] = p.with(label)
         } else if p.field == nil {
             all.append(["name": "Ville", "value": label])
         } else {
@@ -91,16 +154,18 @@ struct PlacesPage: View {
     static func gathered(_ all: [(CardPlace, Item)]) -> [PlaceGroup] {
         var order: [String] = [], cards: [String: [(CardPlace, Item)]] = [:]
         for (p, i) in all {
-            guard let lat = p.lat, let lon = p.lon else { continue }
-            let key = p.precision == "country" ? p.country ?? "" : String(format: "%.3f,%.3f", lat, lon)
+            guard p.lat != nil, p.lon != nil else { continue }
+            let key = p.key
             if cards[key] == nil { order.append(key) }
             cards[key, default: []].append((p, i))
         }
         return order.compactMap { key in
             guard let list = cards[key], let (p, i) = list.first, let lat = p.lat, let lon = p.lon else { return nil }
-            // a point without a city goes by its card
-            let name = p.city ?? (p.precision == "exact" ? i.title : p.countryName ?? p.value)
-            return PlaceGroup(place: GlobePlace(id: key, name: name, country: p.countryName, code: p.country, only: p.precision == "country", lat: lat, lon: lon, count: list.count),
+            // a card may say the same place twice
+            var seen: Set<UUID> = []
+            let titles = list.map(\.1).filter { seen.insert($0.uuid).inserted && !$0.title.isEmpty }.map(\.title)
+            let name = p.street ?? p.city ?? (p.precision == "exact" ? i.title : p.countryName ?? p.value)
+            return PlaceGroup(place: GlobePlace(id: key, name: name, titles: titles, country: p.countryName, code: p.country, only: p.precision == "country", lat: lat, lon: lon, count: list.count),
                               cards: list.map { PlacedCard(place: $0.0, item: $0.1) })
         }
     }
@@ -148,6 +213,8 @@ struct GlobeBoard: View {
     @State private var pointer = Pointer()
     @State private var overSpot = false
     @ObservedObject private var streets = Streets.shared
+    /// What floats leaves the sidebar its room.
+    private let place = SidebarPlace()
     /// The pointer is over a list, which scrolls by itself.
     @State private var overList = false
     @State private var monitor: Any?
@@ -191,7 +258,7 @@ struct GlobeBoard: View {
         let places = groups.map(\.place)
         TimelineView(.animation(paused: trip == nil)) { time in
             // what arrives is drawn at once
-            let opened = streets.opened, _ = streets.arrived
+            let opened = streets.opened, _ = streets.arrived, _ = streets.standing
             Canvas { ctx, size in
                 let v = GlobeView(now(time.date), size, top: 0, opened: opened)
                 ctx.withCGContext { painter.draw(land, places, chosen: chosen, cities: named, in: v, $0) }
@@ -221,13 +288,13 @@ struct GlobeBoard: View {
         .accessibilityLabel(Text(verbatim: tr("Lieux")))
         .accessibilityChildren {
             ForEach(places) { p in
-                Button { chosen = [p.id] } label: { Text(verbatim: "\(p.name), " + tr("\(p.count) éléments")) }
+                Button { chosen = [p.id] } label: { Text(verbatim: (p.titles.prefix(3) + [p.name]).joined(separator: ", ") + ", " + tr("\(p.count) éléments")) }
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .overlay(alignment: .trailing) { card.padding(.trailing, Self.margin) }
-        .overlay(alignment: .bottomLeading) { misread.padding([.leading, .bottom], Self.margin) }
-        .overlay(alignment: .bottomTrailing) { bar.padding([.trailing, .bottom], Self.margin) }
+        .overlay(alignment: .trailing) { card.padding(.trailing, Self.margin).padding(place.side.edge, place.lane) }
+        .overlay(alignment: .bottomLeading) { misread.padding([.leading, .bottom], Self.margin).padding(place.side.edge, place.lane) }
+        .overlay(alignment: .bottomTrailing) { bar.padding([.trailing, .bottom], Self.margin).padding(place.side.edge, place.lane) }
         .overlay(alignment: .bottom) { if places.isEmpty { nothing } }
         .overlay(alignment: .bottom) { if size != .zero { offer(view(trip == nil ? stance : now())) } }
         .clipped()
@@ -244,7 +311,7 @@ struct GlobeBoard: View {
             let list = await cities(box)
             if !Task.isCancelled { named = list }
         }
-        .task(id: trip == nil && size != .zero ? Looked(stance: stance, size: size, zones: streets.zones?.count, arrived: streets.arrived, on: streets.on) : nil) {
+        .task(id: trip == nil && size != .zero ? Looked(stance: stance, size: size, zones: streets.zones?.count, arrived: streets.arrived, on: streets.on, standing: streets.standing) : nil) {
             guard trip == nil, size != .zero else { return }
             try? await Task.sleep(for: .milliseconds(90))
             guard !Task.isCancelled else { return }
@@ -256,9 +323,18 @@ struct GlobeBoard: View {
                 fly(to)
             } else {
                 streets.look(v)
+                // GitHub already sees which streets are looked at there
+                if Streets.level(v.zoom) != nil {
+                    let seen = GlobeSpot.all(groups.map(\.place), in: v).filter { CGRect(origin: .zero, size: size).contains($0.at) }.flatMap { $0.places.map(\.id) }
+                    seek { seen.contains($0.id) }
+                }
             }
         }
-        .onChange(of: groups.map(\.id)) { _, now in chosen.formIntersection(now) }
+        .onChange(of: groups.map(\.id)) { old, _ in
+            // a card that went to its street is still the one that was chosen
+            chosen = Set(groups.filter { g in chosen.contains(g.id) || !old.contains(g.id) && g.cards.contains { $0.place.before.map(chosen.contains) ?? false } }.map(\.id))
+        }
+        .onChange(of: chosen) { _, now in seek { now.contains($0.id) } }
         .onAppear {
             focused = true
             monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: wheel)
@@ -267,6 +343,11 @@ struct GlobeBoard: View {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
         }
+    }
+
+    /// Looks for the streets of the cards that are there.
+    private func seek(_ those: (PlaceGroup) -> Bool) {
+        streets.find(groups.filter(those).flatMap(\.cards).compactMap(\.place.wanted))
     }
 
     // MARK: Moving
@@ -372,9 +453,10 @@ struct GlobeBoard: View {
         let zones: Int?
         let arrived: Int
         let on: Bool
+        let standing: Bool
     }
 
-    /// Asked once, before anything is asked of GitHub; then who made the map.
+    /// Asked once, before anything is asked of GitHub.
     @ViewBuilder private func offer(_ v: GlobeView) -> some View {
         if streets.isOffered(v) {
             VStack(spacing: 4) {
@@ -391,13 +473,12 @@ struct GlobeBoard: View {
             .frame(width: 420)
             .floatingPanel()
             .padding(.bottom, Self.margin + 52)
-        } else if streets.on, !streets.opened.isEmpty, Streets.level(v.zoom) != nil {
-            Text(verbatim: "© OpenStreetMap").font(.system(size: 10)).foregroundColor(HushTheme.secondary).shadow(color: .black, radius: 2).padding(.bottom, 8).allowsHitTesting(false)
         }
     }
 
     private var bar: some View {
         HStack(spacing: 2) {
+            if size != .zero, streets.hasHouses(view(stance)) { GraphBarButton(symbol: "", words: "3D", help: tr("Bâtiments en 3D"), on: streets.standing) { streets.standing.toggle() } }
             if (trip?.to ?? stance).near > 1.05 { GraphBarButton(symbol: "globe", help: tr("Revenir au globe")) { toGlobe() } }
             GraphBarButton(symbol: "minus", help: tr("Réduire")) { step(1 / 1.8) }
             GraphBarButton(symbol: "plus", help: tr("Agrandir")) { step(1.8) }
@@ -409,7 +490,8 @@ struct GlobeBoard: View {
     @ViewBuilder private var card: some View {
         let mine = groups.filter { chosen.contains($0.id) }
         if let first = mine.first {
-            let countries = mine.compactMap(\.place.country).filter { $0 != first.place.name }
+            let town = mine.count == 1 ? first.cards.first.flatMap { $0.place.street == nil ? nil : $0.place.city } : nil
+            let countries = ([town] + mine.map(\.place.country)).compactMap { $0 }.filter { $0 != first.place.name }
             let about = mine.allSatisfy(\.place.only) ? tr("Le pays est connu, pas la ville") : countries.enumerated().filter { countries.firstIndex(of: $1) == $0 }.map(\.element).joined(separator: ", ")
             let cards = mine.flatMap(\.cards)
             VStack(alignment: .leading, spacing: 4) {
@@ -420,9 +502,11 @@ struct GlobeBoard: View {
                     }
                     .lineLimit(1)
                     Spacer(minLength: 0)
+                    if mine.count == 1, !first.place.only { GraphBarButton(symbol: "scope", help: tr("Voir de près")) { fly(Stance(lon: first.place.lon, lat: first.place.lat, near: view(stance).near(first.place.lat, zoom: 16.2))) } }
                     GraphBarButton(symbol: "xmark", help: tr("Fermer")) { chosen = [] }
                 }
                 .padding(.leading, 8).padding(.vertical, 4)
+                if mine.count == 1, let p = first.cards.first?.place, p.street != nil || p.precision == "exact" { Coordinates(lat: first.place.lat, lon: first.place.lon).id(first.id) }
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(cards) { c in PlacedRow(card: c, open: { open(c.item.uuid) }, show: { show(c.item.uuid) }) }
@@ -476,9 +560,12 @@ struct GlobeBoard: View {
         let choices = c.place.choices ?? []
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: c.place.value).font(.system(size: 13, weight: .medium)).foregroundColor(HushTheme.text)
-                Text(verbatim: [c.item.title, c.label, choices.isEmpty ? tr("pas compris") : tr("plusieurs villes ont ce nom")].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                Text(c.place.marked).font(.system(size: 13, weight: .medium)).foregroundColor(HushTheme.text).help(Text(verbatim: c.place.value))
+                HStack(spacing: 6) {
+                    if let wrong = c.place.wrong { Text(verbatim: wrong).foregroundColor(HushTheme.amber).layoutPriority(1) }
+                    Text(verbatim: [c.item.title, c.label].compactMap { $0 }.joined(separator: " · ")).foregroundColor(HushTheme.secondary)
+                }
+                .font(.system(size: 11.5))
             }
             .lineLimit(1)
             Spacer(minLength: 0)
@@ -509,6 +596,36 @@ struct GlobeBoard: View {
     }
 }
 
+/// Where a point is, to be copied.
+private struct Coordinates: View {
+    let lat: Double
+    let lon: Double
+    @State private var copied = false
+    @State private var hover = false
+
+    var body: some View {
+        let text = String(format: "%.6f, %.6f", locale: Locale(identifier: "en_US_POSIX"), lat, lon)
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            copied = true
+        } label: {
+            HStack(spacing: 6) {
+                Text(verbatim: text).font(.system(size: 11.5).monospacedDigit()).environment(\.layoutDirection, .leftToRight)
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 10))
+                if copied { Text("Copié").font(.system(size: 11.5)) }
+            }
+            .foregroundColor(hover ? HushTheme.text : HushTheme.secondary)
+            .padding(.horizontal, 8).frame(height: 24)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointerStyle(.link)
+        .onHover { hover = $0 }
+        .help("Copier les coordonnées")
+    }
+}
+
 private struct PlacedRow: View {
     let card: PlacedCard
     let open: () -> Void
@@ -525,7 +642,14 @@ private struct PlacedRow: View {
                         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(item.tint.opacity(0.14)))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: item.title).font(.system(size: 13, weight: .medium)).foregroundColor(HushTheme.text).truncationMode(.middle)
-                        Text(verbatim: [item.shownType, card.label].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                        HStack(spacing: 6) {
+                            Text(verbatim: [card.place.wrong == nil ? item.shownType : nil, card.label].compactMap { $0 }.joined(separator: " · ")).foregroundColor(HushTheme.secondary)
+                            if let wrong = card.place.wrong {
+                                Text(verbatim: wrong).foregroundColor(HushTheme.amber).layoutPriority(1)
+                                    .help(Text(verbatim: "\(card.place.part ?? "")\n\(tr("Le point est au centre de la ville. Hush cherche la rue quand les rues sont affichées ; sinon, écris des coordonnées."))"))
+                            }
+                        }
+                        .font(.system(size: 11.5))
                     }
                     .lineLimit(1)
                     Spacer(minLength: 0)

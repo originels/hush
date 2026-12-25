@@ -2660,6 +2660,8 @@ private struct GraphBar: ViewModifier {
 
 struct GraphBarButton: View {
     let symbol: String
+    /// Instead of a symbol.
+    var words = ""
     let help: String
     var on = false
     let action: () -> Void
@@ -2669,7 +2671,7 @@ struct GraphBarButton: View {
     var body: some View {
         Button(action: action) {
             Group {
-                if symbol.isEmpty { FindIcon() } else { Image(systemName: symbol).font(.system(size: 13, weight: .medium)) }
+                if !words.isEmpty { Text(verbatim: words).font(.system(size: 12, weight: .semibold)) } else if symbol.isEmpty { FindIcon() } else { Image(systemName: symbol).font(.system(size: 13, weight: .medium)) }
             }
             .foregroundColor(on ? HushTheme.accent : HushTheme.text.opacity(enabled ? 1 : 0.35))
             .frame(width: 30, height: 30)

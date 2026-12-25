@@ -100,7 +100,7 @@ fn atlas(lang: String) -> Value {
 /// The streets under them. Waits on the network.
 #[tauri::command(async)]
 fn streets(ask: Value) -> Result<Value, Fail> {
-    hush_view::streets::answer(&ask).map_err(|f| Fail { code: f.code(), message: "rues indisponibles".into() })
+    hush_view::streets::answer(&ask, hush_view::fold).map_err(|f| Fail { code: f.code(), message: "rues indisponibles".into() })
 }
 
 #[tauri::command(async)]

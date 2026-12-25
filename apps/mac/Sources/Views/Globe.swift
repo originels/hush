@@ -169,6 +169,9 @@ struct GlobeView {
         turn = (sin(s.lon * rad), cos(s.lon * rad), sin(s.lat * rad), cos(s.lat * rad))
     }
 
+    /// How close to be, at a latitude, for a zoom of the usual map of the Web.
+    func near(_ lat: Double, zoom: Double) -> Double { pow(2, zoom) * 512 / 360 / cos(lat * rad) / rad / (radius / stance.near) }
+
     /// How far in front a point is, from 1 at the centre to 0 at the horizon.
     func front(_ p: SIMD3<Double>) -> Double { turn.c * p.z + turn.d * (turn.b * p.x + turn.a * p.y) }
 
@@ -290,6 +293,8 @@ struct GlobeView {
 struct GlobePlace: Identifiable, Equatable {
     let id: String
     let name: String
+    /// Those of its cards, which its point goes by.
+    let titles: [String]
     let country: String?
     let code: String?
     /// The country is known, not the city: the point is not where the card is.
@@ -399,9 +404,15 @@ final class GlobePainter {
         let grey = { (n: Int) in CGColor(srgbRed: Double(n >> 16) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255, alpha: 1) }
         let (shape, coast) = Streets.shared.hides(v) ? (CGMutablePath(), []) : v.outlines(land)
         if v.flat > 0 {
-            g.addPath(shape)
-            g.setFillColor(CGColor(srgbRed: 20 / 255, green: 21 / 255, blue: 25 / 255, alpha: v.flat * v.flat))
-            g.fillPath()
+            // the dots of the globe go, those of the map come: at the end, once all of the land is in its place
+            if !shape.isEmpty, v.flat > 0.7 {
+                let world = v.degree * v.squeeze * 360
+                g.saveGState()
+                g.addPath(shape)
+                g.clip()
+                Streets.dots(CGPoint(x: v.centre.x - (v.stance.lon + 180) / 360 * world, y: v.centre.y - (180 - v.north) / 360 * world), world: world, in: CGRect(origin: .zero, size: v.size), light: pow((v.flat - 0.7) / 0.3, 2), g)
+                g.restoreGState()
+            }
         }
         g.setStrokeColor(white(0.2 + 0.08 * v.flat))
         g.setLineWidth(0.8)
@@ -463,7 +474,7 @@ final class GlobePainter {
             write(l, at: p, color, in: g)
         }
         for s in spots.sorted(by: { (isOn($0) ? 1 : 0, $0.count) > (isOn($1) ? 1 : 0, $1.count) }) {
-            let name = s.places[0].name, more = s.places.count - 1, r = s.radius + 7
+            let name = s.places[0].titles.first ?? s.places[0].name, more = s.places.reduce(0) { $0 + max($1.titles.count, 1) } - 1, r = s.radius + 7
             let l = line((name.count > 34 ? name.prefix(33) + "…" : name) + (more > 0 ? " +\(more.formatted(.number.locale(appLocale)))" : ""), 11.5, .medium)
             let around = [CGPoint(x: s.at.x + r, y: s.at.y), CGPoint(x: s.at.x - l.wide - r, y: s.at.y), CGPoint(x: s.at.x - l.wide / 2, y: s.at.y + r + 6), CGPoint(x: s.at.x - l.wide / 2, y: s.at.y - r - 6)]
             if let p = around.first(where: { free($0.x, $0.y, l.wide) }) { put(l, p, isOn(s) ? ink : grey(0xC9CCD2)) }
@@ -483,7 +494,7 @@ final class GlobePainter {
         // the largest cities, then the countries, then the others where there is room
         name(cities.prefix(12))
         if !streets.isEmpty {
-            var known = Set(cities.map { $0.name.lowercased() } + places.map { $0.name.lowercased() })
+            var known = Set(cities.map { $0.name.lowercased() } + places.flatMap(\.titles).map { $0.lowercased() })
             func districts(small: Bool) {
                 for (p, f) in streets {
                     for n in p.places where (n.kind == .hamlet) == small && !known.contains(n.name.lowercased()) {
@@ -518,7 +529,7 @@ final class GlobePainter {
                     g.saveGState()
                     g.translateBy(x: at.x, y: at.y)
                     g.rotate(by: n.angle)
-                    write(l, at: CGPoint(x: -l.wide / 2, y: -0.5), grey(n.kind == .river ? 0x6B7078 : 0x8E939C), in: g, edge: grey(0x141519))
+                    write(l, at: CGPoint(x: -l.wide / 2, y: -0.5), grey(n.kind == .river ? 0x6B7078 : 0x8E939C), in: g, edge: .black)
                     g.restoreGState()
                 }
             }

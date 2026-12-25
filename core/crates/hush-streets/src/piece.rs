@@ -22,6 +22,10 @@ pub enum Kind {
     /// Names of places: a village or a district, then smaller ones.
     Village,
     Hamlet,
+    /// Lines again, seen from near with the buildings.
+    Runway,
+    Taxiway,
+    Pier,
 }
 
 impl From<Kind> for u8 {
@@ -31,7 +35,7 @@ impl From<Kind> for u8 {
 }
 
 impl Kind {
-    const ALL: [Kind; 12] = [Kind::Water, Kind::Green, Kind::Border, Kind::River, Kind::Path, Kind::Rail, Kind::Minor, Kind::Medium, Kind::Major, Kind::Highway, Kind::Village, Kind::Hamlet];
+    const ALL: [Kind; 15] = [Kind::Water, Kind::Green, Kind::Border, Kind::River, Kind::Path, Kind::Rail, Kind::Minor, Kind::Medium, Kind::Major, Kind::Highway, Kind::Village, Kind::Hamlet, Kind::Runway, Kind::Taxiway, Kind::Pier];
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -63,10 +67,23 @@ pub struct Label {
     pub long: f32,
 }
 
+/// A building seen from above: its walls, then those of its courtyards.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Building {
+    /// In metres. 0: not known.
+    pub height: u16,
+    /// Where it begins, above the ground: a bridge between two others.
+    pub base: u16,
+    pub rings: Vec<Vec<(i32, i32)>>,
+}
+
+/// Streets and names, or buildings: those are in files of their own.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Piece {
     pub lines: Vec<Line>,
     pub places: Vec<Place>,
+    pub buildings: Vec<Building>,
+    pub roads: Vec<super::Road>,
 }
 
 /// What the apps draw: the lines of a kind together, each as its first point then the steps between them.
@@ -75,22 +92,28 @@ struct Drawn<'a> {
     lines: Vec<(Kind, Vec<Vec<i32>>)>,
     labels: Vec<Label>,
     places: &'a [Place],
+    /// The height of each, its base, and its rings.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    buildings: Vec<(u16, u16, Vec<Vec<i32>>)>,
+}
+
+/// The first point, then the steps from one to the next.
+fn steps(points: &[(i32, i32)]) -> Vec<i32> {
+    let (mut x, mut y) = (0, 0);
+    points.iter().flat_map(|p| [p.0 - std::mem::replace(&mut x, p.0), p.1 - std::mem::replace(&mut y, p.1)]).collect()
 }
 
 impl Serialize for Piece {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut lines: Vec<(Kind, Vec<Vec<i32>>)> = vec![];
         for kind in Kind::ALL {
-            let steps = |l: &Line| {
-                let (mut x, mut y) = (0, 0);
-                l.points.iter().flat_map(|p| [p.0 - std::mem::replace(&mut x, p.0), p.1 - std::mem::replace(&mut y, p.1)]).collect()
-            };
-            let all: Vec<_> = self.lines.iter().filter(|l| l.kind == kind).map(steps).collect();
+            let all: Vec<_> = self.lines.iter().filter(|l| l.kind == kind).map(|l| steps(&l.points)).collect();
             if !all.is_empty() {
                 lines.push((kind, all));
             }
         }
-        Drawn { lines, labels: self.labels(), places: &self.places }.serialize(s)
+        let buildings = self.buildings.iter().map(|b| (b.height, b.base, b.rings.iter().map(|r| steps(r)).collect())).collect();
+        Drawn { lines, labels: self.labels(), places: &self.places, buildings }.serialize(s)
     }
 }
 
@@ -115,18 +138,35 @@ pub(crate) fn read_varint(b: &mut &[u8]) -> Option<u64> {
     None
 }
 
-fn signed(b: &mut Vec<u8>, n: i32) {
+pub(crate) fn signed(b: &mut Vec<u8>, n: i32) {
     varint(b, u64::from(((n << 1) ^ (n >> 31)) as u32));
 }
 
-fn read_signed(b: &mut &[u8]) -> Option<i32> {
+pub(crate) fn read_signed(b: &mut &[u8]) -> Option<i32> {
     let n = u32::try_from(read_varint(b)?).ok()?;
     Some((n >> 1) as i32 ^ -((n & 1) as i32))
 }
 
+fn write_points(b: &mut Vec<u8>, points: &[(i32, i32)]) {
+    varint(b, points.len() as u64);
+    steps(points).into_iter().for_each(|n| signed(b, n));
+}
+
+fn read_points(b: &mut &[u8]) -> Option<Vec<(i32, i32)>> {
+    let (mut x, mut y) = (0i32, 0i32);
+    (0..read_varint(b)?)
+        .map(|_| {
+            x = x.checked_add(read_signed(b)?)?;
+            y = y.checked_add(read_signed(b)?)?;
+            // no piece draws far out of itself
+            (x.abs() < 1 << 16 && y.abs() < 1 << 16).then_some((x, y))
+        })
+        .collect()
+}
+
 impl Piece {
     pub fn is_empty(&self) -> bool {
-        self.lines.is_empty() && self.places.is_empty()
+        self.lines.is_empty() && self.places.is_empty() && self.buildings.is_empty() && self.roads.is_empty()
     }
 
     pub fn pack(&self) -> Vec<u8> {
@@ -144,13 +184,7 @@ impl Piece {
         for l in &self.lines {
             b.push(l.kind.into());
             varint(&mut b, named(&l.name));
-            varint(&mut b, l.points.len() as u64);
-            let (mut x, mut y) = (0, 0);
-            for p in &l.points {
-                signed(&mut b, p.0 - x);
-                signed(&mut b, p.1 - y);
-                (x, y) = *p;
-            }
+            write_points(&mut b, &l.points);
         }
         varint(&mut b, self.places.len() as u64);
         for p in &self.places {
@@ -158,6 +192,19 @@ impl Piece {
             varint(&mut b, named(&p.name));
             signed(&mut b, p.x);
             signed(&mut b, p.y);
+        }
+        // nothing more in the files of streets, which were published before there were buildings
+        if !self.buildings.is_empty() || !self.roads.is_empty() {
+            varint(&mut b, self.buildings.len() as u64);
+            for h in &self.buildings {
+                varint(&mut b, h.height.into());
+                varint(&mut b, h.base.into());
+                varint(&mut b, h.rings.len() as u64);
+                h.rings.iter().for_each(|r| write_points(&mut b, r));
+            }
+        }
+        if !self.roads.is_empty() {
+            super::doors::write(&mut b, &self.roads);
         }
         miniz_oxide::deflate::compress_to_vec(&b, 10)
     }
@@ -185,20 +232,19 @@ impl Piece {
         };
         let lines = (0..read_varint(b)?)
             .map(|_| {
-                let (kind, name, mut x, mut y) = (kind(b)?, named(b)?, 0i32, 0i32);
-                let points = (0..read_varint(b)?)
-                    .map(|_| {
-                        x = x.checked_add(read_signed(b)?)?;
-                        y = y.checked_add(read_signed(b)?)?;
-                        // no piece draws far out of itself
-                        (x.abs() < 1 << 16 && y.abs() < 1 << 16).then_some((x, y))
-                    })
-                    .collect::<Option<_>>()?;
-                Some(Line { kind, name, points })
+                Some(Line { kind: kind(b)?, name: named(b)?, points: read_points(b)? })
             })
             .collect::<Option<_>>()?;
         let places = (0..read_varint(b)?).map(|_| Some(Place { kind: kind(b)?, name: named(b)?, x: read_signed(b)?, y: read_signed(b)? })).collect::<Option<_>>()?;
-        b.is_empty().then_some(Piece { lines, places })
+        let metres = |b: &mut &[u8]| u16::try_from(read_varint(b)?).ok();
+        let buildings = match b.is_empty() {
+            true => vec![],
+            false => (0..read_varint(b)?)
+                .map(|_| Some(Building { height: metres(b)?, base: metres(b)?, rings: (0..read_varint(b)?).map(|_| read_points(b)).collect::<Option<_>>()? }))
+                .collect::<Option<_>>()?,
+        };
+        let roads = if b.is_empty() { vec![] } else { super::doors::read(b)? };
+        b.is_empty().then_some(Piece { lines, places, buildings, roads })
     }
 
     /// The longest first.

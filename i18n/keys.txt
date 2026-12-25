@@ -121,6 +121,7 @@ Bleu
 Bon à savoir
 Bonjour %@
 Boîte postale
+Bâtiments en 3D
 C'est dans ton coffre
 C'est fusionné
 Cacher
@@ -218,6 +219,7 @@ Copier le contenu
 Copier le lien
 Copier le nom
 Copier le style
+Copier les coordonnées
 Copié
 Corbeille
 Corriger
@@ -404,6 +406,7 @@ Le hash d'un fichier ou d'un mot de passe
 Le même dans tous tes coffres, gardé sur ce Mac.
 Le nouveau nom est gardé dans l'historique et arrive chez les autres membres à la prochaine synchro.
 Le pays est connu, pas la ville
+Le point est au centre de la ville. Hush cherche la rue quand les rues sont affichées ; sinon, écris des coordonnées.
 Le projet dans un fichier, avec ta place dedans.
 Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
 Le projet redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
@@ -847,6 +850,7 @@ Vidéo et streaming
 Ville
 Violet
 Visible par les membres
+Voir de près
 Voir la carte
 Voir son historique
 Voir sur le graphe
@@ -883,6 +887,7 @@ ce projet se synchronise tout seul
 cette clé n'ouvre pas cette sauvegarde
 cette copie ne vient pas de ce projet
 cette version appartient à un autre projet
+cette ville n'est pas dans ce pays
 chiffré
 choisis au moins un projet
 choisis par l'autre membre
@@ -895,6 +900,7 @@ compte
 compte bancaire
 compte illisible
 connaît
+coordonnées illisibles
 correct
 crypto
 crée le projet
@@ -939,6 +945,7 @@ la clé du compte n'a pas pu être gardée sur cet appareil
 la clé physique
 la connexion a été coupée pendant l'envoi
 la synchronisation par Tor est désactivée
+la ville manque
 le coffre est déjà ouvert par un autre programme
 le fichier a été modifié par un autre programme depuis son ouverture
 le fichier clé
@@ -968,27 +975,32 @@ on ne devient pas propriétaire par un lien
 organisation
 oui
 par « %@ » · %@
-pas compris
 pas d'identité
 pas de Wi‑Fi
 pas de compte sur cet appareil
 passe à une clé propre à ce projet
+pays inconnu
 personne
 photo illisible
 photo trop lourde
 pièce d'identité
 plus de place
+plusieurs pays ont ce nom
+plusieurs rues ont ce nom
 plusieurs villes ont ce nom
 point de rendez-vous
 possède
 pseudo
 publié sur
 quitte le projet
+recherche de la rue…
 refusée
 relais
 relais inconnu
 retire le successeur
 rien à valider
+rue introuvable
+rue non placée
 réclame le projet
 résout vers
 résout vers, possède, a écrit…
@@ -1018,6 +1030,7 @@ un membre (invitation)
 une sauvegarde a besoin d'un mot de passe
 utilise
 version du format non prise en charge %@
+ville inconnue
 véhicule
 À donner par un autre canal que le lien. 5 essais faux bloquent le lien.
 À droite

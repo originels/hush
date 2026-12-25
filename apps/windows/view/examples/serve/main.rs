@@ -112,7 +112,7 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "same" => s.same(id("inv"), &serde_json::from_value::<Vec<hush_view::Looked>>(a["values"].clone())?, serde_json::from_value(a["except"].clone())?)?,
         "timeline" => s.timeline(id("inv"), serde_json::from_value(a["how"].clone())?)?,
         "atlas" => json!(hush_view::atlas(a["lang"].as_str().unwrap_or(""))),
-        "streets" => hush_view::streets::answer(&a["ask"]).map_err(|f| Fail { code: f.code(), message: "rues indisponibles".into() })?,
+        "streets" => hush_view::streets::answer(&a["ask"], hush_view::fold).map_err(|f| Fail { code: f.code(), message: "rues indisponibles".into() })?,
         "cities_in" => {
             let two = |k: &str| (a[k][0].as_f64().unwrap(), a[k][1].as_f64().unwrap());
             json!(hush_view::cities_in(a["lang"].as_str().unwrap_or(""), two("lat"), two("lon"), a["most"].as_u64().unwrap() as usize))

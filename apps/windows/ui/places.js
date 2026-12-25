@@ -50,7 +50,7 @@ async function readLand() {
 // ── The view ──
 /** `t` is 0 on the globe and 1 on the map; between the two, each point slides from one to the other. */
 function view() {
-  const w = plane.clientWidth, h = plane.clientHeight, top = 82, x = w / 2, y = (top + h) / 2, base_ = Math.max(60, Math.min(w * 0.44, (h - top) / 2 - 22));
+  const w = plane.clientWidth, h = plane.clientHeight, x = w / 2, y = h / 2, base_ = Math.max(60, Math.min(w * 0.44, h / 2 - 22));
   // the map only begins once the edge of the globe is out of sight
   const start = Math.max(2.4, 1.12 * Math.hypot(x, y) / base_), end = start * 1.9, squeeze = Math.cos(spin[1] * RAD), north = mercator(spin[1]), most = Math.max(end * 2, streets.most(spin[0], north, squeeze) / RAD / base_);
   const r = base_ * near_, u = within(0, 1, Math.log(near_ / start) / Math.log(end / start));
@@ -112,20 +112,45 @@ function outlines(v, e) {
 }
 
 // ── The places ──
-const placeKey = s => s.precision === "country" ? s.country : `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`;
+/** As it was written when the number is with it, and the street alone when that number is not known. */
+const doorName = (part, { name, number }) => !number ? name : part.includes(number) ? part : `${number} ${name}`;
+const placeKey = s => { const n = s.street ? 5 : 3; return s.precision === "country" ? s.country : `${s.lat.toFixed(n)},${s.lon.toFixed(n)}`; };
 // a point without a city goes by its card
-const placeName = (s, i) => s.city ?? (s.precision === "exact" ? i.title : s.country_name ?? s.value);
+const placeName = (s, i) => s.street ?? s.city ?? (s.precision === "exact" ? i.title : s.country_name ?? s.value);
+/** What keeps a place from being known, or from being known better, in a few words. */
+const WRONG = {
+  street: () => tr("rue non placée"), street_many: () => tr("plusieurs rues ont ce nom"), street_unknown: () => tr("rue introuvable"), street_looking: () => tr("recherche de la rue…"),
+  city_missing: () => tr("la ville manque"), city_unknown: () => tr("ville inconnue"),
+  city_elsewhere: () => tr("cette ville n'est pas dans ce pays"), city_many: () => tr("plusieurs villes ont ce nom"),
+  country_unknown: () => tr("pays inconnu"), country_many: () => tr("plusieurs pays ont ce nom"), coordinates: () => tr("coordonnées illisibles"),
+};
+const wrongWith = s => WRONG[s.trouble] ? el("span", "amber", WRONG[s.trouble]()) : "";
+/** As it was written, with what is wrong in amber. */
+function marked(s) {
+  const at = s.part ? s.value.indexOf(s.part) : -1;
+  return at < 0 ? [s.value] : [s.value.slice(0, at), el("span", "amber", s.part), s.value.slice(at + s.part.length)];
+}
+/** A place once its street was looked for. `before`: the key it had. */
+function afterStreet(s) {
+  const r = s.trouble === "street" && streets.found(s);
+  if (!r) return s;
+  return typeof r === "object" ? { ...s, ...r.at, name: undefined, street: doorName(s.part, r.at), trouble: undefined, before: placeKey(s) } : { ...s, trouble: { many: "street_many", none: "street_unknown", looking: "street_looking" }[r] };
+}
+/** Looks for the streets of the cards of these places. */
+const seek = keys => streets.find(gathered().places.filter(p => keys.includes(p.key)).flatMap(p => p.cards.map(([s]) => s)).filter(s => s.trouble === "street" && s.around));
 /** The places of the cards shown, each with its cards. */
 function gathered() {
   const takes = DATED.find(([k]) => k === placesOf)[2], all = new Map(), unread = [];
-  for (const s of located.inv === current && located.list || []) {
-    const i = byId(s.item);
+  for (const raw of located.inv === current && located.list || []) {
+    const s = afterStreet(raw), i = byId(s.item);
     if (!i || !takes(i)) continue;
     if (!s.precision) { unread.push([s, i]); continue; }
     const k = placeKey(s);
-    if (!all.has(k)) all.set(k, { key: k, name: placeName(s, i), country: s.country_name, code: s.country, only: s.precision === "country", lat: s.lat, lon: s.lon, cards: [] });
+    if (!all.has(k)) all.set(k, { key: k, name: placeName(s, i), country: s.country_name, town: s.street && s.city, code: s.country, before: s.before, only: s.precision === "country", lat: s.lat, lon: s.lon, cards: [] });
     all.get(k).cards.push([s, i]);
   }
+  // its point goes by its cards; one of them may say the same place twice
+  for (const p of all.values()) p.titles = [...new Set(p.cards.map(c => c[1]))].map(i => i.title).filter(Boolean);
   return { places: [...all.values()], unread };
 }
 function paint() {
@@ -136,7 +161,13 @@ function paint() {
   g.setTransform(k, 0, 0, k, 0, 0);
   g.clearRect(0, 0, v.w, v.h);
   const [shape, coast] = outlines(v, e), seen = (x, y) => x > -20 && x < v.w + 20 && y > -20 && y < v.h + 20;
-  if (v.t > 0) { g.fillStyle = `rgba(20, 21, 25, ${v.t * v.t})`; g.fill(shape); }
+  // the dots of the globe go, those of the map come: at the end, once all of the land is in its place
+  if (v.t > 0.7) {
+    const world = v.degree * v.squeeze * 360 * k;
+    g.save(); g.clip(shape); g.setTransform(1, 0, 0, 1, 0, 0);
+    streets.dots(g, k, v.x * k - (v.lon + 180) / 360 * world, v.y * k - (180 - v.north) / 360 * world, world, 0, 0, v.w * k, v.h * k, ((v.t - 0.7) / 0.3) ** 2);
+    g.restore();
+  }
   g.strokeStyle = `rgba(255, 255, 255, ${0.2 + 0.08 * v.t})`;
   g.lineWidth = 0.8;
   g.lineJoin = "round";
@@ -187,7 +218,7 @@ function paint() {
   g.direction = "ltr";
   g.font = `500 11.5px ${letters}`;
   for (const s of [...spots_].sort((a, b) => isOn(b) - isOn(a) || b.count - a.count)) {
-    const r = round(s) + 7, text = shortened(s.places[0].name) + (s.places.length > 1 ? ` +${(s.places.length - 1).toLocaleString(lang)}` : ""), w = g.measureText(text).width;
+    const r = round(s) + 7, more = s.places.reduce((n, p) => n + Math.max(p.titles.length, 1), 0) - 1, text = shortened(s.places[0].titles[0] ?? s.places[0].name) + (more ? ` +${more.toLocaleString(lang)}` : ""), w = g.measureText(text).width;
     const at = [[s.x + r, s.y], [s.x - w - r, s.y], [s.x - w / 2, s.y + r + 6], [s.x - w / 2, s.y - r - 6]].find(([x, y]) => free_(x, y, w));
     if (at) write(text, ...at, w, isOn(s) ? "#f5f6f8" : "#c9ccd2");
   }
@@ -206,7 +237,7 @@ function paint() {
     };
     // the largest cities, then the countries, then the others where there is room
     cities(sights.list.slice(0, 12));
-    if (under_) streets.names(g, v, under_, letters, { free: free_, write, take, known: new Set([...sights.list, ...places].map(c => c.name.toLowerCase())) });
+    if (under_) streets.names(g, v, under_, letters, { free: free_, write, take, known: new Set([...sights.list.map(c => c.name), ...places.flatMap(p => p.titles)].map(n => n.toLowerCase())) });
     const bare = new Set(places.filter(p => p.only).map(p => p.code));
     if (v.degree < 160) {
       g.font = `500 11px ${letters}`;
@@ -220,7 +251,7 @@ function paint() {
     g.globalAlpha = 1;
   }
   $("whole").hidden = near_ < 1.05 && near_ > 0.95;
-  $("credit").hidden = !under_;
+  $("standing").hidden = !under_ || !streets.built(v);
   if (offering !== streets.offered(v)) { offering = !offering; drawAround(); }
   look(v);
 }
@@ -235,6 +266,8 @@ function look(v) {
     // back to the cities, rather than nothing at all
     if (near_ > v.most * 1.01 && streets.lost(v)) return fly(...spin, v.most);
     streets.look(v);
+    // GitHub already sees which streets are looked at there
+    if (streets.near(v)) seek(spots_.filter(s => s.x > 0 && s.x < v.w && s.y > 0 && s.y < v.h).flatMap(s => s.places.map(p => p.key)));
   }, 90);
   if (v.t < 0.4 || v.degree < 28) return;
   const high = v.h / 2 / v.degree * 1.4, wide = Math.min(179, v.w / 2 / (v.degree * Math.cos(spin[1] * RAD)) * 1.4), turned = x => ((x + 540) % 360 + 360) % 360 - 180;
@@ -306,13 +339,12 @@ plane.onpointerup = plane.onpointercancel = e => {
   const { spot } = under(e);
   if (spot) openSpot(spot); else if (chosen.length) { chosen = []; drawAround(); soon(); }
 };
+function choose(keys) { chosen = keys; seek(keys); drawAround(); soon(); }
 /** Several places in one: closer, until they come apart. */
 function openSpot(s) {
   const v = view();
   if (s.places.length > 1 && near_ < v.most * 0.95) return fly(s.places[0].lon, s.places[0].lat, Math.max(v.end, near_ * 2.2));
-  chosen = s.places.map(p => p.key);
-  drawAround();
-  soon();
+  choose(s.places.map(p => p.key));
 }
 plane.addEventListener("wheel", e => {
   e.preventDefault();
@@ -348,13 +380,35 @@ async function readPlaces() {
   paint();
 }
 streets.changed = soon;
+streets.moved = () => {
+  if (page !== "places") return;
+  // a card that went to its street is still the one that was chosen
+  for (const p of gathered().places) if (p.before && chosen.includes(p.before) && !chosen.includes(p.key)) chosen.push(p.key);
+  drawAround();
+  soon();
+};
 function drawPlaces() { if (page === "places") readPlaces(); else streets.forget(); }
+/** As it was written, with this city in the stead of the one that could be several: the street before it stays. */
+function withCity(s, label) {
+  const at = s.part ? s.value.indexOf(s.part) : -1;
+  if (at < 0) return label;
+  const after = s.value.slice(at + s.part.length), said = after.replace(/^[,;\s]+|[,;\s]+$/g, "");
+  return s.value.slice(0, at) + label + (label.includes(said) ? "" : after);
+}
 /** Writes one of the cities a name could be in its stead, in the detail it was read in. */
 function settle(s, i, label) {
   const all = (i.fields ?? []).map(f => ({ name: f.name, value: f.value })), n = all.findIndex(f => f.name === s.field && f.value.trim() === s.value);
-  if (n >= 0) all[n].value = label; else if (!s.field) all.push({ name: "Ville", value: label }); else return openDated(i);
+  if (n >= 0) all[n].value = withCity(s, label); else if (!s.field) all.push({ name: "Ville", value: label }); else return openDated(i);
   change([{ op: "update", item: i.uuid, patch: { fields: all, ...i.url_at != null ? { url_at: i.url_at } : {} } }]);
 }
+/** Where a point is, to be copied. */
+function whereIs(p) {
+  const text = `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`, b = push("copy", text, "where", () => copy(text, tr("Copié")));
+  b.title = tr("Copier les coordonnées");
+  return b;
+}
+/** How close to be, there, for a zoom of the usual map of the Web. */
+const nearFor = (lat, zoom) => 2 ** zoom * 512 / 360 / Math.cos(lat * RAD) / RAD / (view().r / near_);
 function drawAround() {
   if (page !== "places") return;
   const focus = layer.contains(document.activeElement) ? [...layer.querySelectorAll("button")].indexOf(document.activeElement) : -1;
@@ -375,9 +429,11 @@ function drawAround() {
   if (mine.length) {
     const name = el("strong", "", mine.map(p => p.name).join(", ")), only = mine.every(p => p.only);
     name.dir = "auto";
-    card = el("aside", "float sheet_", el("header", "", el("div", "words", name, el("small", "", only ? tr("Le pays est connu, pas la ville") : [...new Set(mine.map(p => p.country).filter(c => c && c !== mine[0].name))].join(", "))), closer(() => { chosen = []; drawAround(); soon(); plane.focus(); })),
+    card = el("aside", "float sheet_", el("header", "", el("div", "words", name, el("small", "", only ? tr("Le pays est connu, pas la ville") : [...new Set([mine.length === 1 && mine[0].town, ...mine.map(p => p.country)].filter(c => c && c !== mine[0].name))].join(", "))), mine.length > 1 || only ? "" : tool("scope", tr("Voir de près"), () => fly(mine[0].lon, mine[0].lat, nearFor(mine[0].lat, 16.2))), closer(() => { chosen = []; drawAround(); soon(); plane.focus(); })),
+      mine.length === 1 && (cards[0][0].street || cards[0][0].precision === "exact") ? whereIs(mine[0]) : "",
       el("div", "all", ...cards.map(([s, i]) => {
-        const title = el("strong", "", i.title), b = el("button", "row", el("span", "square", icon(symbol(i), 13)), el("span", "words", title, el("small", "", [typeName(i), label(s, i)].filter(Boolean).join(" · "))));
+        const title = el("strong", "", i.title), b = el("button", "row", el("span", "square", icon(symbol(i), 13)), el("span", "words", title, el("small", "", [s.trouble ? "" : typeName(i), label(s, i)].filter(Boolean).join(" · "), s.trouble ? " · " : "", wrongWith(s))));
+        if (s.trouble?.startsWith("street")) b.title = `${s.part}\n${tr("Le point est au centre de la ville. Hush cherche la rue quand les rues sont affichées ; sinon, écris des coordonnées.")}`;
         title.dir = "auto";
         b.style.setProperty("--tint", tint(i));
         b.onclick = () => openDated(i);
@@ -387,31 +443,33 @@ function drawAround() {
   const ask = !unread.length ? "" : action("", "pill ask", () => { asking_ = !asking_; drawAround(); });
   if (ask) { ask.append(el("i"), tr("%lld lieux à préciser", unread.length)); ask.setAttribute("aria-expanded", asking_); }
   const misread = !asking_ ? "" : el("section", "float sheet_ misplaced", ...unread.map(([s, i]) => {
-    const value = el("strong", "", s.value), many = s.choices?.length;
-    value.dir = "auto";
+    const value = el("strong", "", ...marked(s)), many = s.choices?.length;
+    value.dir = "auto"; value.title = s.value;
     const b = !writable ? "" : action(many ? tr("Choisir") : tr("Corriger"), "", () => {
       if (!many) return openDated(i);
       const r = b.getBoundingClientRect();
       menu(r.left, r.bottom + 4, [s.choices.map(c => ["mappin", c.label, () => settle(s, i, c.label)])], [tr("plusieurs villes ont ce nom"), s.value]);
     });
-    return el("div", "", el("span", "words", value, el("small", "", [i.title, label(s, i), many ? tr("plusieurs villes ont ce nom") : tr("pas compris")].filter(Boolean).join(" · "))), b);
+    return el("div", "", el("span", "words", value, el("small", "", wrongWith(s), " · ", [i.title, label(s, i)].filter(Boolean).join(" · "))), b);
   }));
   const none = ready && !places.length ? el("div", "float none", el("strong", "", placesOf === "all" ? tr("Aucun lieu") : tr("Rien trouvé")), placesOf === "all" ? el("p", "soft", tr("Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.")) : "") : "";
   const whole = tool("globe", tr("Revenir au globe"), toGlobe, 15), step_ = f => () => { const v = view(); fly(...spin, near_ * f); };
   whole.id = "whole";
-  const credit = el("small", "credit", "© OpenStreetMap");
-  credit.id = "credit";
-  credit.hidden = true;
+  const standing = el("button", streets.stand() ? "tool on" : "tool", "3D");
+  standing.type = "button"; standing.id = "standing"; standing.hidden = true;
+  standing.title = tr("Bâtiments en 3D");
+  standing.setAttribute("aria-label", standing.title); standing.setAttribute("aria-pressed", streets.stand());
+  standing.onclick = () => { streets.standing(!streets.stand()); drawAround(); soon(); };
   const offer = !offering ? "" : el("div", "float none offer", el("strong", "", tr("Afficher les rues ?")), el("p", "soft", tr("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.")),
     el("div", "row_", action(tr("Non merci"), "", () => streets.choose(false)), action(tr("Afficher les rues"), "main", () => streets.choose(true))));
   whole.hidden = near_ < 1.05;
-  layer.replaceChildren(hero(tr("Lieux"), about, pills, writable ? add : ""), card, el("div", "low", misread, ask), none, offer, credit,
-    el("div", "float bar nearer", whole, tool("minus", tr("Réduire"), step_(1 / 1.8), 15), tool("plus", tr("Agrandir"), step_(1.8), 15)));
+  layer.replaceChildren(el("div", "float choice", pills, writable ? add : ""), card, el("div", "low", misread, ask), none, offer,
+    el("div", "float bar nearer", standing, whole, tool("minus", tr("Réduire"), step_(1 / 1.8), 15), tool("plus", tr("Agrandir"), step_(1.8), 15)));
   // for the keyboard and for those who do not see the globe: the same places, one after the other
   reach.replaceChildren(...places.map(p => {
-    const b = el("button", "", `${p.name}, ${tr("%lld éléments", p.cards.length)}`);
+    const b = el("button", "", `${[...p.titles.slice(0, 3), p.name].join(", ")}, ${tr("%lld éléments", p.cards.length)}`);
     b.onfocus = () => { if (b.matches(":focus-visible")) fly(p.lon, p.lat, near_); };
-    b.onclick = () => { chosen = [p.key]; drawAround(); soon(); };
+    b.onclick = () => choose([p.key]);
     return b;
   }));
   plane.setAttribute("role", "img");

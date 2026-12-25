@@ -154,7 +154,7 @@ pub extern "C" fn hush_update(request: *const c_char, on: Option<extern "C" fn(u
 pub extern "C" fn hush_streets(request: *const c_char) -> *mut c_char {
     guard(std::ptr::null_mut(), || {
         let q: Value = serde_json::from_str(&need(request, "demande")?)?;
-        let r = hush_streets::answer(&q).map_err(|f| Fail { code: f.code().into(), message: "rues indisponibles".into() })?;
+        let r = hush_streets::answer(&q, hush_core::fold).map_err(|f| Fail { code: f.code().into(), message: "rues indisponibles".into() })?;
         Ok(out(r.to_string()))
     })
 }
