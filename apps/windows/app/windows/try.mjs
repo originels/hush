@@ -292,7 +292,15 @@ await check("both close by their own button", async () => {
   return `codes ${app.exitCode}, ${other?.exitCode}`;
 });
 await check("the new version took the place of the first", async () => {
-  await until(() => { try { return !readFileSync(exe).equals(first); } catch { return false; } }, 60, "still the first one");
+  const changed = () => { try { return !readFileSync(exe).equals(first); } catch { return false; } };
+  try { await until(changed, 60, "still the first one"); } catch (e) {
+    // why not: what runs, what was kept, and whether the same installer does it when asked by hand
+    const kept = join(process.env.LOCALAPPDATA, "io.github.originels.hush", "update", "9.0.0", "Hush-Windows.exe");
+    const runs = ps("(Get-Process Hush*, msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + ' ' + $_.Id }) -join ', '");
+    let hand = "not kept";
+    if (existsSync(kept)) try { execFileSync(kept, ["/S", "/UPDATE"], { timeout: 120000 }); hand = changed() ? "it works" : "nothing changes"; } catch (x) { hand = String(x.message).slice(0, 200); }
+    throw new Error(`${e.message} · running: ${runs || "nothing"} · by hand: ${hand}`);
+  }
   await wait(3000);
   must(ps("@(Get-Process Hush -ErrorAction SilentlyContinue).Count") === "0", "Hush started again, though nobody asked");
 });

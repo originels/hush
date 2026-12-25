@@ -146,9 +146,12 @@ pub fn finish(app: &AppHandle) {
     use std::os::windows::process::CommandExt;
     let s = app.state::<Update>();
     let Some((p, f)) = s.file.lock().unwrap().take() else { return };
-    // another Hush is open: it would be closed under its person's hands. It installs it, when it quits.
+    // another Hush is open: it would be closed under its person's hands. The next one that quits installs it.
     let Some(here) = s.here.lock().unwrap().take() else { return };
-    if here.unlock().is_err() || here.try_lock().is_err() || !update::intact(&p, &f.entry) {
+    let _ = here.unlock();
+    // one that is closing too takes a moment
+    let alone = (0..30).any(|_| here.try_lock().is_ok() || { std::thread::sleep(std::time::Duration::from_millis(100)); false });
+    if !alone || !update::intact(&p, &f.entry) {
         return;
     }
     // no window at all, the language and the folder of the first time; /R: starts Hush after
