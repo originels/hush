@@ -145,3 +145,39 @@ Sync it over Tor|Synchronise-le par Tor|Sincronízalo por Tor|Synchronisiere üb
 Hush writes one file and one code: the other person gets their own copy, with its history.|Hush écrit un fichier et un code : l’autre personne reçoit sa propre copie, avec son historique.|Hush escribe un archivo y un código: la otra persona recibe su propia copia, con su historial.|Hush schreibt eine Datei und einen Code: Die andere Person bekommt ihre eigene Kopie, mit Verlauf.
 Everyone works on the same project, straight from one computer to the other, with no server in the middle.|Tout le monde travaille sur le même projet, directement d’un ordinateur à l’autre, sans serveur au milieu.|Todos trabajan en el mismo proyecto, directamente de un ordenador a otro, sin servidor en medio.|Alle arbeiten am selben Projekt, direkt von einem Computer zum anderen, ohne Server dazwischen.
 Logos of the apps and sites Hush knows|Logos des applications et des sites que Hush connaît|Logos de las aplicaciones y los sitios que Hush conoce|Logos der Apps und Websites, die Hush kennt
+How|Comment|Cómo|Wie
+Topology links what you find: who, what, and what ties them together.|La Topologie relie ce que tu trouves : qui, quoi, et ce qui les unit.|La Topología une lo que encuentras: quién, qué y lo que los conecta.|Die Topologie verknüpft, was du findest: wer, was und was sie verbindet.
+The graph of a project: the ship Mary Celeste linked to its captain, its port, the ship that found it and the court|Le graphe d’un projet : le navire Mary Celeste relié à son capitaine, à son port, au navire qui l’a retrouvé et au tribunal|El grafo de un proyecto: el barco Mary Celeste unido a su capitán, su puerto, el barco que lo encontró y el tribunal|Der Graph eines Projekts: das Schiff Mary Celeste, verknüpft mit seinem Kapitän, seinem Hafen, dem Schiff, das es fand, und dem Gericht
+Where|Où|Dónde|Wo
+Cartography puts your places on a globe. Come closer: the city, then the street.|La Cartographie pose tes lieux sur un globe. Zoome : la ville, puis la rue.|La Cartografía coloca tus lugares en un globo. Acércate: la ciudad y luego la calle.|Die Kartografie setzt deine Orte auf einen Globus. Komm näher: erst die Stadt, dann die Straße.
+The places of the same project on a globe, which opens into a map down to a street of Gibraltar|Les lieux du même projet sur un globe, qui devient une carte jusqu’à une rue de Gibraltar|Los lugares del mismo proyecto en un globo, que se convierte en un mapa hasta una calle de Gibraltar|Die Orte desselben Projekts auf einem Globus, der sich zu einer Karte bis hin zu einer Straße in Gibraltar öffnet
+When|Quand|Cuándo|Wann
+Chronology puts every date in order, from the years down to the seconds.|La Chronologie remet chaque date dans l’ordre, des années jusqu’aux secondes.|La Cronología pone cada fecha en orden, de los años a los segundos.|Die Chronologie ordnet jedes Datum, von den Jahren bis zu den Sekunden.
+The dates of the same project on a line, from 1861 to 1885, then closer on the end of 1872|Les dates du même projet sur une ligne, de 1861 à 1885, puis de plus près à la fin de 1872|Las fechas del mismo proyecto en una línea, de 1861 a 1885, y luego más cerca, a finales de 1872|Die Daten desselben Projekts auf einer Linie, von 1861 bis 1885, dann näher am Ende des Jahres 1872
+Person|Personne|Persona|Person
+Place|Lieu|Lugar|Ort
+Launched|Lancement|Botadura|Stapellauf
+Brigantine|Brigantin|Bergantín goleta|Brigantine
+Admiralty court|Tribunal maritime|Tribunal marítimo|Seegericht
+captain|capitaine|capitán|Kapitän
+sailed from|parti de|zarpó de|lief aus von
+found by|retrouvé par|hallado por|gefunden von
+judged at|jugé au|juzgado en|verhandelt vor
+Last entry in the log|Dernière note du journal de bord|Última nota del diario de a bordo|Letzter Eintrag im Logbuch
+dates|dates|fechas|Daten
+Launched in Nova Scotia|Lancement en Nouvelle-Écosse|Botadura en Nueva Escocia|Stapellauf in Neuschottland
+Leaves New York|Départ de New York|Sale de Nueva York|Abfahrt aus New York
+Found with nobody aboard|Retrouvé sans personne à bord|Hallado sin nadie a bordo|Ohne Besatzung gefunden
+Reaches Gibraltar|Arrivée à Gibraltar|Llega a Gibraltar|Ankunft in Gibraltar
+The hearing opens|Début de l’audience|Empieza la vista|Beginn der Verhandlung
+Wrecked off Haiti|Naufrage au large d’Haïti|Naufragio frente a Haití|Schiffbruch vor Haiti
+Type|Type|Tipo|Typ
+Flag|Pavillon|Bandera|Flagge
+United States|États-Unis|Estados Unidos|USA
+Role|Rôle|Rol|Rolle
+Captain|Capitaine|Capitán|Kapitän
+Date of birth|Date de naissance|Fecha de nacimiento|Geburtsdatum
+Date|Date|Fecha|Datum
+Address|Adresse|Dirección|Adresse
+212 KB · PDF|212 ko · PDF|212 KB · PDF|212 KB · PDF
+log|journal de bord|diario|Logbuch

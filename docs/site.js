@@ -193,7 +193,7 @@ function wire() {
       const m = (a[1] + b[1]) / 2;
       d = `M${a}C${a[0]} ${m} ${b[0]} ${m} ${b}`;
     }
-    return `<path d="${d}"/>` + (calm.matches ? "" : `<circle r="${beside ? 4 : 3}"${out ? ' class="gone"' : ""} style="offset-path: path('${d}'); animation-delay: ${(i * 1.27) % 3.6 - 3.6}s"/>`);
+    return `<path d="${d}"/>` + (calm.matches ? "" : `<circle r="${beside ? 4 : 3}" style="offset-path: path('${d}'); animation-delay: ${(i * 1.27) % 3.6 - 3.6}s"/>`);
   };
   wires.innerHTML = [...flow.querySelectorAll(".in li")].map((c, i) => one(c, false, i)).join("") + [...flow.querySelectorAll(".out li")].map((c, i) => one(c, true, i + 2)).join("");
 }

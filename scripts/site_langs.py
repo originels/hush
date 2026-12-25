@@ -92,7 +92,7 @@ def main():
             html = re.sub("\x00(\\d+)\x00", lambda m: parts[int(m[1])], html)
             direction = ' dir="rtl"' if lang in RIGHT_TO_LEFT else ""
             html = html.replace('<html lang="en">', f'<html lang="{lang}"{direction}>')
-            html = re.sub(r'(href|src)="(assets/|site\.css|site\.js)', r'\1="../\2', html)
+            html = re.sub(r'(href|src)="(assets/|site\.css|site\.js|views\.js)', r'\1="../\2', html)
             html = html.replace("<head>", "<head>\n  <!-- Made by scripts/site_langs.py: edit the English page instead. -->", 1)
             (DOCS / lang / page).write_text(html)
     unused = [cells[0] for cells in table if cells[0] not in used]
