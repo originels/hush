@@ -119,12 +119,16 @@ cargo build --release
 | `core/crates/hush-ffi` | ce qui relie le cœur à l'app |
 | `apps/mac` | l'app macOS, en SwiftUI |
 | `apps/windows` | l'app Windows et Linux, avec [Tauri](https://tauri.app) |
+| `streets` | ce qui fabrique les rues, les immeubles et les adresses de la carte |
 | `i18n` | les traductions de l'app |
 | `docs` | le site et les documents ci-dessous |
 
 Les documents : [le format du fichier](docs/FORMAT.md), pour que chacun puisse le relire ou l'ouvrir avec un autre
 programme, [le partage et la synchronisation](docs/SYNC.md), [les fichiers et dossiers](docs/FICHIERS.md),
 [le design de l'app](docs/DESIGN.md) et [les idées](docs/FEATURES.md).
+
+Les rues et les immeubles de la carte sont dans les publications dont le nom commence par « map », et viennent
+d'[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). Le dossier [streets](streets) les fabrique.
 
 ## Usage responsable
 

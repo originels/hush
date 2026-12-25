@@ -123,6 +123,7 @@ cargo build --release
 | `core/crates/hush-ffi` | what links the core to the app |
 | `apps/mac` | the macOS app, in SwiftUI |
 | `apps/windows` | the Windows and Linux app, with [Tauri](https://tauri.app) |
+| `streets` | what makes the streets, buildings and addresses of the map |
 | `i18n` | the app's translations |
 | `docs` | the website and the documents below |
 
@@ -130,8 +131,8 @@ The documents are in French: [the file format](docs/FORMAT.md), so that anyone c
 program, [sharing and sync](docs/SYNC.md), [files and folders](docs/FICHIERS.md), [the app's design](docs/DESIGN.md)
 and [ideas](docs/FEATURES.md).
 
-The streets and buildings of the map are kept in [hush-streets](https://github.com/originels/hush-streets), and come from
-[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+The streets and buildings of the map are in the releases whose name starts with « map », and come from
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). [streets](streets) makes them.
 
 ## Responsible use
 

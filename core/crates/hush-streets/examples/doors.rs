@@ -2,7 +2,7 @@
 //!
 //!     cargo run --release --example doors -- <folder> <date>
 //!
-//! It reads what doors.py writes: « = fr-addresses-20261216/16-11 » begins a file; then a line for each door, those of a zone
+//! It reads what doors.py writes: « = map-addresses-20261216/fr-16-11 » begins a file; then a line for each door, those of a zone
 //! together: the zone, the tile of zoom 12, the street, the town, the number, and where it is in the tile.
 
 use std::collections::BTreeMap;

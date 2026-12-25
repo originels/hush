@@ -46,13 +46,13 @@ fn fake(file: Vec<u8>) -> Fake {
             // another zone comes before
             let file = [b"other", &kept.lock().unwrap()[..]].concat();
             let path = line.split(' ').nth(1).unwrap();
-            let zones = br#"{"date": "20261224", "zones": {"pt-1/15-12": [[121, 98, 5]], "../x": [[1, 1, 0]]}}"#;
+            let zones = br#"{"date": "20261224", "zones": {"map-streets-1/pt-15-12": [[121, 98, 5]], "../x": [[1, 1, 0]]}}"#;
             let mut say = |head: &str, b: &[u8]| {
                 let _ = write!(s, "HTTP/1.1 {head}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b.len()).and_then(|()| s.write_all(b));
             };
             match (path, range) {
-                ("/zones/zones.json" | "/zones/buildings.json", _) => say("200 OK", zones),
-                ("/pt-1/15-12.streets", _) => {
+                ("/map-lists/zones.json" | "/map-lists/buildings.json", _) => say("200 OK", zones),
+                ("/map-streets-1/pt-15-12.streets", _) => {
                     over.store(false, Ordering::SeqCst);
                     say("302 Found\r\nLocation: /signed", b"")
                 }

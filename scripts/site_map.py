@@ -4,7 +4,7 @@
     python3 -I scripts/site_map.py <vault> <streets>
 
 <vault>: the folder of outlines.bin and places.bin (core/crates/hush-core/src/vault). <streets>: a folder that keeps what
-was read of https://github.com/originels/hush-streets. Only the pieces around the place shown are asked for. The land is
+was read of https://github.com/originels/hush, in the releases « map-… ». Only the pieces around the place shown are asked for. The land is
 from Natural Earth, the names of the cities from GeoNames, the streets and buildings from OpenStreetMap.
 """
 import json
@@ -15,7 +15,7 @@ import zlib
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "docs/assets/map.json"
-FROM = "https://github.com/originels/hush-streets/releases/download/"
+FROM = "https://github.com/originels/hush/releases/download/"
 # where the block goes down to: Main Street, Gibraltar
 LON, LAT = -5.35320, 36.13760
 LANGS = ["ar", "de", "en", "es", "fa", "fr", "pt", "ru", "tr", "zh"]
@@ -197,7 +197,7 @@ class Files:
 
     def piece(self, what, levels, z, x, y):
         if what not in self.lists:
-            data = json.loads(self.get(f"{FROM}zones/{what}.json", what + ".json"))
+            data = json.loads(self.get(f"{FROM}map-lists/{what}.json", what + ".json"))
             self.lists[what] = {(a, b): (name, at) for name, all_ in data["zones"].items() for a, b, at in all_}
         side = 1 << z - 8
         zone = (x // side, y // side)

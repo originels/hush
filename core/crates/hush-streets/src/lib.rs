@@ -1,7 +1,7 @@
-//! The streets under the places of a project, from the releases of a GitHub repository of the project.
+//! The streets under the places of a project, from the releases of its GitHub.
 //!
 //! The Earth is cut into zones of about 100 km: the tiles of zoom 8 of the usual map of the Web. The zones of a
-//! country that are near each other follow one another in a file, in the release of that country; `zones.json` says which
+//! country that are near each other follow one another in a file; `zones.json`, in the release « map-lists », says which
 //! there are and where each begins. A zone is made of small pieces (piece.rs), and starts with where each one is: only
 //! those in sight are asked for, as parts of the file. Nothing is written on the disk.
 //!
@@ -25,11 +25,11 @@ pub use doors::Road;
 pub use find::Found;
 pub use piece::{Building, Kind, Label, Line, Piece, Place};
 
-/// Where the streets are: https://github.com/originels/hush-streets, which makes them.
+/// Where the streets are: the releases « map-… » of https://github.com/originels/hush, made by its folder `streets`.
 /// It can be replaced when compiling, to try others. Empty: this copy of Hush has none, and does not speak of them.
 const FROM: &str = match option_env!("HUSH_STREETS_FROM") {
     Some(u) => u,
-    None => "https://github.com/originels/hush-streets/releases/download/",
+    None => "https://github.com/originels/hush/releases/download/",
 };
 
 /// The zooms the pieces are cut at. Between two of them, the nearest is drawn larger or smaller.
@@ -64,7 +64,7 @@ impl Fault {
     }
 }
 
-/// The zones there are, by file (« pt-20261224/15-12 »: the release, then the name): each with where it begins in it.
+/// The zones there are, by file (« map-streets-20261224/pt-15-12 »: the release, then the name): each with where it begins in it.
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct Zones {
     /// The day of the map they were cut from.
@@ -200,7 +200,7 @@ impl Streets {
         if let Some(z) = &*kept {
             return Ok(z.clone());
         }
-        let mut r = self.web.get(format!("{}zones/{}.json", self.from, self.list)).call().map_err(|_| Fault::Unreachable)?;
+        let mut r = self.web.get(format!("{}map-lists/{}.json", self.from, self.list)).call().map_err(|_| Fault::Unreachable)?;
         let b = r.body_mut().with_config().limit(MOST).read_to_vec().map_err(|_| Fault::Unreachable)?;
         let all: Zones = serde_json::from_slice(&b).map_err(|_| Fault::Unreadable)?;
         // a release and a file are words, never another path

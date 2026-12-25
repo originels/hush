@@ -1,0 +1,46 @@
+# To be run once, then removed: brings the streets of originels/hush-streets into the releases « map-… » of this repository.
+name: Move the streets
+run-name: Move the streets of ${{ inputs.countries || 'the world' }}
+on:
+  workflow_dispatch:
+    inputs:
+      countries:
+        description: Two letters each (mt gi); nothing for all
+        default: ''
+permissions:
+  contents: write
+concurrency: streets
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  COUNTRIES: ${{ inputs.countries }}
+defaults:
+  run:
+    working-directory: streets
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          [[ $COUNTRIES =~ ^[a-z\ ,]*$ ]]
+          ./releases.sh map-streets-20261224 map-buildings-20261224 map-addresses-20261216 map-lists
+  bring:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 move.py "$COUNTRIES" ${{ matrix.machine }} 6
+  list:
+    needs: bring
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 move.py "$COUNTRIES" lists
+          ./upload.sh map-lists out/*.json
