@@ -71,6 +71,14 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
 L'app ne va en ligne que pour trois choses : Tor, afin de synchroniser avec les membres d'un projet, et les mises à
 jour, activés au départ ; et les rues de la carte, qui viennent de GitHub si tu dis oui. Chacune se coupe.
 
+<div align="center">
+
+<img src="docs/assets/map-fr.png" width="860" alt="La Cartographie : un lieu du projet dans les rues de Gibraltar">
+
+<img src="docs/assets/timeline-fr.png" width="860" alt="La Chronologie : les dates du projet dans l'ordre, de novembre à décembre 1872">
+
+</div>
+
 ### Pas encore là
 
 - Le verrouillage automatique, Touch ID et les clés physiques.

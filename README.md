@@ -75,6 +75,14 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
 The app goes online for three things only: Tor, to sync with the members of a project, and [updates](#updates), both on
 by default; and the streets of the map, which come from GitHub if you say yes. You can turn each of them off.
 
+<div align="center">
+
+<img src="docs/assets/map.png" width="860" alt="Cartography: a place of the project on the streets of Gibraltar">
+
+<img src="docs/assets/timeline.png" width="860" alt="Chronology: the dates of the project in order, from November to December 1872">
+
+</div>
+
 ### Not there yet
 
 - Locking by itself after a while, Touch ID and hardware keys.

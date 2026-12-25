@@ -35,14 +35,19 @@ License|Licence|Licencia|Lizenz
 Hush is a free app for open-source research. Your files, notes and leads sit on one graph, in an encrypted file that remembers every version. Share it by file or over Tor.|Hush est un logiciel libre de recherche en sources ouvertes. Tes fichiers, tes notes et tes pistes tiennent sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. Partage-le par fichier ou par Tor.|Hush es una app libre para investigar en fuentes abiertas. Tus archivos, notas y pistas están en un solo grafo, dentro de un archivo cifrado que recuerda cada versión. Compártelo por archivo o por Tor.|Hush ist eine freie App für Open-Source-Recherche. Deine Dateien, Notizen und Spuren liegen auf einem Graphen, in einer verschlüsselten Datei, die sich jede Version merkt. Teile sie als Datei oder über Tor.
 Free, open-source research app: one encrypted .hush file holds your files, notes, links and graph, versioned like Git and shared over Tor. No sign-up, no server.|Logiciel de recherche libre : un fichier .hush chiffré garde tes fichiers, notes, liens et graphe, versionné comme Git et partagé par Tor. Sans inscription ni serveur.|App de investigación libre: un archivo .hush cifrado guarda tus archivos, notas, enlaces y grafo, versionado como Git y compartido por Tor. Sin registro ni servidor.|Freie Recherche-App: Eine verschlüsselte .hush-Datei hält deine Dateien, Notizen, Links und deinen Graphen, versioniert wie Git und über Tor geteilt. Ohne Anmeldung, ohne Server.
 Early release, not audited yet|Version précoce, pas encore auditée|Versión temprana, aún sin auditar|Frühe Version, noch nicht geprüft
-Try it: drag a card, then open History, Members or Tor from the sidebar.|Essaie : déplace une carte, puis ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: mueve una tarjeta y abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Zieh eine Karte und öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
+Try it: drag a card, then open Cartography, Chronology or Members from the sidebar.|Essaie : déplace une carte, puis ouvre Cartographie, Chronologie ou Membres dans la barre latérale.|Pruébalo: mueve una tarjeta y abre Cartografía, Cronología o Miembros en la barra lateral.|Probier es aus: Zieh eine Karte und öffne Kartografie, Chronologie oder Mitglieder in der Seitenleiste.
 That part is waiting in the real app.|Cette partie t’attend dans la vraie app.|Esa parte te espera en la app de verdad.|Dieser Teil wartet in der echten App.
 Merged into the original.|Fusionné dans l’original.|Fusionado en el original.|Ins Original zusammengeführt.
 The app's sidebar|La barre latérale de l’app|La barra lateral de la app|Die Seitenleiste der App
 6 items · 5 links|6 éléments · 5 liens|6 elementos · 5 vínculos|6 Einträge · 5 Verbindungen
-Graph|Graphe|Grafo|Graph
 Files|Fichiers|Archivos|Dateien
-History|Historique|Historial|Verlauf
+Topology|Topologie|Topología|Topologie
+Cartography|Cartographie|Cartografía|Kartografie
+Chronology|Chronologie|Cronología|Chronologie
+Media library|Médiathèque|Mediateca|Mediathek
+Log|Journal|Registro|Protokoll
+No places|Aucun lieu|Ningún lugar|Keine Orte
+Write a city, a country or coordinates in the details of a card: it takes its place here by itself.|Écris une ville, un pays ou des coordonnées dans les détails d’une carte : elle se place ici toute seule.|Escribe una ciudad, un país o unas coordenadas en los detalles de una tarjeta: se coloca aquí sola.|Schreib eine Stadt, ein Land oder Koordinaten in die Details einer Karte: Sie ordnet sich hier von selbst ein.
 Trash|Corbeille|Papelera|Papierkorb
 Members|Membres|Miembros|Mitglieder
 Synced|Synchronisé|Sincronizado|Synchronisiert
@@ -127,7 +132,7 @@ Share a file, or work together live.|Partage un fichier, ou travaillez ensemble 
 With a file|Avec un fichier|Con un archivo|Mit einer Datei
 Code|Code|Código|Code
 Over Tor|Par Tor|Por Tor|Über Tor
-Try it: open History, Members or Tor from the sidebar.|Essaie : ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
+Try it: open Cartography, Chronology or Members from the sidebar.|Essaie : ouvre Cartographie, Chronologie ou Membres dans la barre latérale.|Pruébalo: abre Cartografía, Cronología o Miembros en la barra lateral.|Probier es aus: Öffne Kartografie, Chronologie oder Mitglieder in der Seitenleiste.
 macOS 15 or later|macOS 15 ou plus récent|macOS 15 o posterior|macOS 15 oder neuer
 Windows 10 or 11|Windows 10 ou 11|Windows 10 u 11|Windows 10 oder 11
 Copy|Copier|Copiar|Kopieren
@@ -145,3 +150,39 @@ Sync it over Tor|Synchronise-le par Tor|Sincronízalo por Tor|Synchronisiere üb
 Hush writes one file and one code: the other person gets their own copy, with its history.|Hush écrit un fichier et un code : l’autre personne reçoit sa propre copie, avec son historique.|Hush escribe un archivo y un código: la otra persona recibe su propia copia, con su historial.|Hush schreibt eine Datei und einen Code: Die andere Person bekommt ihre eigene Kopie, mit Verlauf.
 Everyone works on the same project, straight from one computer to the other, with no server in the middle.|Tout le monde travaille sur le même projet, directement d’un ordinateur à l’autre, sans serveur au milieu.|Todos trabajan en el mismo proyecto, directamente de un ordenador a otro, sin servidor en medio.|Alle arbeiten am selben Projekt, direkt von einem Computer zum anderen, ohne Server dazwischen.
 Logos of the apps and sites Hush knows|Logos des applications et des sites que Hush connaît|Logos de las aplicaciones y los sitios que Hush conoce|Logos der Apps und Websites, die Hush kennt
+How|Comment|Cómo|Wie
+Topology links what you find: who, what, and what ties them together.|La Topologie relie ce que tu trouves : qui, quoi, et ce qui les unit.|La Topología une lo que encuentras: quién, qué y lo que los conecta.|Die Topologie verknüpft, was du findest: wer, was und was sie verbindet.
+The graph of a project: the ship Mary Celeste linked to its captain, its port, the ship that found it and the court|Le graphe d’un projet : le navire Mary Celeste relié à son capitaine, à son port, au navire qui l’a retrouvé et au tribunal|El grafo de un proyecto: el barco Mary Celeste unido a su capitán, su puerto, el barco que lo encontró y el tribunal|Der Graph eines Projekts: das Schiff Mary Celeste, verknüpft mit seinem Kapitän, seinem Hafen, dem Schiff, das es fand, und dem Gericht
+Where|Où|Dónde|Wo
+Cartography puts your places on a globe. Come closer: the city, then the street.|La Cartographie pose tes lieux sur un globe. Zoome : la ville, puis la rue.|La Cartografía coloca tus lugares en un globo. Acércate: la ciudad y luego la calle.|Die Kartografie setzt deine Orte auf einen Globus. Komm näher: erst die Stadt, dann die Straße.
+The places of the same project on a globe, which opens into a map down to a street of Gibraltar|Les lieux du même projet sur un globe, qui devient une carte jusqu’à une rue de Gibraltar|Los lugares del mismo proyecto en un globo, que se convierte en un mapa hasta una calle de Gibraltar|Die Orte desselben Projekts auf einem Globus, der sich zu einer Karte bis hin zu einer Straße in Gibraltar öffnet
+When|Quand|Cuándo|Wann
+Chronology puts every date in order, from the years down to the seconds.|La Chronologie remet chaque date dans l’ordre, des années jusqu’aux secondes.|La Cronología pone cada fecha en orden, de los años a los segundos.|Die Chronologie ordnet jedes Datum, von den Jahren bis zu den Sekunden.
+The dates of the same project on a line, from 1861 to 1885, then closer on the end of 1872|Les dates du même projet sur une ligne, de 1861 à 1885, puis de plus près à la fin de 1872|Las fechas del mismo proyecto en una línea, de 1861 a 1885, y luego más cerca, a finales de 1872|Die Daten desselben Projekts auf einer Linie, von 1861 bis 1885, dann näher am Ende des Jahres 1872
+Person|Personne|Persona|Person
+Place|Lieu|Lugar|Ort
+Launched|Lancement|Botadura|Stapellauf
+Brigantine|Brigantin|Bergantín goleta|Brigantine
+Admiralty court|Tribunal maritime|Tribunal marítimo|Seegericht
+captain|capitaine|capitán|Kapitän
+sailed from|parti de|zarpó de|lief aus von
+found by|retrouvé par|hallado por|gefunden von
+judged at|jugé au|juzgado en|verhandelt vor
+Last entry in the log|Dernière note du journal de bord|Última nota del diario de a bordo|Letzter Eintrag im Logbuch
+dates|dates|fechas|Daten
+Launched in Nova Scotia|Lancement en Nouvelle-Écosse|Botadura en Nueva Escocia|Stapellauf in Neuschottland
+Leaves New York|Départ de New York|Sale de Nueva York|Abfahrt aus New York
+Found with nobody aboard|Retrouvé sans personne à bord|Hallado sin nadie a bordo|Ohne Besatzung gefunden
+Reaches Gibraltar|Arrivée à Gibraltar|Llega a Gibraltar|Ankunft in Gibraltar
+The hearing opens|Début de l’audience|Empieza la vista|Beginn der Verhandlung
+Wrecked off Haiti|Naufrage au large d’Haïti|Naufragio frente a Haití|Schiffbruch vor Haiti
+Type|Type|Tipo|Typ
+Flag|Pavillon|Bandera|Flagge
+United States|États-Unis|Estados Unidos|USA
+Role|Rôle|Rol|Rolle
+Captain|Capitaine|Capitán|Kapitän
+Date of birth|Date de naissance|Fecha de nacimiento|Geburtsdatum
+Date|Date|Fecha|Datum
+Address|Adresse|Dirección|Adresse
+212 KB · PDF|212 ko · PDF|212 KB · PDF|212 KB · PDF
+log|journal de bord|diario|Logbuch
