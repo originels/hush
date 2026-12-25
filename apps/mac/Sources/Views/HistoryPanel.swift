@@ -102,8 +102,9 @@ private struct VersionRow: View {
                     Text(version.short.prefix(7)).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
                 }
                 HStack(spacing: 6) {
-                    Text("\(version.date.shown(date: .abbreviated, time: .shortened)) · \(version.signedBy)")
-                        .font(.system(size: 10.5)).foregroundColor(HushTheme.muted).lineLimit(1)
+                    VersionAuthor(version: version)
+                    Text(verbatim: "· " + version.date.shown(date: .abbreviated, time: .shortened))
+                        .font(.system(size: 10.5)).foregroundColor(HushTheme.muted).lineLimit(1).fixedSize()
                     TrustBadge(trust: version.trust)
                 }
                 if expanded {

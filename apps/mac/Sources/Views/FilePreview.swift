@@ -43,6 +43,8 @@ final class PreviewCache {
     static let shared = PreviewCache()
     private final class Box { let face: FileFace; init(_ f: FileFace) { face = f } }
     private let faces = NSCache<NSString, Box>()
+    /// The members' pictures: the history shows the same one on many lines.
+    let members = NSCache<NSString, NSImage>()
 
     init() {
         faces.countLimit = 400
@@ -57,7 +59,10 @@ final class PreviewCache {
     }
 
     /// Forgets everything, when the vault is locked or closed.
-    func clear() { faces.removeAllObjects() }
+    func clear() {
+        faces.removeAllObjects()
+        members.removeAllObjects()
+    }
 }
 
 extension VaultStore {

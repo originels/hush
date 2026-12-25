@@ -5,7 +5,15 @@ let versions = 0, marks_ = {}, clashes = [];
 /** The versions as last read; `at`: the state of the project they go up to. */
 let past = { at: null, inv: null, list: [] }, unfolded = null, compared = new Map(), pastTab = "changes";
 const day = (d, dateStyle = "medium") => new Intl.DateTimeFormat(lang, { dateStyle, timeStyle: "short" }).format(new Date(d));
-const signer = v => v.fingerprint ? handle({ name: v.author, fingerprint: v.fingerprint }) : el("bdi", "", v.author);
+/** Who made a version: their picture, then « Moi » for one's own, the name for the others. Only a signature that
+ *  checks out counts: anyone can write any name. */
+function signer(v) {
+  const key = v.trust === "verified" ? v.signer : null, mine = !!key && key === me?.key, member = key && crew?.view.members.find(m => m.key === key);
+  const name = v.fingerprint ? handle({ name: v.author, fingerprint: v.fingerprint }) : el("bdi", "", v.author);
+  const e = el("span", "signer", mine ? portrait(16) : memberFace({ key, name: v.author, photo: member?.photo }), mine ? el("b", "", tr("Moi")) : name);
+  e.title = v.fingerprint ? tagged(v.author, v.fingerprint) : v.author;
+  return e;
+}
 
 // ── What a version did, in one line ──
 const DID = {
@@ -70,7 +78,7 @@ function versionRow(v, n) {
     ...names_.map(t => { const e = el("span", "flag", icon("tag", 10), el("bdi", "", t)); return e; }),
     v.stage ? el("span", v.stage === "draft" ? "soft" : "flag", v.stage === "draft" ? tr("brouillon") : tr("à envoyer")) : "",
     n ? "" : el("span", "now", tr("actuelle")), el("code", "", v.id.slice(0, 7))),
-  el("span", "by", day(v.date), " · ", signer(v), trust(v)));
+  el("span", "by", signer(v), el("span", "", "· " + day(v.date)), trust(v)));
   line.setAttribute("aria-expanded", open);
   line.onclick = () => { unfolded = open ? null : v.id; drawPanel(); $("panel").querySelector(`[data-id="${v.id}"] .line_`)?.focus({ preventScroll: true }); };
   const row = el("div", ["version", v.kind === "checkpoint" && "kept", open && "open"].filter(Boolean).join(" "), line, open ? unfolding(v, n) : "");
@@ -116,7 +124,7 @@ function cardPast(i) {
   invoke("item_history", { inv: current, item: i.uuid }).then(list => { box.append(...list.map(({ version: v, title }) => {
     const name = el("span", "", title == null ? tr("supprimé") : `« ${title} »`);
     name.dir = "auto";
-    return el("div", "was", el("code", "", v.id.slice(0, 7)), el("div", "words", name, el("small", "", day(v.date), " · ", signer(v))));
+    return el("div", "was", el("code", "", v.id.slice(0, 7)), el("div", "words", name, el("small", "", signer(v), el("span", "", "· " + day(v.date)))));
   })); box.scrollIntoView({ block: "start" }); }).catch(e => box.append(el("p", "wrong", wrong(e))));
   return box;
 }

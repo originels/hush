@@ -45,7 +45,7 @@ struct MemberPhoto: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
-        .onChange(of: member.photo, initial: true) { image = store.memberPhoto(member.key) }
+        .onChange(of: member.photo, initial: true) { image = store.memberPhoto(member) }
     }
 }
 
@@ -83,10 +83,14 @@ struct ProfilePhotoButton: View {
 }
 
 extension VaultStore {
-    func memberPhoto(_ key: String) -> NSImage? {
-        guard let h = handle, let inv = currentInvestigation else { return nil }
-        let data: String? = try? h.get("member_photo", ["inv": inv, "key": key])
-        return data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+    func memberPhoto(_ m: MemberInfo) -> NSImage? {
+        guard let h = handle, let inv = currentInvestigation, let photo = m.photo else { return nil }
+        let name = "\(inv) \(m.key) \(photo)" as NSString
+        if let known = PreviewCache.shared.members.object(forKey: name) { return known }
+        let data: String? = try? h.get("member_photo", ["inv": inv, "key": m.key])
+        let image = data.flatMap { Data(base64Encoded: $0) }.flatMap(NSImage.init(data:))
+        if let image { PreviewCache.shared.members.setObject(image, forKey: name) }
+        return image
     }
 
     func choosePhoto() {

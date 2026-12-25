@@ -233,8 +233,11 @@ struct CardSheet: View {
                     Text(v.short.prefix(7)).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(state.map { "« \($0.title) »" } ?? tr("supprimé")).font(.system(size: 12)).foregroundColor(HushTheme.body)
-                        Text("\(v.date.shown(date: .abbreviated, time: .shortened)) · \(v.signedBy)")
-                            .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                        HStack(spacing: 6) {
+                            VersionAuthor(version: v)
+                            Text(verbatim: "· " + v.date.shown(date: .abbreviated, time: .shortened))
+                                .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                        }
                     }
                 }
             }

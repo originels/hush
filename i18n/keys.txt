@@ -448,6 +448,7 @@ Modifié %@
 Modifié le
 Modifié · %lld
 Modèle
+Moi
 Moins
 Mon compte
 Montant

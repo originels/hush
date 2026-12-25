@@ -127,7 +127,7 @@ private struct VersionLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if author { Pseudo.text(version.signedBy).font(.system(size: 11.5, weight: .semibold)).foregroundColor(HushTheme.text) }
+            if author { VersionAuthor(version: version, font: 11.5) }
             Text(verbatim: version.summary).font(.system(size: 11.5)).foregroundColor(HushTheme.body).lineLimit(2)
             Spacer(minLength: 4)
             Text(verbatim: version.date.shown(date: .omitted, time: .shortened))

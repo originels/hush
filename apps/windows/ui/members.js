@@ -37,7 +37,8 @@ function forgetCrew() {
 }
 function drawCrew() {
   drawSide();
-  if (panel === "members") drawPanel();
+  // the history shows the members' pictures
+  if (panel === "members" || panel === "history") drawPanel();
 }
 /** Someone new at the door is told of, whichever panel is open. */
 function knocks(now) {
