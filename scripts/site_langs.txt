@@ -35,14 +35,19 @@ License|Licence|Licencia|Lizenz
 Hush is a free app for open-source research. Your files, notes and leads sit on one graph, in an encrypted file that remembers every version. Share it by file or over Tor.|Hush est un logiciel libre de recherche en sources ouvertes. Tes fichiers, tes notes et tes pistes tiennent sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. Partage-le par fichier ou par Tor.|Hush es una app libre para investigar en fuentes abiertas. Tus archivos, notas y pistas están en un solo grafo, dentro de un archivo cifrado que recuerda cada versión. Compártelo por archivo o por Tor.|Hush ist eine freie App für Open-Source-Recherche. Deine Dateien, Notizen und Spuren liegen auf einem Graphen, in einer verschlüsselten Datei, die sich jede Version merkt. Teile sie als Datei oder über Tor.
 Free, open-source research app: one encrypted .hush file holds your files, notes, links and graph, versioned like Git and shared over Tor. No sign-up, no server.|Logiciel de recherche libre : un fichier .hush chiffré garde tes fichiers, notes, liens et graphe, versionné comme Git et partagé par Tor. Sans inscription ni serveur.|App de investigación libre: un archivo .hush cifrado guarda tus archivos, notas, enlaces y grafo, versionado como Git y compartido por Tor. Sin registro ni servidor.|Freie Recherche-App: Eine verschlüsselte .hush-Datei hält deine Dateien, Notizen, Links und deinen Graphen, versioniert wie Git und über Tor geteilt. Ohne Anmeldung, ohne Server.
 Early release, not audited yet|Version précoce, pas encore auditée|Versión temprana, aún sin auditar|Frühe Version, noch nicht geprüft
-Try it: drag a card, then open History, Members or Tor from the sidebar.|Essaie : déplace une carte, puis ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: mueve una tarjeta y abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Zieh eine Karte und öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
+Try it: drag a card, then open Cartography, Chronology or Members from the sidebar.|Essaie : déplace une carte, puis ouvre Cartographie, Chronologie ou Membres dans la barre latérale.|Pruébalo: mueve una tarjeta y abre Cartografía, Cronología o Miembros en la barra lateral.|Probier es aus: Zieh eine Karte und öffne Kartografie, Chronologie oder Mitglieder in der Seitenleiste.
 That part is waiting in the real app.|Cette partie t’attend dans la vraie app.|Esa parte te espera en la app de verdad.|Dieser Teil wartet in der echten App.
 Merged into the original.|Fusionné dans l’original.|Fusionado en el original.|Ins Original zusammengeführt.
 The app's sidebar|La barre latérale de l’app|La barra lateral de la app|Die Seitenleiste der App
 6 items · 5 links|6 éléments · 5 liens|6 elementos · 5 vínculos|6 Einträge · 5 Verbindungen
-Graph|Graphe|Grafo|Graph
 Files|Fichiers|Archivos|Dateien
-History|Historique|Historial|Verlauf
+Topology|Topologie|Topología|Topologie
+Cartography|Cartographie|Cartografía|Kartografie
+Chronology|Chronologie|Cronología|Chronologie
+Media library|Médiathèque|Mediateca|Mediathek
+Log|Journal|Registro|Protokoll
+No places|Aucun lieu|Ningún lugar|Keine Orte
+Write a city, a country or coordinates in the details of a card: it takes its place here by itself.|Écris une ville, un pays ou des coordonnées dans les détails d’une carte : elle se place ici toute seule.|Escribe una ciudad, un país o unas coordenadas en los detalles de una tarjeta: se coloca aquí sola.|Schreib eine Stadt, ein Land oder Koordinaten in die Details einer Karte: Sie ordnet sich hier von selbst ein.
 Trash|Corbeille|Papelera|Papierkorb
 Members|Membres|Miembros|Mitglieder
 Synced|Synchronisé|Sincronizado|Synchronisiert
@@ -127,7 +132,7 @@ Share a file, or work together live.|Partage un fichier, ou travaillez ensemble 
 With a file|Avec un fichier|Con un archivo|Mit einer Datei
 Code|Code|Código|Code
 Over Tor|Par Tor|Por Tor|Über Tor
-Try it: open History, Members or Tor from the sidebar.|Essaie : ouvre Historique, Membres ou Tor dans la barre latérale.|Pruébalo: abre Historial, Miembros o Tor en la barra lateral.|Probier es aus: Öffne Verlauf, Mitglieder oder Tor in der Seitenleiste.
+Try it: open Cartography, Chronology or Members from the sidebar.|Essaie : ouvre Cartographie, Chronologie ou Membres dans la barre latérale.|Pruébalo: abre Cartografía, Cronología o Miembros en la barra lateral.|Probier es aus: Öffne Kartografie, Chronologie oder Mitglieder in der Seitenleiste.
 macOS 15 or later|macOS 15 ou plus récent|macOS 15 o posterior|macOS 15 oder neuer
 Windows 10 or 11|Windows 10 ou 11|Windows 10 u 11|Windows 10 oder 11
 Copy|Copier|Copiar|Kopieren

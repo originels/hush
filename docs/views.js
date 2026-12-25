@@ -395,10 +395,7 @@ function dates(stage) {
   const all = [...list.children].map(row => ({ row, t: Date.parse(row.dataset.t) / 1000 + DAY / 2, name: row.textContent.trim(), icon: row.dataset.icon }));
   const pen = document.createElement("canvas").getContext("2d"), widths = new Map();
   const widthOf = (text, bold) => { const k = bold + text; if (!widths.has(k)) { pen.font = `${bold ? 600 : 400} 12.5px ${font}`; widths.set(k, Math.ceil(pen.measureText(text).width) + 1); } return widths.get(k); };
-  all.forEach(d => {
-    d.about = say(d.t, { day: "numeric", month: "long", year: "numeric" });
-  });
-  const first = all[0].t, end = all.at(-1).t, crowd = all.filter(d => new Date(d.t * 1000).getUTCFullYear() === 1872);
+  const first = all[0].t, end = all.at(-1).t, crowd = all.filter(d => new Date(d.t * 1000).getUTCFullYear() === +(stage.dataset.year ?? 1872));
   const WHOLE = [first - (end - first) * .08, end + (end - first) * .08], CLOSER = [crowd[0].t - 6 * DAY, crowd.at(-1).t + 9 * DAY];
   // the marks of the axis: the closest that are not too close, a step of years, months or days
   const STEPS = [["y", 10], ["y", 5], ["y", 2], ["y", 1], ["m", 6], ["m", 3], ["m", 1], ["d", 14], ["d", 7], ["d", 2], ["d", 1]], LASTS = { y: YEAR, m: YEAR / 12, d: DAY };
@@ -419,14 +416,19 @@ function dates(stage) {
   plot.append(field);
   let W = 0, line_ = 57;
   return {
-    size() { W = plot.clientWidth; line_ = clamp((plot.clientHeight - 16) / 5, 48, 96); for (const e of kept.values()) e.remove(); kept.clear(); },
-    draw(p) {
+    size() {
+      W = plot.clientWidth;
+      // no room for the year on a phone, beside the bar of the small Hush
+      for (const d of all) d.about = say(d.t, W < 280 ? { day: "numeric", month: "short" } : { day: "numeric", month: "long", year: "numeric" });
+      line_ = clamp((plot.clientHeight - 16) / 5, 48, 96); for (const e of kept.values()) e.remove(); kept.clear(); },
+    /** `read`: whether one of them is lit, as when one goes through them. */
+    draw(p, read = true) {
       if (!W) return;
       // each step is as much closer as the one before
       const k = part(p, .14, .68), wide = Math.exp(mix(Math.log(WHOLE[1] - WHOLE[0]), Math.log(CLOSER[1] - CLOSER[0]), k)), done = (WHOLE[1] - WHOLE[0] - wide) / (WHOLE[1] - WHOLE[0] - CLOSER[1] + CLOSER[0]);
       const a = mix(WHOLE[0], CLOSER[0], done), span = [a, a + wide], x = t => (t - a) / wide * W;
       // the one that is read, once they have come apart
-      const now = p < .7 ? null : crowd[Math.min(crowd.length - 1, Math.floor((p - .7) / .28 * crowd.length))];
+      const now = !read || p < .7 ? null : crowd[Math.min(crowd.length - 1, Math.floor((p - .7) / .28 * crowd.length))];
       for (const e of kept.values()) e.used = false;
       const cards = [];
       for (const d of all) {
@@ -438,7 +440,7 @@ function dates(stage) {
       const above = Math.max(8, (plot.clientHeight - cards.length * line_) / 2);
       for (const [line, c] of cards.entries()) {
         const several = c.dates.length > 1, d = c.dates[0], name = several ? `${c.dates.length.toLocaleString(lang)} ${many}` : d.name, about = several ? say(d.t, { year: "numeric" }) : d.about;
-        const icons = [...new Set(c.dates.map(d => d.icon))].slice(0, 3), label = icons.length * 21 + Math.min(widthOf(name, true), W - 200, 210) + 20, w = label + 8 + widthOf(about, false) + 22;
+        const icons = [...new Set(c.dates.map(d => d.icon))].slice(0, 3), label = icons.length * 21 + Math.min(widthOf(name, true), W < 280 ? W - 130 : W - 200, 210) + 20, w = label + 8 + widthOf(about, false) + 22;
         c.x = c.p + w > W - 6 ? Math.max(4, c.p - w) : c.p;
         const y = above + line * line_, key = c.dates.map(d => all.indexOf(d)).join(), b = keep(key, () => el("div", "event", el("span", "label", ...icons.map(i => icon(ICONS[i], 15)), el("b", "", name)), el("small", "", about)), field), dot = keep("dot" + key, () => el("s"), field);
         const faint = clamp((c.p + 60) / 60) * clamp((W + 60 - c.p) / 60);
@@ -462,6 +464,18 @@ function dates(stage) {
     },
   };
 }
+
+// ── The small Hush to try: the same two pages, without the scroll ──
+const opened = {};
+function open(name) {
+  const box = document.getElementById("v-" + name), v = opened[name] ??= (name === "map" ? places : dates)(box);
+  const { clientWidth, clientHeight } = box.querySelector("canvas") ?? box;
+  v.size(clientWidth, clientHeight, 0);
+  v.near?.();
+  v.draw(name === "map" ? 0 : 1, false);
+}
+window.hushPage = open;
+addEventListener("resize", () => { for (const name in opened) if (!document.getElementById("v-" + name).hidden) open(name); });
 
 // ── The page ──
 const MAKE = { graph, map: places, time: dates };

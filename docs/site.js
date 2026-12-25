@@ -29,9 +29,11 @@ function panel(name) {
 function page(name) {
   one("#v-files").hidden = name !== "files";
   one("#v-home").hidden = name !== "home";
+  for (const view of ["map", "time"]) one("#v-" + view).hidden = name !== view;
   side.hidden = name === "home";
   all(".side .row").forEach(r => r.classList.toggle("on", r.dataset.open === name));
   panel(null);
+  if (name === "map" || name === "time") window.hushPage?.(name);
 }
 
 const badge = (name, n) => { one(`[data-badge="${name}"]`).textContent = n || ""; };
@@ -63,7 +65,7 @@ app.addEventListener("click", event => {
     return;
   }
   const name = button?.dataset.open;
-  if (name === "graph" || name === "files") return page(name);
+  if (["graph", "map", "time", "files"].includes(name)) return page(name);
   if (name) return panel(button.classList.contains("lit") ? null : name);
   if (!event.target.closest(".panel, .side")) panel(null);
 });
