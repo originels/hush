@@ -59,6 +59,8 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
 
 - **Un seul fichier.** Un `.hush` contient tous tes projets : fichiers, dossiers, images, notes, liens et personnes.
 - **Un graphe.** Chaque élément est une carte que tu relies, déplaces et remplis avec tes propres détails.
+- **Une chronologie.** Les dates de tes cartes, dans l'ordre, et les événements que tu y ajoutes.
+- **Une cartographie.** Un globe qui devient une carte quand tu zoomes, jusqu'à la rue et au numéro.
 - **Un historique.** Chaque changement est une version. Compare, reviens en arrière, marque celles qui comptent.
 - **Chiffré par défaut.** XChaCha20-Poly1305 et Argon2id, avec une clé par projet.
 - **Le partage par fichier.** Envoie un ou plusieurs projets, fermés par un code. L'autre reçoit sa propre copie.
@@ -66,7 +68,8 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
   des rôles et des décisions signées.
 - **Dix langues** pour l'app. La commande `hush` est seulement en français pour l'instant.
 
-L'app ne va en ligne que pour Tor, afin de synchroniser avec les membres d'un projet. C'est activé au départ, et ça se coupe.
+L'app ne va en ligne que pour trois choses : Tor, afin de synchroniser avec les membres d'un projet, et les mises à
+jour, activés au départ ; et les rues de la carte, qui viennent de GitHub si tu dis oui. Chacune se coupe.
 
 ### Pas encore là
 

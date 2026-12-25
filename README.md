@@ -63,6 +63,8 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
 
 - **One file.** A `.hush` file holds all your projects: files, folders, images, notes, links and people.
 - **A graph.** Every item is a card you can link, move and fill with your own details.
+- **A timeline.** The dates of your cards, in order, and the events you add to them.
+- **A map.** A globe that becomes a map as you zoom in, down to the street and the door.
 - **A history.** Each change is a version. Compare two, go back, mark the ones that matter.
 - **Encrypted by default.** XChaCha20-Poly1305 and Argon2id, with one key per project.
 - **Sharing by file.** Send one or more projects, closed by a code. The other person gets their own copy.
@@ -70,7 +72,8 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
   and signed decisions.
 - **Ten languages** for the app. The `hush` command only speaks French for now.
 
-The app only goes online for Tor, to sync with the members of a project. It is on by default, and you can turn it off.
+The app goes online for three things only: Tor, to sync with the members of a project, and [updates](#updates), both on
+by default; and the streets of the map, which come from GitHub if you say yes. You can turn each of them off.
 
 ### Not there yet
 
