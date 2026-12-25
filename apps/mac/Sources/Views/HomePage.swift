@@ -166,7 +166,7 @@ private struct InvestigationCard: View {
                     if let o = overview {
                         Text(verbatim: contents(o)).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary).lineLimit(1)
                         Text("Modifié \(o.changed.ago)").font(.system(size: 11)).foregroundColor(HushTheme.muted).lineLimit(1)
-                            .help(o.changed.formatted(date: .long, time: .shortened))
+                            .help(o.changed.shown(date: .long, time: .shortened))
                     }
                 }
                 .padding(.leading, 14).padding(.trailing, 40).padding(.vertical, 11)
@@ -228,8 +228,4 @@ private struct GraphPreview: View {
             Color.clear
         }
     }
-}
-
-private extension Date {
-    var ago: String { RelativeDateTimeFormatter().localizedString(for: min(self, Date()), relativeTo: Date()) }
 }

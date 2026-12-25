@@ -5,6 +5,7 @@ import SwiftUI
 struct HushApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = VaultStore()
+    @ObservedObject private var language = LanguageSwitch.shared
 
     var body: some Scene {
         Window("Hush", id: "main") {
@@ -13,26 +14,27 @@ struct HushApp: App {
                 .frame(minWidth: 980, minHeight: 640)
                 .preferredColorScheme(.dark)
                 .environment(\.layoutDirection, appLayoutDirection)
+                .environment(\.locale, Shown.now.formats)
                 .onAppear { delegate.store = store }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 760)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Nouveau coffre…") { NotificationCenter.default.post(name: .hushNewVault, object: nil) }
+                Button(tr("Nouveau coffre…")) { NotificationCenter.default.post(name: .hushNewVault, object: nil) }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
-                Button("Ouvrir un coffre…") { NotificationCenter.default.post(name: .hushOpenVault, object: nil) }
+                Button(tr("Ouvrir un coffre…")) { NotificationCenter.default.post(name: .hushOpenVault, object: nil) }
                     .keyboardShortcut("o")
                 Divider()
-                Button("Verrouiller") { store.close() }
+                Button(tr("Verrouiller")) { store.close() }
                     .keyboardShortcut("l", modifiers: [.command, .control])
                     .disabled(!store.isOpen)
             }
             CommandGroup(replacing: .appSettings) {
-                Button("Réglages") { store.showSettings = true }
+                Button(tr("Réglages")) { store.showSettings = true }
                     .keyboardShortcut(",")
                     .disabled(store.account == nil)
-                LanguagePicker()
+                LanguagePicker(settingsShown: store.showSettings)
             }
         }
     }
@@ -55,6 +57,7 @@ extension Notification.Name {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        MainActor.assumeIsolated { Updater.shared.start() }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -66,6 +69,7 @@ extension Notification.Name {
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated { store?.close() }
         TempFiles.clean()
+        MainActor.assumeIsolated { Updater.shared.finish() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

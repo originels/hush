@@ -130,7 +130,7 @@ private struct VersionLine: View {
             if author { Pseudo.text(version.signedBy).font(.system(size: 11.5, weight: .semibold)).foregroundColor(HushTheme.text) }
             Text(verbatim: version.summary).font(.system(size: 11.5)).foregroundColor(HushTheme.body).lineLimit(2)
             Spacer(minLength: 4)
-            Text(verbatim: version.date.formatted(date: .omitted, time: .shortened))
+            Text(verbatim: version.date.shown(date: .omitted, time: .shortened))
                 .font(.system(size: 10.5)).monospacedDigit().foregroundColor(HushTheme.muted)
         }
         .help(version.signedBy)

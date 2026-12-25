@@ -21,7 +21,8 @@ enum FieldCatalog {
     static let link = "Lien"
     static let tags = "Étiquettes"
 
-    static let all: [FieldKind] = [
+    static var all: [FieldKind] { allIn.value }
+    private static let allIn = PerLanguage<[FieldKind]> { [
         FieldKind(key: source, symbol: "quote.bubble", label: tr("Source")),
         FieldKind(key: link, symbol: "link", label: tr("Lien")),
         FieldKind(key: tags, symbol: "tag", label: tr("Étiquettes")),
@@ -192,12 +193,12 @@ enum FieldCatalog {
         FieldKind(key: "Rôle", symbol: "theatermasks", label: tr("Rôle")),
         FieldKind(key: "Numéro de dossier", symbol: "folder", label: tr("Numéro de dossier")),
         FieldKind(key: "Remarque", symbol: "text.bubble", label: tr("Remarque")),
-    ] + brands
+    ] + brands }
 
     /// Networks and services: their names are the same everywhere, their logos are in Resources/logos.
     private static let brands = Brands.all.map { FieldKind(key: $0.name, symbol: Glyph.logo + $0.logo, label: $0.name) }
 
-    private static let byKey: [String: FieldKind] = Dictionary(uniqueKeysWithValues: all.map { ($0.key.lowercased(), $0) })
+    private static let byKey = PerLanguage { Dictionary(uniqueKeysWithValues: all.map { ($0.key.lowercased(), $0) }) }
 
     /// The same detail written twice is kept as « Adresse IP » and « Adresse IP #2 »: each value has a name
     /// of its own in the file. This is the name without the number.
@@ -236,7 +237,7 @@ enum FieldCatalog {
     /// The known kind for a stored name, or one typed in any language.
     static func kind(_ name: String) -> FieldKind? {
         let n = base(name.trimmingCharacters(in: .whitespaces))
-        if let k = byKey[n.lowercased()] { return k }
+        if let k = byKey.value[n.lowercased()] { return k }
         return all.first { $0.label.compare(n, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
     }
 

@@ -206,7 +206,7 @@ enum SyncLabel {
     }
 
     private static func ago(_ d: Date) -> String {
-        RelativeDateTimeFormatter().localizedString(for: d, relativeTo: Date())
+        d.ago
     }
 
     /// Grey when nothing goes through, one blue while waiting, a brighter one once connected.
@@ -303,7 +303,7 @@ struct TorRoutes: View {
 
     private func route(_ r: TorInfo.Route) -> some View {
         let who = r.peer.map { $0 == "invitation" ? tr("un membre (invitation)") : $0 } ?? tr("un membre")
-        let when = RelativeDateTimeFormatter().localizedString(for: Date(timeIntervalSince1970: TimeInterval(r.at)), relativeTo: Date())
+        let when = Date(timeIntervalSince1970: TimeInterval(r.at)).ago
         let capitalized = who.prefix(1).uppercased() + who.dropFirst()
         return VStack(alignment: .leading, spacing: 0) {
             Text(r.outgoing ? "Vers \(who) · \(when)" : "\(capitalized) est venu · \(when)")

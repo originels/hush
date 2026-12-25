@@ -53,6 +53,12 @@ For Ubuntu 22.04 or later, and other systems with WebKitGTK 4.1:
 
 The SHA-256 of every file is in [checksums.txt](https://github.com/originels/hush/releases/latest/download/checksums.txt).
 
+### Updates
+
+Hush asks GitHub for the number of the latest version, downloads it, checks that it is signed with Hush's own key and
+installs it when you quit (Linux asks for your password). GitHub sees your IP address, nothing of your projects. You can
+turn this off in **Settings › The app**: Hush then only tells you that there is a new version.
+
 ## What it does
 
 - **One file.** A `.hush` file holds all your projects: files, folders, images, notes, links and people.

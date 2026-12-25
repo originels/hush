@@ -27,13 +27,13 @@ struct CardDate: Decodable, Hashable, Sendable {
     static func written(_ year: Int) -> String { year.formatted(.number.grouping(.never).locale(appLocale)) }
 
     /// How « 03/04/2021 » is read in the language of the app, in the person's region when it has that language.
-    static let reading: [String: Any] = {
+    static var reading: [String: Any] {
         let language = appLocale.language.languageCode
         let locale = Locale.current.language.languageCode == language ? Locale.current : appLocale
         let order = DateFormatter.dateFormat(fromTemplate: "Md", options: 0, locale: locale) ?? "dM"
         let monthFirst = (order.firstIndex(of: "M") ?? order.endIndex) < (order.firstIndex(of: "d") ?? order.endIndex)
         return ["month_first": monthFirst, "other_calendar": language == .arabic || language == .persian]
-    }()
+    }
 }
 
 private enum DateFilter: CaseIterable {

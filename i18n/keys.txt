@@ -138,6 +138,7 @@ Ce projet est une copie : ses changements peuvent rejoindre l'original.
 Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton compte, ta photo n'y est pas partagée.
 Ce que la flèche veut dire
 Ce que tu as changé
+Ce qui est arrivé n'est pas signé par Hush : rien n'a été installé.
 Centrer sur le graphe
 Certificat SSL
 Cet élément n'existe plus.
@@ -329,6 +330,7 @@ Garder la barre dépliée
 Garder la mienne
 Garder ma copie
 Genre
+GitHub ne répond pas pour l'instant.
 Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
 Glisse pour agrandir la carte, double-clic pour sa taille d'origine
 Glisser pour changer l'ordre
@@ -342,7 +344,13 @@ Historique
 Hiérarchie horizontale
 Hiérarchie verticale
 Hors ligne
+Hush %@ est disponible, mais ne peut pas s'installer tout seul ici.
+Hush %@ est disponible.
+Hush %@ est prêt : il s'installe quand tu quittes.
+Hush %@ est prêt.
+Hush demande à GitHub s'il existe une nouvelle version : GitHub voit ton adresse IP, rien de tes projets.
 Hush suit la langue du Mac, sauf si tu en choisis une ici.
+Hush télécharge la nouvelle version et l'installe quand tu le quittes. Sinon, il te prévient seulement.
 Hébergeur
 Identifiant
 Identité
@@ -369,8 +377,8 @@ L'app
 L'autre coffre n'a rien envoyé.
 L'original a déjà tout ce que contient ta copie.
 La corbeille est vide
-La langue et l'affichage de Hush.
-La nouvelle langue s'affiche au prochain lancement. Le coffre ouvert est enregistré et verrouillé.
+La langue, l'affichage et les mises à jour de Hush.
+La mise à jour n'a pas pu être enregistrée sur ce disque.
 La personne verra tout ce que ces projets contiennent, même les anciennes versions, la corbeille et les pseudos des membres.
 La synchronisation par Tor sera activée : le lien ne marche que pendant que Hush est ouvert.
 La synchronisation par Tor sera activée pour ce coffre.
@@ -421,6 +429,8 @@ Messageries
 Mettre en avant
 Mettre en favori
 Mettre en spoiler
+Mettre à jour
+Mettre à jour tout seul
 Mettre à jour « %@ »
 Mettre à la corbeille
 Mini-carte
@@ -428,6 +438,7 @@ Mis à la corbeille : %lld
 Mise en forme
 Mise à jour
 Mise à jour : %@
+Mises à jour
 Modification
 Modifications : %lld
 Modifier
@@ -508,6 +519,7 @@ Ouvrir le fichier
 Ouvrir le lien
 Ouvrir le lien dans le navigateur
 Ouvrir le projet
+Ouvrir le site
 Ouvrir un coffre…
 Ouvrir un fichier…
 Ouvrir « %@ » ?
@@ -585,11 +597,10 @@ Rechercher
 Rechercher dans le projet
 Recherche…
 Rectangle
-Redémarrer
-Redémarrer Hush ?
 Refuser
 Registrar
 Rejoindre
+Relancer
 Relier deux cartes
 Relier la carte
 Relier la pièce jointe
@@ -774,6 +785,7 @@ Type
 Type de carte
 Type de fichier
 Type de ligne
+Téléchargement de Hush %@ : %lld %%
 Téléphone
 Téléphone fixe
 Un Google Docs, un PDF ou une page
@@ -825,6 +837,7 @@ Voir la carte
 Voir son historique
 Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.
+Vérifier
 XChaCha20-Poly1305 · Argon2id %lld Mio, %lld passes · fichier clé : %@
 a écrit
 accepte une exclusion
@@ -993,6 +1006,7 @@ véhicule
 À droite
 À envoyer
 À gauche
+À jour
 À jour, %@.
 À récupérer
 À récupérer : %@

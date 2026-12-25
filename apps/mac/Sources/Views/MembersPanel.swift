@@ -177,7 +177,7 @@ struct MembersPanel: View {
         }
         if let c = d.view.claim {
             let who = d.view.name(c.key)
-            let when = c.effective.formatted(date: .long, time: .omitted)
+            let when = c.effective.shown(date: .long, time: .omitted)
             if isOwner(d) {
                 banner(color: HushTheme.amber, symbol: "exclamationmark.triangle.fill",
                        title: "\(who) réclame le projet",
@@ -211,7 +211,7 @@ struct MembersPanel: View {
                 }
                 ForEach(d.alerts) { a in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(a.at.formatted(date: .abbreviated, time: .shortened))
+                        Text(a.at.shown(date: .abbreviated, time: .shortened))
                             .font(.system(size: 11, design: .monospaced)).foregroundColor(HushTheme.muted)
                         Text(a.message).font(.system(size: 12)).foregroundColor(HushTheme.text)
                             .fixedSize(horizontal: false, vertical: true)
@@ -255,7 +255,7 @@ struct MembersPanel: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Pseudo.text(r.handle)
                             .font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
-                        Text("par « \(linkName(r.link, d)) » · \(r.at.formatted(date: .abbreviated, time: .shortened))")
+                        Text("par « \(linkName(r.link, d)) » · \(r.at.shown(date: .abbreviated, time: .shortened))")
                             .font(.system(size: 11)).foregroundColor(HushTheme.muted)
                     }
                     Spacer()
@@ -484,8 +484,8 @@ struct MembersPanel: View {
         if l.revoked { return tr("révoqué") }
         if l.locked { return tr("bloqué après trop de mots de passe faux") }
         if l.uses >= l.maxUses { return tr("plus de place") }
-        if l.expires < Date() { return tr("expiré le \(l.expires.formatted(date: .abbreviated, time: .omitted))") }
-        return tr("jusqu'au \(l.expires.formatted(date: .abbreviated, time: .omitted))")
+        if l.expires < Date() { return tr("expiré le \(l.expires.shown(date: .abbreviated, time: .omitted))") }
+        return tr("jusqu'au \(l.expires.shown(date: .abbreviated, time: .omitted))")
     }
 
     private func tag(_ text: LocalizedStringKey, _ symbol: String) -> some View {
@@ -532,7 +532,7 @@ struct MembersPanel: View {
                             : "Aucun successeur désigné.")
         }
         return SettingsRow(symbol: "arrow.turn.down.right", title: Text("Successeur"), detail: detail,
-                           state: d.view.lastOwner.map { (Text("Dernière nouvelle du propriétaire : \($0.formatted(date: .abbreviated, time: .omitted))"), HushTheme.muted) }) {
+                           state: d.view.lastOwner.map { (Text("Dernière nouvelle du propriétaire : \($0.shown(date: .abbreviated, time: .omitted))"), HushTheme.muted) }) {
             if isOwner(d), d.view.successor != nil {
                 Button("Retirer") { store.setSuccessor(nil, days: 90) }.buttonStyle(HushButtonStyle())
             } else if let s = d.view.successor, s.key == d.view.myKey, d.view.claim == nil {
@@ -560,10 +560,10 @@ struct MembersPanel: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         stateBadge(x.state)
-                        Text(x.date.formatted(.dateTime.day().month(.abbreviated).hour().minute()))
+                        Text(x.date.formatted(.dateTime.locale(Shown.now.formats).day().month(.abbreviated).hour().minute()))
                             .font(.system(size: 10.5)).monospacedDigit().foregroundColor(HushTheme.muted)
                             .lineLimit(1).fixedSize()
-                            .help(x.date.formatted(date: .long, time: .shortened))
+                            .help(x.date.shown(date: .long, time: .shortened))
                     }
                     .padding(.vertical, 7)
                     .help("Décision \(String(x.id.prefix(12))), signée par \(Fingerprint.short(x.signer))")
@@ -811,7 +811,7 @@ struct LinkSheet: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.05)))
-            Text(verbatim: [tr("\(l.role.label) · \(l.maxUses) personnes · jusqu'au \(l.expires.formatted(date: .long, time: .omitted))"),
+            Text(verbatim: [tr("\(l.role.label) · \(l.maxUses) personnes · jusqu'au \(l.expires.shown(date: .long, time: .omitted))"),
                             l.hasPassword ? tr("mot de passe") : nil,
                             l.waitingRoom ? tr("salle d'attente") : nil].compactMap { $0 }.joined(separator: " · "))
                 .font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)

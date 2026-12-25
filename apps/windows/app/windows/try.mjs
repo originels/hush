@@ -4,7 +4,8 @@
 //   node try.mjs <folder with the installer>
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, appendFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { createServer } from "node:http";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 if (process.env.GITHUB_ACTIONS !== "true") throw new Error("only for GitHub Actions");
@@ -270,6 +271,18 @@ if (b && code) {
   await check("the members on the screen", async () => { await a.run("openPanel('members')"); await wait(1500); await a.picture("7-members"); await a.run("openPanel('tor')"); await wait(1500); await a.picture("8-tor"); await b.picture("9-other"); });
 }
 
+// ── An update, from this computer in the place of GitHub ──
+const first = readFileSync(exe);
+await check("a new version arrives by itself", async () => {
+  createServer((q, r) => { try { r.end(readFileSync(join(OUT, "update", basename(q.url)))); } catch { r.writeHead(404).end(); } }).listen(8799, "127.0.0.1").unref();
+  await a.run("await updating.look()");
+  const phase = await a.run("return updating.phase + ' ' + updating.why");
+  must(phase === "ready ", phase);
+  await wait(500);
+  await a.picture("9-update");
+  must(readFileSync(exe).equals(first), "installed while Hush is open");
+});
+
 // ── Leaving, and coming back by a double-click ──
 await check("both close by their own button", async () => {
   await b?.run("own.close()").catch(() => {});
@@ -277,6 +290,11 @@ await check("both close by their own button", async () => {
   await until(() => app.exitCode !== null && (!other || other.exitCode !== null), 20, "still running");
   await wait(4000); // the browser behind them leaves a little later
   return `codes ${app.exitCode}, ${other?.exitCode}`;
+});
+await check("the new version took the place of the first", async () => {
+  await until(() => { try { return !readFileSync(exe).equals(first); } catch { return false; } }, 60, "still the first one");
+  await wait(3000);
+  must(ps("@(Get-Process Hush -ErrorAction SilentlyContinue).Count") === "0", "Hush started again, though nobody asked");
 });
 await check("a double-click on the vault opens it", async () => {
   inspected(9224, join(WORK, "web-again"));

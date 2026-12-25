@@ -39,7 +39,8 @@ enum Brands {
         "ApeCoin": "APE", "Chiliz": "CHZ", "Basic Attention Token": "BAT", "Fetch.ai": "FET", "Worldcoin": "WLD",
     ]
 
-    static let families: [BrandFamily] = [
+    static var families: [BrandFamily] { familiesIn.value }
+    private static let familiesIn = PerLanguage<[BrandFamily]> { [
         BrandFamily(id: "social", symbol: "bubble.left.and.bubble.right", label: tr("Réseaux sociaux"), brands: [
             ("Instagram", "instagram"), ("TikTok", "tiktok"), ("Snapchat", "snapchat"), ("X (Twitter)", "x"),
             ("Facebook", "facebook"), ("Discord", "discord"), ("Telegram", "telegram"), ("LinkedIn", "linkedin"),
@@ -204,5 +205,5 @@ enum Brands {
             ("Untappd", "untappd"), ("Duolingo", "duolingo"), ("Wikipedia", "wikipedia"),
             ("Internet Archive", "internetarchive"),
         ]),
-    ]
+    ] }
 }

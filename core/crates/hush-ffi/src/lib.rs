@@ -128,6 +128,27 @@ pub unsafe extern "C" fn hush_string_free(s: *mut c_char) {
     }
 }
 
+/// A newer Hush: `{"op": "look", "version", "file"}` gives it or null, `{"op": "fetch", "found", "dir"}` the path of the
+/// checked file. `on`: how much of it arrived. Waits on the network.
+#[no_mangle]
+pub extern "C" fn hush_update(request: *const c_char, on: Option<extern "C" fn(u64)>) -> *mut c_char {
+    let fault = |f: hush_update::Fault| Fail { code: f.code().into(), message: "mise à jour impossible".into() };
+    guard(std::ptr::null_mut(), || {
+        let q: Value = serde_json::from_str(&need(request, "demande")?)?;
+        let said = |k: &str| q[k].as_str().ok_or_else(|| invalid(format!("{k} manquant")));
+        let r = match said("op")? {
+            "ready" => json!(hush_update::ready()),
+            "look" => json!(hush_update::look(said("version")?, said("file")?).map_err(fault)?),
+            "fetch" => {
+                let found: hush_update::Found = serde_json::from_value(q["found"].clone())?;
+                json!(hush_update::fetch(&found, Path::new(said("dir")?), |n| if let Some(f) = on { f(n) }).map_err(fault)?)
+            }
+            _ => return Err(invalid("opération inconnue")),
+        };
+        Ok(out(r.to_string()))
+    })
+}
+
 /// What the header says, without a password.
 #[no_mangle]
 pub extern "C" fn hush_info(path: *const c_char) -> *mut c_char {

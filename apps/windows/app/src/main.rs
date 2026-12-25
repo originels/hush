@@ -5,6 +5,7 @@
 
 mod frame;
 mod system;
+mod update;
 
 use hush_view::{copies, web_address, Decision, Device, Fail, KdfParams, LinkOptions, Looked, Manual, Pick, Reading, Session, Step, Tor};
 use serde_json::Value;
@@ -310,12 +311,17 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Session::new(Device::standard().expect("no folder for this user")))
+        .manage(update::Update::default())
         .invoke_handler(tauri::generate_handler![
             pick, pick_files, place, given, info, open, project, same, timeline, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
             rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, members, decide, member_photo, create_link, manual, sync_info, tor,
-            sync, join, unsaved, close, frame::frame, frame::maximize_at
+            sync, join, unsaved, close, update::update_way, update::update_look, update::update_fetch, update::update_install, update::update_restart, frame::frame, frame::maximize_at
         ])
-        .setup(|app| Ok(frame::open(app)?))
+        .setup(|app| {
+            #[cfg(windows)]
+            update::start(app.handle());
+            Ok(frame::open(app)?)
+        })
         // files dropped on the window: the page says where they go
         .on_webview_event(|w, e| {
             if let WebviewEvent::DragDrop(d) = e {
@@ -334,6 +340,7 @@ fn main() {
             // the copies being looked at go with the app
             if let RunEvent::Exit = e {
                 app.state::<Session>().close();
+                update::finish(app);
             }
         });
 }

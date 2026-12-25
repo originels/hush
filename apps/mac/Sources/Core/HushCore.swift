@@ -27,7 +27,7 @@ struct HushError: Error, LocalizedError, Decodable {
 }
 
 /// Takes ownership of a string returned by the core.
-private func take(_ p: UnsafeMutablePointer<CChar>?) throws -> Data {
+func take(_ p: UnsafeMutablePointer<CChar>?) throws -> Data {
     guard let p else { throw HushError.last() }
     defer { hush_string_free(p) }
     return Data(String(cString: p).utf8)

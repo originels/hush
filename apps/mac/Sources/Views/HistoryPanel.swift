@@ -102,7 +102,7 @@ private struct VersionRow: View {
                     Text(version.short.prefix(7)).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
                 }
                 HStack(spacing: 6) {
-                    Text("\(version.date.formatted(date: .abbreviated, time: .shortened)) · \(version.signedBy)")
+                    Text("\(version.date.shown(date: .abbreviated, time: .shortened)) · \(version.signedBy)")
                         .font(.system(size: 10.5)).foregroundColor(HushTheme.muted).lineLimit(1)
                     TrustBadge(trust: version.trust)
                 }
@@ -133,7 +133,7 @@ private struct VersionRow: View {
     private func confirmRestore() {
         let a = NSAlert()
         a.messageText = tr("Revenir à cette version ?")
-        a.informativeText = tr("Le projet redevient comme le \(version.date.formatted(date: .long, time: .shortened)). Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.")
+        a.informativeText = tr("Le projet redevient comme le \(version.date.shown(date: .long, time: .shortened)). Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.")
         a.addButton(withTitle: tr("Revenir"))
         a.addButton(withTitle: tr("Annuler"))
         if a.runModal() == .alertFirstButtonReturn { store.restore(version.id) }

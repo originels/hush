@@ -9,7 +9,7 @@ function settings(first) {
     ...current ? [["project", "network", tr("Ce projet"), tr("Son nom, ton pseudo, son partage et sa suppression."), projectPart]] : [],
     ["account", "person.crop.circle", tr("Mon compte"), tr("Le même dans tous tes coffres, gardé sur cet ordinateur."), accountPart],
     ...vault ? [["vault", "box", tr("Ce coffre"), tr("Son fichier et sa protection."), vaultPart]] : [],
-    ["app", "grid", tr("L'app"), tr("La langue et l'affichage de Hush."), appPart],
+    ["app", "grid", tr("L'app"), tr("La langue, l'affichage et les mises à jour de Hush."), appPart],
   ];
   let now = all.find(s => s[0] === first) ?? all[0], clean = [];
   const list = el("nav", ""), right = el("div", "right");
@@ -128,7 +128,20 @@ function settings(first) {
     choice.onchange = async () => { await pending; memory.set("lang", choice.value || null); sessionStorage.setItem("back", JSON.stringify({ vault: !!vault, current, called, page })); location.reload(); };
     const pin = tr("Garder la barre dépliée");
     return [group(tr("Affichage"), row("globe", tr("Langue"), tr("Hush suit la langue de l'ordinateur, sauf si tu en choisis une ici."), choice),
-      row("sidebar", tr("Barre latérale"), tr("Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus."), sides, el("label", "pin", switched(memory.get("sidebarPinned", false), pin, on => setSide("sidebarPinned", on)), pin)))];
+      row("sidebar", tr("Barre latérale"), tr("Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus."), sides, el("label", "pin", switched(memory.get("sidebarPinned", false), pin, on => setSide("sidebarPinned", on)), pin))), updating.way ? updates() : ""];
+  }
+
+  /** The new versions (update.js). */
+  function updates() {
+    const auto = tr("Mettre à jour tout seul"), u = updating, line = el("small", "state"), say = () => { line.textContent = u.said(); line.dataset.state = u.phase; };
+    const act = el("span", "");
+    const show = () => { say(); act.replaceChildren(u.act() ?? action(tr("Vérifier"), "", () => u.look(true))); act.firstChild.disabled = u.busy(); };
+    show();
+    u.watch = show;
+    clean.push(() => { u.watch = null; });
+    return group(tr("Mises à jour"),
+      row("arrow.down.circle", auto, u.way === "quit" ? tr("Hush télécharge la nouvelle version et l'installe quand tu le quittes. Sinon, il te prévient seulement.") : tr("Hush télécharge la nouvelle version, puis ton système te demande ton mot de passe pour l'installer. Sinon, il te prévient seulement."), switched(u.auto(), auto, on => u.turn(on))),
+      row("checkmark.seal", "Hush " + DATA.version, tr("Hush demande à GitHub s'il existe une nouvelle version : GitHub voit ton adresse IP, rien de tes projets."), act, line));
   }
 
   function draw() {

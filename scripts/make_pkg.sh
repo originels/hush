@@ -22,7 +22,16 @@ ditto --noextattr --noqtn "$APP" "$WORK/root/Hush.app"
 # Not relocatable: otherwise macOS would replace any other Hush.app it finds instead of the one in Applications.
 pkgbuild --analyze --root "$WORK/root" "$WORK/parts.plist" >/dev/null
 /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' "$WORK/parts.plist"
-pkgbuild --root "$WORK/root" --component-plist "$WORK/parts.plist" --identifier "$ID.pkg" --version "$VERSION" \
+# The app belongs to whoever installs it, as when it is dragged into Applications: else it could not update itself.
+mkdir "$WORK/scripts"
+cat > "$WORK/scripts/postinstall" <<'SH'
+#!/bin/sh
+who="$(/usr/bin/stat -f %Su /dev/console)"
+[ -z "$who" ] || [ "$who" = root ] || /usr/sbin/chown -R "$who" "$2/Hush.app"
+exit 0
+SH
+chmod +x "$WORK/scripts/postinstall"
+pkgbuild --root "$WORK/root" --scripts "$WORK/scripts" --component-plist "$WORK/parts.plist" --identifier "$ID.pkg" --version "$VERSION" \
   --install-location /Applications "$WORK/app.pkg" >/dev/null
 
 # Asks to close Hush when it is open, and refuses a Mac it cannot run on.

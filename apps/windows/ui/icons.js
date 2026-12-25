@@ -97,6 +97,7 @@ const ICONS = {
   "square": "M4 4h16v16H4z", "oval": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "marker": "M9 14l8-11 4 3-8 11zM9 14l-3 4 2 2h3l2-3M3 21h5", "star": "M12 3l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L12 17.200l-5.600 3.100 1.200-6.300L3 9.600l6.300-.800z",
   "mask": "M4 5c5 2 11 2 16 0v7c0 4-3.500 7.500-8 9-4.500-1.500-8-5-8-9zM8 10.500h2.500M13.500 10.500H16M9 15c2 1.500 4 1.500 6 0",
   // four circles joined by a line, as on the Mac
+  "download": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7.500v8.500M8.500 12.500l3.500 3.500 3.500-3.500",
   "nodes": "M15 4.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM6 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM24 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM15 19.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9.900 6.600l-4.800 3.300M6 12h12M18.900 14.100l-4.800 3.300",
 };
 // the Mac's names for the same things
@@ -109,7 +110,7 @@ const SAME = {
   "desktopcomputer": "desktop", "paintpalette": "palette", "smallcircle.filled.circle": "circle", "circle.lefthalf.filled": "circle", "number.square": "number",
   "square.stack.3d.up": "layers", "point.3.connected.trianglepath.dotted": "network", "point.3.filled.connected.trianglepath.dotted": "network",
   "calendar.badge.clock": "calendar", "tag.circle": "tag", "shippingbox": "box", "chart.bar": "chart", "circle.hexagongrid": "nodes",
-  "airplane": "plane", "location": "plane", "app": "grid", "square.grid.2x2": "grid", "square.grid.3x3": "grid", "macwindow": "grid",
+  "arrow.down.circle": "download", "airplane": "plane", "location": "plane", "app": "grid", "square.grid.2x2": "grid", "square.grid.3x3": "grid", "macwindow": "grid",
   "arrow.left.and.right": "ruler", "scalemass": "ruler", "arrow.left.arrow.right": "swap", "arrow.triangle.branch": "network",
   "arrow.uturn.left.circle": "clock", "clock.arrow.2.circlepath": "clock", "clock.arrow.circlepath": "clock", "clock.badge.checkmark": "clock",
   "barcode.viewfinder": "barcode", "building.columns.circle": "bank", "calendar.badge.checkmark": "calendar", "calendar.badge.minus": "calendar",

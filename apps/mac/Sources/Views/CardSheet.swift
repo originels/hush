@@ -225,7 +225,7 @@ struct CardSheet: View {
     private func history(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Text("Historique").font(.system(size: 13.5, weight: .semibold)).foregroundColor(HushTheme.text)
-            Text("\(item.created.formatted(date: .long, time: .shortened)) par \(item.addedBy)")
+            Text("\(item.created.shown(date: .long, time: .shortened)) par \(item.addedBy)")
                 .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
             ForEach(Array(store.itemHistory(item.uuid).enumerated()), id: \.offset) { _, entry in
                 let (v, state) = entry
@@ -233,7 +233,7 @@ struct CardSheet: View {
                     Text(v.short.prefix(7)).font(.system(size: 10.5, design: .monospaced)).foregroundColor(HushTheme.muted)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(state.map { "« \($0.title) »" } ?? tr("supprimé")).font(.system(size: 12)).foregroundColor(HushTheme.body)
-                        Text("\(v.date.formatted(date: .abbreviated, time: .shortened)) · \(v.signedBy)")
+                        Text("\(v.date.shown(date: .abbreviated, time: .shortened)) · \(v.signedBy)")
                             .font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
                     }
                 }

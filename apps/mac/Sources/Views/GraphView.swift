@@ -2147,7 +2147,7 @@ struct ValuePanel: View {
                         .strokeBorder(HushTheme.accent.opacity(focus ? 0.28 : 0), lineWidth: 2).padding(-2))
                 if let change {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Avant : \(Text(verbatim: change.before ?? "—").foregroundColor(HushTheme.text)) · \(change.author), \(change.date.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()))")
+                        Text("Avant : \(Text(verbatim: change.before ?? "—").foregroundColor(HushTheme.text)) · \(change.author), \(change.date.formatted(.dateTime.locale(Shown.now.formats).day().month(.abbreviated).year().hour().minute()))")
                             .foregroundColor(HushTheme.secondary)
                             .lineLimit(2)
                         Button {

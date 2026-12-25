@@ -11,6 +11,7 @@ char *hush_last_error(void);
 void hush_string_free(char *s);
 
 char *hush_info(const char *path);
+char *hush_update(const char *request, void (*on)(unsigned long long));
 char *hush_strength(const char *password);
 char *hush_account(const char *request);
 

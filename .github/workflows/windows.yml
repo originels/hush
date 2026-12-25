@@ -48,6 +48,23 @@ jobs:
           name: Hush-windows
           path: apps/windows/target/release/bundle/nsis/*.exe
           if-no-files-found: error
+      # the one tried below looks for updates on its own computer, where it finds the one above, called 9.0.0
+      - name: The same, to try an update
+        shell: bash
+        env:
+          HUSH_UPDATE_KEY: "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw="
+          HUSH_UPDATE_FROM: "http://127.0.0.1:8799/"
+        run: |
+          mkdir -p try/update
+          mv apps/windows/target/release/bundle/nsis/*.exe try/update/Hush-Windows.exe
+          (cd apps/windows/app && npx --yes @tauri-apps/cli@2 build --config windows/try.json -- --locked)
+          mv apps/windows/target/release/bundle/nsis/*.exe try/
+          printf '07%.0s' $(seq 32) | cargo run --locked --manifest-path core/Cargo.toml -p hush-update --example sign -- release 9.0.0 try/update try/update/Hush-Windows.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hush-windows-try
+          path: try
+          if-no-files-found: error
   try:
     needs: build
     strategy:
@@ -65,7 +82,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: Hush-windows
+          name: Hush-windows-try
           path: try
       - name: Install the app and use it
         run: node apps/windows/app/windows/try.mjs try

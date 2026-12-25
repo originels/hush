@@ -16,13 +16,20 @@ use serde_json::{json, Value};
 /// The app's own (app/tauri.conf.json), with this server in the place of Tauri.
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; frame-src blob:; connect-src 'self'";
 
-/// Also `?lang=ar`, to see another language, and `?frame=ten` or `linux` for the window of another system.
+/// Also `?lang=ar`, to see another language, `?update=quit` or `password` for a new version that does not exist, and `?frame=ten` or `linux` for the window of another system.
 const BRIDGE: &str = r#"const asked = new URLSearchParams(location.search).get("lang");
 if (asked) Object.defineProperty(navigator, "languages", { value: [asked] });
 const framing = new URLSearchParams(location.search).get("frame"), three = ["minimize", "maximize", "close"];
+const pretend = async what => {
+  if (what === "way") return new URLSearchParams(location.search).get("update");
+  if (what === "look") return { version: "9.0.0", file: "Hush", size: 100, sha256: "" };
+  if (what === "fetch") for (let n = 0; n < 100; n += 5) { arrived(n); await new Promise(r => setTimeout(r, 100)); }
+  return true;
+};
 window.__TAURI__ = { core: { invoke: async (cmd, args) => {
   if (cmd === "frame") return { style: framing === "linux" ? "linux" : "windows", round: !!framing, maximized: false, start: [], end: three };
   if (cmd === "maximize_at") return;
+  if (cmd.startsWith("update_")) return pretend(cmd.slice(7));
   const r = await fetch("/call/" + cmd, { method: "POST", body: JSON.stringify(args || {}) });
   if (!r.ok) throw await r.json();
   return r.headers.get("content-type") === "application/json" ? r.json() : r.arrayBuffer();

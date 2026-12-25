@@ -21,10 +21,14 @@ struct EntityGroup: Identifiable, Hashable {
 }
 
 enum EntityTypes {
-    static let other = EntityKind(key: "autre", symbol: "circle.hexagongrid.fill", label: tr("autre"),
-                                  hint: "", example: tr("Tape ou colle un e-mail, un téléphone, un nom…"))
+    static var other: EntityKind { otherIn.value }
+    private static let otherIn = PerLanguage {
+        EntityKind(key: "autre", symbol: "circle.hexagongrid.fill", label: tr("autre"),
+                   hint: "", example: tr("Tape ou colle un e-mail, un téléphone, un nom…"))
+    }
 
-    static let groups: [EntityGroup] = [
+    static var groups: [EntityGroup] { groupsIn.value }
+    private static let groupsIn = PerLanguage<[EntityGroup]> { [
         EntityGroup(id: "identity", symbol: "person", label: tr("Identité"), kinds: [
             EntityKind(key: "e-mail", symbol: "envelope.fill", label: tr("e-mail"),
                        hint: tr("Une adresse e-mail"), example: "name@example.com"),
@@ -89,16 +93,16 @@ enum EntityTypes {
             EntityKind(key: "document en ligne", symbol: "doc.text.fill", label: tr("document en ligne"),
                        hint: tr("Un Google Docs, un PDF ou une page"), example: "https://…"),
         ]),
-    ]
+    ] }
 
-    private static let byKey: [String: EntityKind] = {
+    private static let byKey = PerLanguage<[String: EntityKind]> {
         var d = Dictionary(uniqueKeysWithValues: (groups.flatMap(\.kinds) + [other]).map { ($0.key.lowercased(), $0) })
         // names written by other tools
         for (alias, key) in ["domain": "domaine", "email": "e-mail", "phone": "téléphone", "place": "lieu"] { d[alias] = d[key] }
         return d
-    }()
+    }
 
-    static func kind(_ t: String?) -> EntityKind? { t.flatMap { byKey[$0.lowercased()] } }
+    static func kind(_ t: String?) -> EntityKind? { t.flatMap { byKey.value[$0.lowercased()] } }
 
     static func symbol(_ t: String?) -> String { kind(t)?.symbol ?? other.symbol }
 

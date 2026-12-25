@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject var store: VaultStore
+    @ObservedObject private var language = LanguageSwitch.shared
 
     var body: some View {
         ZStack {
@@ -14,7 +15,10 @@ struct RootView: View {
                 WelcomeView()
             }
         }
-        .sheet(isPresented: $store.showSettings) { SettingsPage().environmentObject(store) }
+        .overlay(alignment: .bottom) { UpdateBanner().padding(.bottom, store.syncNote == nil ? 18 : 72) }
+        // every text again
+        .id(language.code)
+        .sheet(isPresented: $store.showSettings) { SettingsSheet().environmentObject(store) }
         .alert("Hush", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
             Button("OK") { store.error = nil }
         } message: {

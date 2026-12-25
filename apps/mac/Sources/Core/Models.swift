@@ -624,7 +624,7 @@ struct VaultMeta: Decodable {
 }
 
 extension UInt64 {
-    var humanSize: String { ByteCountFormatter.string(fromByteCount: Int64(self), countStyle: .file) }
+    var humanSize: String { Int64(self).formatted(.byteCount(style: .file).locale(Shown.now.formats)) }
 }
 
 // MARK: - Members, roles and invitation links (docs/SYNC.md, permissions)

@@ -36,12 +36,24 @@ struct AccountStart: View {
     }
 }
 
+/// The settings, drawn again on the same section when the language changes.
+struct SettingsSheet: View {
+    @ObservedObject private var language = LanguageSwitch.shared
+    @State private var chosen: SettingsPage.Section?
+
+    var body: some View {
+        SettingsPage(chosen: $chosen).id(language.code)
+            .environment(\.locale, Shown.now.formats)
+            .environment(\.layoutDirection, appLayoutDirection)
+    }
+}
+
 /// « Réglages », in a sheet: its sections on the left, the chosen one on the right.
 struct SettingsPage: View {
     @EnvironmentObject var store: VaultStore
     @Environment(\.dismiss) private var dismiss
     /// nil until one is chosen: the open project first, else the account.
-    @State private var chosen: Section?
+    @Binding var chosen: Section?
 
     enum Section: CaseIterable {
         case project, account, vault, app
@@ -60,7 +72,7 @@ struct SettingsPage: View {
             case .project: "Son nom, son partage et sa suppression."
             case .account: "Le même dans tous tes coffres, gardé sur ce Mac."
             case .vault: "Son fichier, sa protection et sa synchronisation."
-            case .app: "La langue et l'affichage de Hush."
+            case .app: "La langue, l'affichage et les mises à jour de Hush."
             }
         }
 
@@ -163,6 +175,7 @@ struct SettingsPage: View {
                 PanelLine()
                 SidebarSettingsRow()
             }
+            UpdateSettings()
         }
     }
 }
