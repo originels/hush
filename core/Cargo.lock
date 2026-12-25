@@ -1807,7 +1807,7 @@ dependencies = [
 
 [[package]]
 name = "hush-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1821,7 +1821,7 @@ dependencies = [
 
 [[package]]
 name = "hush-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -1845,7 +1845,7 @@ dependencies = [
 
 [[package]]
 name = "hush-ffi"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "hush-core",
@@ -1860,7 +1860,7 @@ dependencies = [
 
 [[package]]
 name = "hush-net"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "arti-client",
  "futures",
@@ -1887,7 +1887,7 @@ dependencies = [
 
 [[package]]
 name = "hush-streets"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "miniz_oxide 0.8.9",
  "serde",
@@ -1897,7 +1897,7 @@ dependencies = [
 
 [[package]]
 name = "hush-update"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek 2.2.0",
