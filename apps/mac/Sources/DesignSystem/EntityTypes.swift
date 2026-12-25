@@ -90,6 +90,8 @@ enum EntityTypes {
         })
     } + [
         EntityGroup(id: "other", symbol: "doc.text", label: tr("Autre"), kinds: [
+            EntityKind(key: "événement", symbol: "calendar", label: tr("événement"),
+                       hint: tr("Quelque chose qui a une date"), example: tr("Ce qui s'est passé")),
             EntityKind(key: "document en ligne", symbol: "doc.text.fill", label: tr("document en ligne"),
                        hint: tr("Un Google Docs, un PDF ou une page"), example: "https://…"),
         ]),

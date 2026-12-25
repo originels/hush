@@ -17,6 +17,8 @@
 %lld ajoutés
 %lld anciens membres
 %lld ans
+%lld après
+%lld avant
 %lld dates
 %lld dates n'ont pas été comprises
 %lld dates, de %@ à %@
@@ -139,6 +141,7 @@ Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton comp
 Ce que la flèche veut dire
 Ce que tu as changé
 Ce qui est arrivé n'est pas signé par Hush : rien n'a été installé.
+Ce qui s'est passé
 Centrer sur le graphe
 Certificat SSL
 Cet élément n'existe plus.
@@ -274,6 +277,7 @@ Effectif
 Ellipse
 Employeur
 Empreinte (hash)
+En cours à ce moment-là
 En ligne
 En ligne, en attente des autres membres.
 En pause : pas de Wi‑Fi
@@ -493,6 +497,7 @@ Nouveau lien d'invitation
 Nouveau mot de passe
 Nouveau projet
 Nouveau projet, %lld éléments
+Nouvel événement
 Nouvelle entité
 Numéro MMSI
 Numéro d'entreprise
@@ -586,6 +591,7 @@ Qu'est-ce que tu ajoutes ?
 Quartier
 Quelqu'un, par son nom
 Quelque chose attend une réponse
+Quelque chose qui a une date
 Qui travaille sur ce projet
 Quitter
 Quitter le projet
@@ -780,6 +786,7 @@ Tu es %@
 Tu n'en es pas membre : il devient ton projet à toi, à part de l'original.
 Tu ne recevras plus rien et ne pourras plus écrire. Pour revenir, il faudra une nouvelle invitation.
 Tu peux garder ta copie pour continuer à part, ou la supprimer. Le détail de ses versions n'existe que dans la copie.
+Tu peux écrire « 15 juin 2021, 14:30 », « 2019 – 2021 », « depuis 2019 » ou « vers 2019 ».
 Tu reprends ta place dans ce projet.
 Tu valides, tu envoies et tu récupères depuis « Historique ». Tes brouillons restent chez toi.
 Type
@@ -884,6 +891,7 @@ connaît
 correct
 crypto
 crée le projet
+date pas comprise
 des milliers d'années
 des millions d'années et plus
 document en ligne
@@ -904,7 +912,9 @@ fait entrer %@ comme %@
 fait passer %@ %@
 fort
 fuite de données
+fuseau inconnu
 garde, l'entrée dans Tor
+heures en UTC
 hors ligne pour l'instant
 hébergé par
 il faut au moins 2 morceaux du code de secours
@@ -1009,6 +1019,7 @@ véhicule
 À gauche
 À jour
 À jour, %@.
+À l'écran : %lld sur %lld
 À récupérer
 À récupérer : %@
 Âge
@@ -1026,3 +1037,4 @@ véhicule
 à envoyer
 écris un message pour valider
 écrit « %@ »
+événement

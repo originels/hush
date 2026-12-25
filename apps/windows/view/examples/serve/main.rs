@@ -111,6 +111,7 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "project" => s.project(id("inv"))?,
         "same" => s.same(id("inv"), &serde_json::from_value::<Vec<hush_view::Looked>>(a["values"].clone())?, serde_json::from_value(a["except"].clone())?)?,
         "timeline" => s.timeline(id("inv"), serde_json::from_value(a["how"].clone())?)?,
+        "read_dates" => Session::read_dates(&serde_json::from_value::<Vec<hush_view::Field>>(a["dates"].clone())?, serde_json::from_value(a["how"].clone())?),
         "history" => s.history(id("inv"))?,
         "diff" => s.diff(id("inv"), &text("from").unwrap_or_default())?,
         "item_history" => s.item_history(id("inv"), id("item"))?,

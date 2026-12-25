@@ -189,9 +189,18 @@ struct GraphPicker: View {
     let prompt: String
     let empty: String
     let items: [Item]
+    /// A line that makes a card instead.
+    var first: First?
     let pick: (Item) -> Void
     let close: () -> Void
     @State private var text = ""
+
+    struct First {
+        let symbol: String
+        let title: String
+        let detail: String
+        let act: () -> Void
+    }
     @FocusState private var focus: Bool
 
     private var found: [Item] { items.filter { $0.matches(text) } }
@@ -204,7 +213,7 @@ struct GraphPicker: View {
                 TextField(prompt, text: $text)
                     .textFieldStyle(.plain).font(.system(size: 13.5)).foregroundColor(HushTheme.text)
                     .focused($focus)
-                    .onSubmit { if let f = list.first { pick(f) } }
+                    .onSubmit { if let first, text.isEmpty || list.isEmpty { first.act() } else if let f = list.first { pick(f) } }
                     .onExitCommand(perform: close)
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundColor(HushTheme.muted) }
                     .buttonStyle(.plain)
@@ -212,7 +221,7 @@ struct GraphPicker: View {
             }
             .padding(.horizontal, 13).frame(height: 42)
             Rectangle().fill(Color.white.opacity(0.11)).frame(height: 1)
-            if list.isEmpty {
+            if list.isEmpty, first == nil {
                 Text(verbatim: items.isEmpty ? empty : tr("Rien trouvé"))
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
                     .multilineTextAlignment(.center)
@@ -220,11 +229,14 @@ struct GraphPicker: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 1) {
+                        // after the cards once some were looked for
+                        if let first, text.isEmpty { GraphPickerRow(first) }
                         ForEach(list) { i in GraphPickerRow(item: i) { pick(i) } }
+                        if let first, !text.isEmpty { GraphPickerRow(first) }
                     }
                     .padding(5)
                 }
-                .frame(height: min(CGFloat(list.count) * 43 + 10, 270))
+                .frame(height: min(CGFloat(list.count + (first == nil ? 0 : 1)) * 43 + 10, 270))
             }
         }
         .frame(width: 330)
@@ -237,19 +249,32 @@ struct GraphPicker: View {
 }
 
 private struct GraphPickerRow: View {
-    let item: Item
+    let symbol: String
+    let tint: Color
+    let title: String
+    let detail: String
     let action: () -> Void
     @State private var hover = false
+
+    init(item: Item, action: @escaping () -> Void) {
+        (symbol, tint, title) = (item.symbol, item.tint, item.title)
+        detail = item.file == nil ? item.shownType : item.caption ?? item.shownType
+        self.action = action
+    }
+
+    init(_ f: GraphPicker.First) {
+        (symbol, tint, title, detail, action) = (f.symbol, HushTheme.accent, f.title, f.detail, f.act)
+    }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Glyph(item.symbol, size: 12).foregroundColor(item.tint)
+                Glyph(symbol, size: 12).foregroundColor(tint)
                     .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(item.tint.opacity(0.14)))
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 1.5) {
-                    Text(verbatim: item.title).font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1).truncationMode(.middle)
-                    Text(verbatim: item.file == nil ? item.shownType : item.caption ?? item.shownType)
+                    Text(verbatim: title).font(.system(size: 12.5, weight: .medium)).foregroundColor(HushTheme.text).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: detail)
                         .font(.system(size: 10.5)).foregroundColor(HushTheme.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)

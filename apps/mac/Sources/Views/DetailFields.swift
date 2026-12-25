@@ -374,6 +374,7 @@ enum FieldCatalog {
         case "empreinte": ["Algorithme", "Mot de passe", "E-mail", "Pseudo", "Fuites de données", source]
         case "mot de passe": ["Empreinte (hash)", "E-mail", "Pseudo", "Fuites de données", source, "Téléphone"]
         case "fuite de données": ["Date", "Site web", "Nombre de lignes", "Données exposées", source]
+        case "événement": ["Date", "Lieu", source, link]
         case "document en ligne": ["Auteur", "Date de création", "Modifié le", link]
         default: ["E-mail", "Pseudo", "Téléphone", "Nom complet", "Adresse", "Pays"]
         }

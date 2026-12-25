@@ -474,7 +474,8 @@ function quickAdd(x, y, linkFrom = null) {
 /** A list to choose an item from, with a box to filter it. */
 let picker = null;
 function closePicker() { if (!picker) return false; picker.remove(); picker = null; return true; }
-function pickItem(prompt, none, list, take) {
+/** `first`: a line that makes a card instead, [its icon, its name, what it is, what it does]. */
+function pickItem(prompt, none, list, take, first) {
   closePicker();
   closeFind();
   const box = el("input"), rows = el("div", "list");
@@ -485,19 +486,23 @@ function pickItem(prompt, none, list, take) {
   const draw = () => {
     const words = plainText(box.value).split(/\s+/).filter(Boolean);
     found = list.filter(i => { const t = plainText([i.title, typeName(i), i.text, i.url, i.source, i.file?.name, ...i.tags ?? [], ...(i.fields ?? []).flatMap(f => [fieldName(f.name, i.fields), f.value])].filter(Boolean).join("\n")); return words.every(w => t.includes(w)); });
-    rows.replaceChildren(...found.length ? found.slice(0, 200).map(i => {
+    const make = first && el("button", "", el("span", "square", icon(first[0], 13)), el("span", "words", el("strong", "", first[1]), el("small", "", first[2])));
+    if (make) make.onclick = () => { done(); first[3](); };
+    rows.replaceChildren(...!list.length && make ? [] : found.length ? found.slice(0, 200).map(i => {
       const b = el("button", "", el("span", "square", icon(symbol(i), 13)), el("span", "words", el("strong", "", i.title), el("small", "", i.file ? caption(i) : typeName(i))));
       b.style.setProperty("--tint", tint(i));
       b.onclick = () => done(i);
       return b;
     }) : [el("p", "soft", list.length ? tr("Rien trouvé") : none)]);
+    // after the cards once some were looked for
+    if (make && words.length) rows.append(make); else if (make) rows.prepend(make);
   };
   box.oninput = draw;
   picker = el("div", "picker float", el("div", "top", icon("search", 13), box, closer(() => done())), rows);
   picker.onkeydown = e => {
     const all = [...rows.querySelectorAll("button")], n = all.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(); }
-    if (e.key === "Enter" && e.target === box && found[0]) { e.preventDefault(); done(found[0]); }
+    if (e.key === "Enter" && e.target === box && all[0]) { e.preventDefault(); all[0].click(); }
     if (d && all.length) { e.preventDefault(); if (n + d < 0) box.focus(); else all[Math.min(all.length - 1, n + d)].focus(); }
   };
   draw();

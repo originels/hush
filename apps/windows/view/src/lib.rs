@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use copies::Copies;
 use hush_core::strength::{estimate, Strength};
-use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, Field, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
-pub use hush_core::{Device, KdfParams, LinkOptions, Looked, Pick, Reading};
+use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
+pub use hush_core::{Device, Field, KdfParams, LinkOptions, Looked, Pick, Reading};
 pub use members::{Decision, Manual};
 pub use net::Tor;
 pub use hush_update as update;
@@ -406,6 +406,11 @@ impl Session {
     /// The dates of a project, the oldest first, then those that were not understood.
     pub fn timeline(&self, inv: Uuid, how: Reading) -> R<Value> {
         self.with(|v| Ok(json!(v.timeline(inv, how)?)))
+    }
+
+    /// What the timeline will understand of details being written; null for those that hold no date.
+    pub fn read_dates(dates: &[Field], how: Reading) -> Value {
+        json!(dates.iter().map(|d| hush_core::read_date(&d.name, &d.value, how)).collect::<Vec<_>>())
     }
 
     /// Every version, the newest first, each with the four characters of the key that signed it.
