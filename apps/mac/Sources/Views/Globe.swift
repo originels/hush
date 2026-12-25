@@ -2,7 +2,8 @@ import AppKit
 import simd
 
 /// The globe of the page « Lieux », which opens into a map as one comes closer (places.js, on Windows and Linux). It only
-/// draws: the land and the names come with the app (hush-core/src/vault/atlas.rs), and nothing is asked of the Internet.
+/// draws: the land and the names come with the app (hush-core/src/vault/atlas.rs). Only the streets, if one wants them,
+/// are asked of GitHub (Core/Streets.swift).
 
 /// What the core gives. Whole numbers are in hundredths of a degree, the longitude before the latitude.
 struct Atlas: Decodable, Sendable {
@@ -139,23 +140,33 @@ struct GlobeView {
     /// How many points of the screen a degree takes at the centre.
     let degree: Double
     private let turn: (a: Double, b: Double, c: Double, d: Double)
-    private let north: Double
+    /// The height of the centre on the map.
+    let north: Double
+    /// Where the streets do arrive: one can come closer there.
+    private let opened: Set<Streets.Tile>
+
+    /// How much shorter a degree is from west to east, at the centre.
+    var squeeze: Double { turn.d }
+    /// The usual zoom of the maps of the Web, in tiles of 512.
+    var zoom: Double { log2(degree * squeeze * 360 / 512) }
 
     /// `top`: what the title takes over the globe.
-    init(_ s: Stance, _ size: CGSize, top: CGFloat) {
+    init(_ s: Stance, _ size: CGSize, top: CGFloat, opened: Set<Streets.Tile> = []) {
         stance = s
         self.size = size
         centre = CGPoint(x: size.width / 2, y: (top + size.height) / 2)
         let base = max(60, min(size.width * 0.44, (size.height - top) / 2 - 22))
         start = max(2.4, 1.12 * hypot(centre.x, centre.y) / base)
         end = start * 1.9
-        most = max(end * 2, 320 / rad / base)
+        north = Land.north(s.lat)
+        self.opened = opened
+        let here = Streets.Tile(z: 8, x: min(255, Int((s.lon + 180) / 360 * 256)), y: min(255, max(0, Int((180 - north) / 360 * 256))))
+        most = max(end * 2, (opened.contains(here) ? Streets.most(cos(s.lat * rad)) : 320) / rad / base)
         radius = base * s.near
         degree = radius * rad
         let u = min(1, max(0, log(s.near / start) / log(end / start)))
         flat = u * u * (3 - 2 * u)
         turn = (sin(s.lon * rad), cos(s.lon * rad), sin(s.lat * rad), cos(s.lat * rad))
-        north = Land.north(s.lat)
     }
 
     /// How far in front a point is, from 1 at the centre to 0 at the horizon.
@@ -199,7 +210,8 @@ struct GlobeView {
 
     /// Closer to this point of the screen: more and more as the map opens, as the globe turns about its middle.
     func closer(_ factor: Double, to p: CGPoint) -> Stance {
-        let near = min(most, max(0.7, stance.near * factor)), f = near / stance.near
+        // where there are no streets, one goes no closer, but is not sent back
+        let near = min(max(most, stance.near), max(0.7, stance.near * factor)), f = near / stance.near
         let k = f > 1 ? min(1, near / start) : flat
         var s = stance
         s.near = near
@@ -212,7 +224,7 @@ struct GlobeView {
         var s = v.stance
         s.near = near
         // the title's height is found again from the centre
-        self.init(s, v.size, top: v.centre.y * 2 - v.size.height)
+        self.init(s, v.size, top: v.centre.y * 2 - v.size.height, opened: v.opened)
     }
 
     /// What is in sight, for the names of its cities; none when it is too far for them.
@@ -310,42 +322,82 @@ struct GlobeSpot {
     }
 }
 
+/// Where something is written already, by squares of the screen: each name only looks around itself.
+private struct Taken {
+    private var squares: [SIMD2<Int32>: [CGRect]] = [:]
+
+    private static func over(_ r: CGRect) -> [SIMD2<Int32>] {
+        let side = { (n: CGFloat) in Int32((n / 48).rounded(.down)) }
+        return (side(r.minX)...side(r.maxX)).flatMap { x in (side(r.minY)...side(r.maxY)).map { SIMD2(x, $0) } }
+    }
+
+    mutating func append(_ r: CGRect) { for s in Self.over(r) { squares[s, default: []].append(r) } }
+    func isFree(_ r: CGRect) -> Bool { !Self.over(r).contains { squares[$0]?.contains { $0.intersects(r) } ?? false } }
+}
+
 /// Draws the whole, on a black window.
 @MainActor
 final class GlobePainter {
-    private var lines: [String: (line: CTLine, wide: CGFloat)] = [:]
+    private struct Words {
+        let key: String
+        let line: CTLine
+        let wide: CGFloat
+    }
 
-    private func line(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight) -> (line: CTLine, wide: CGFloat) {
+    private var lines: [String: Words] = [:]
+    /// The names with the dark around them, which is slow to draw: a picture of each is kept.
+    private var pictures: [String: CGImage] = [:]
+
+    private func line(_ text: String, _ size: CGFloat, _ weight: NSFont.Weight) -> Words {
         let key = "\(size)|\(weight.rawValue)|\(text)"
         if let l = lines[key] { return l }
         if lines.count > 4000 { lines = [:] }
         let words = NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true])
-        let l = CTLineCreateWithAttributedString(words), made = (l, CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil)))
+        let l = CTLineCreateWithAttributedString(words), made = Words(key: key, line: l, wide: CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil)))
         lines[key] = made
         return made
     }
 
-    /// `at`: its left end, at half its height.
-    private func write(_ l: CTLine, at p: CGPoint, _ color: CGColor, in g: CGContext, over: Bool = true) {
-        g.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        if over {
-            g.setTextDrawingMode(.stroke)
-            g.setLineWidth(4)
-            g.setLineJoin(.round)
-            g.setStrokeColor(.black)
-            g.textPosition = CGPoint(x: p.x, y: p.y + 4)
-            CTLineDraw(l, g)
+    /// `at`: its left end, at half its height. `edge`: what is around it, over the map.
+    private func write(_ l: Words, at p: CGPoint, _ color: CGColor, in g: CGContext, edge: CGColor? = .black) {
+        guard let edge else { return letters(l, at: p, color, in: g) }
+        let room: CGFloat = 4, size = CGSize(width: ceil(l.wide) + room * 2, height: 22), scale = Streets.fineness(g)
+        let key = "\(scale)|\(color.components ?? [])|\(edge.components ?? [])|\(l.key)"
+        if pictures[key] == nil {
+            if pictures.count > 1500 { pictures = [:] }
+            guard let c = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return }
+            c.translateBy(x: 0, y: size.height * scale)
+            c.scaleBy(x: scale, y: -scale)
+            c.setLineWidth(4)
+            c.setLineJoin(.round)
+            c.setStrokeColor(edge)
+            c.setTextDrawingMode(.stroke)
+            letters(l, at: CGPoint(x: room, y: size.height / 2), color, in: c)
+            c.setTextDrawingMode(.fill)
+            letters(l, at: CGPoint(x: room, y: size.height / 2), color, in: c)
+            pictures[key] = c.makeImage()
         }
-        g.setTextDrawingMode(.fill)
+        guard let image = pictures[key] else { return }
+        let flat = g.ctm.b == 0, snap = { (n: CGFloat) in flat ? (n * scale).rounded() / scale : n }
+        g.saveGState()
+        // an image is drawn from its foot, and on whole points of the screen, to stay sharp
+        g.translateBy(x: snap(p.x - room), y: snap(p.y + size.height / 2))
+        g.scaleBy(x: 1, y: -1)
+        g.draw(image, in: CGRect(origin: .zero, size: size))
+        g.restoreGState()
+    }
+
+    private func letters(_ l: Words, at p: CGPoint, _ color: CGColor, in g: CGContext) {
+        g.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         g.setFillColor(color)
         g.textPosition = CGPoint(x: p.x, y: p.y + 4)
-        CTLineDraw(l, g)
+        CTLineDraw(l.line, g)
     }
 
     func draw(_ land: Land, _ places: [GlobePlace], chosen: Set<String>, cities: [CityName], in v: GlobeView, _ g: CGContext) {
         let white = { (a: Double) in CGColor(srgbRed: 1, green: 1, blue: 1, alpha: a) }
         let grey = { (n: Int) in CGColor(srgbRed: Double(n >> 16) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255, alpha: 1) }
-        let (shape, coast) = v.outlines(land)
+        let (shape, coast) = Streets.shared.hides(v) ? (CGMutablePath(), []) : v.outlines(land)
         if v.flat > 0 {
             g.addPath(shape)
             g.setFillColor(CGColor(srgbRed: 20 / 255, green: 21 / 255, blue: 25 / 255, alpha: v.flat * v.flat))
@@ -358,6 +410,7 @@ final class GlobePainter {
             g.addPath(part)
             g.strokePath()
         }
+        let streets = Streets.shared.draw(v, g)
         if v.flat < 1 {
             let size = min(1.5, sqrt(v.stance.near)) * 1.6
             // those of the same light together
@@ -397,16 +450,17 @@ final class GlobePainter {
             }
             if s.count > 1 {
                 let n = line(s.count.formatted(.number.locale(appLocale)), 11, .semibold)
-                write(n.line, at: CGPoint(x: s.at.x - n.wide / 2, y: s.at.y), s.only ? color : .black, in: g, over: false)
+                write(n, at: CGPoint(x: s.at.x - n.wide / 2, y: s.at.y), s.only ? color : .black, in: g, edge: nil)
             }
         }
 
         // a name is written only where nothing is under it
-        var taken = spots.map { CGRect(x: $0.at.x - $0.radius - 1, y: $0.at.y - $0.radius - 1, width: $0.radius * 2 + 2, height: $0.radius * 2 + 2) }
-        func free(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) -> Bool { !taken.contains { $0.intersects(CGRect(x: x, y: y - 7, width: w, height: 14)) } }
-        func put(_ l: (line: CTLine, wide: CGFloat), _ p: CGPoint, _ color: CGColor) {
+        var taken = Taken()
+        for s in spots { taken.append(CGRect(x: s.at.x - s.radius - 1, y: s.at.y - s.radius - 1, width: s.radius * 2 + 2, height: s.radius * 2 + 2)) }
+        func free(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) -> Bool { taken.isFree(CGRect(x: x, y: y - 7, width: w, height: 14)) }
+        func put(_ l: Words, _ p: CGPoint, _ color: CGColor) {
             taken.append(CGRect(x: p.x - 4, y: p.y - 9, width: l.wide + 8, height: 18))
-            write(l.line, at: p, color, in: g)
+            write(l, at: p, color, in: g)
         }
         for s in spots.sorted(by: { (isOn($0) ? 1 : 0, $0.count) > (isOn($1) ? 1 : 0, $1.count) }) {
             let name = s.places[0].name, more = s.places.count - 1, r = s.radius + 7
@@ -428,6 +482,47 @@ final class GlobePainter {
         }
         // the largest cities, then the countries, then the others where there is room
         name(cities.prefix(12))
+        if !streets.isEmpty {
+            var known = Set(cities.map { $0.name.lowercased() } + places.map { $0.name.lowercased() })
+            func districts(small: Bool) {
+                for (p, f) in streets {
+                    for n in p.places where (n.kind == .hamlet) == small && !known.contains(n.name.lowercased()) {
+                        let at = CGPoint(x: f.minX + n.x * f.width / 4096, y: f.minY + n.y * f.height / 4096)
+                        guard CGRect(origin: .zero, size: v.size).contains(at) else { continue }
+                        let l = line(n.name, 11, .medium)
+                        guard free(at.x - l.wide / 2, at.y, l.wide) else { continue }
+                        known.insert(n.name.lowercased())
+                        put(l, CGPoint(x: at.x - l.wide / 2, y: at.y), grey(small ? 0x7F848D : 0xA5A9B1))
+                    }
+                }
+            }
+            if v.zoom > 9.5 { districts(small: false) }
+            if v.zoom > 13 { districts(small: true) }
+            var near: [String: [CGPoint]] = [:]
+            for (p, f) in streets {
+                let by = f.width / 4096
+                // those too short for any name are left at once
+                for n in p.labels where n.long * by >= 30 && n.kind.look.from <= v.zoom {
+                    let at = CGPoint(x: f.minX + n.x * by, y: f.minY + n.y * by)
+                    guard CGRect(origin: .zero, size: v.size).contains(at) else { continue }
+                    let l = line(n.name, 10.5, .regular)
+                    guard n.long * by >= l.wide + 8, !(near[n.name] ?? []).contains(where: { hypot($0.x - at.x, $0.y - at.y) < 260 }) else { continue }
+                    let steps = max(1, Int((l.wide / 12).rounded(.up)))
+                    let along = (0...steps).map { k -> CGPoint in
+                        let d = (Double(k) / Double(steps) - 0.5) * l.wide
+                        return CGPoint(x: at.x + d * cos(n.angle), y: at.y + d * sin(n.angle))
+                    }
+                    guard along.allSatisfy({ free($0.x - 5, $0.y, 10) }) else { continue }
+                    for p in along { taken.append(CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)) }
+                    near[n.name, default: []].append(at)
+                    g.saveGState()
+                    g.translateBy(x: at.x, y: at.y)
+                    g.rotate(by: n.angle)
+                    write(l, at: CGPoint(x: -l.wide / 2, y: -0.5), grey(n.kind == .river ? 0x6B7078 : 0x8E939C), in: g, edge: grey(0x141519))
+                    g.restoreGState()
+                }
+            }
+        }
         if v.degree < 160 {
             let bare = Set(places.filter(\.only).compactMap(\.code))
             for c in land.countries where !bare.contains(c.code) {

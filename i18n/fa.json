@@ -1120,5 +1120,9 @@
   "Voir sur le graphe": "دیدن روی گراف",
   "pas compris": "فهمیده نشد",
   "plusieurs villes ont ce nom": "چند شهر این نام را دارند",
-  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "در جزئیات یک کارت شهر، کشور یا مختصات بنویس: خودش اینجا جا می‌گیرد."
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "در جزئیات یک کارت شهر، کشور یا مختصات بنویس: خودش اینجا جا می‌گیرد.",
+  "Afficher les rues": "نمایش خیابان‌ها",
+  "Afficher les rues ?": "خیابان‌ها نمایش داده شوند؟",
+  "Non merci": "نه، ممنون",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "با نزدیک‌تر شدن، تکه‌تکه از GitHub پروژهٔ Hush می‌آیند و چیزی روی رایانه‌ات نمی‌ماند. GitHub نشانی IP تو را می‌بیند و می‌تواند حدس بزند به کدام منطقه نگاه می‌کنی."
 }

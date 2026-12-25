@@ -15,6 +15,7 @@ use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, Fi
 pub use hush_core::{atlas, cities_in, Device, KdfParams, LinkOptions, Looked, Pick, Reading};
 pub use members::{Decision, Manual};
 pub use net::Tor;
+pub use hush_streets as streets;
 pub use hush_update as update;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};

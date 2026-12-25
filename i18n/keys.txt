@@ -60,6 +60,8 @@ Affichage
 Afficher la mini-carte
 Afficher les détails
 Afficher les détails cachés
+Afficher les rues
+Afficher les rues ?
 Agrandir
 Ajout
 Ajoute les nouveautés sans effacer tes changements.
@@ -278,6 +280,7 @@ E-mail
 E-mail secondaire
 Effacer
 Effectif
+Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.
 Ellipse
 Employeur
 Empreinte (hash)
@@ -493,6 +496,7 @@ Nom sur cette carte
 Nom, domaine, adresse…
 Nombre de lignes
 Non chiffré
+Non merci
 Note
 Notes
 Nouveau coffre

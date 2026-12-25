@@ -58,6 +58,7 @@ struct PlacesPage: View {
             if land == nil, let a = await store.atlas() { land = await Task.detached { Land(a) }.value }
             found = await store.places()
         }
+        .onDisappear { Streets.shared.forget() }
         .sheet(item: $placing) { CardSheet(editing: $0, asking: "Ville").environmentObject(store).background(Color.black) }
     }
 
@@ -143,11 +144,16 @@ struct GlobeBoard: View {
     @State private var pulled: CGSize?
     @State private var pinch: Double?
     @State private var lastClick: (at: CGPoint, when: Date)?
-    @State private var pointer: CGPoint?
+    /// Moving it draws nothing again, unless it comes over a place.
+    @State private var pointer = Pointer()
+    @State private var overSpot = false
+    @ObservedObject private var streets = Streets.shared
     /// The pointer is over a list, which scrolls by itself.
     @State private var overList = false
     @State private var monitor: Any?
     @FocusState private var focused: Bool
+
+    private final class Pointer { var at: CGPoint? }
 
     private static let long = 0.65
     /// Of the page, which what floats keeps.
@@ -179,13 +185,15 @@ struct GlobeBoard: View {
         guard let trip else { return stance }
         return trip.from.toward(trip.to, min(1, max(0, date.timeIntervalSince(trip.since) / Self.long)))
     }
-    private func view(_ s: Stance) -> GlobeView { GlobeView(s, size, top: 0) }
+    private func view(_ s: Stance) -> GlobeView { GlobeView(s, size, top: 0, opened: streets.opened) }
 
     var body: some View {
         let places = groups.map(\.place)
         TimelineView(.animation(paused: trip == nil)) { time in
+            // what arrives is drawn at once
+            let opened = streets.opened, _ = streets.arrived
             Canvas { ctx, size in
-                let v = GlobeView(now(time.date), size, top: 0)
+                let v = GlobeView(now(time.date), size, top: 0, opened: opened)
                 ctx.withCGContext { painter.draw(land, places, chosen: chosen, cities: named, in: v, $0) }
             }
         }
@@ -201,9 +209,11 @@ struct GlobeBoard: View {
             }
             .onEnded { _ in pinch = nil })
         .onContinuousHover { phase in
-            if case .active(let p) = phase { pointer = p } else { pointer = nil }
+            if case .active(let p) = phase { pointer.at = p } else { pointer.at = nil }
+            let over = pointer.at.flatMap(spot) != nil
+            if over != overSpot { overSpot = over }
         }
-        .pointerStyle(pulled != nil ? .grabActive : pointer.flatMap(spot) != nil ? .link : .grabIdle)
+        .pointerStyle(pulled != nil ? .grabActive : overSpot ? .link : .grabIdle)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -219,6 +229,7 @@ struct GlobeBoard: View {
         .overlay(alignment: .bottomLeading) { misread.padding([.leading, .bottom], Self.margin) }
         .overlay(alignment: .bottomTrailing) { bar.padding([.trailing, .bottom], Self.margin) }
         .overlay(alignment: .bottom) { if places.isEmpty { nothing } }
+        .overlay(alignment: .bottom) { if size != .zero { offer(view(trip == nil ? stance : now())) } }
         .clipped()
         .task(id: trip?.since) {
             guard trip != nil else { return }
@@ -232,6 +243,20 @@ struct GlobeBoard: View {
             guard !Task.isCancelled else { return }
             let list = await cities(box)
             if !Task.isCancelled { named = list }
+        }
+        .task(id: trip == nil && size != .zero ? Looked(stance: stance, size: size, zones: streets.zones?.count, arrived: streets.arrived, on: streets.on) : nil) {
+            guard trip == nil, size != .zero else { return }
+            try? await Task.sleep(for: .milliseconds(90))
+            guard !Task.isCancelled else { return }
+            let v = view(stance)
+            // back to the cities, rather than nothing at all
+            if stance.near > v.most * 1.01, streets.isLost(v) {
+                var to = stance
+                to.near = v.most
+                fly(to)
+            } else {
+                streets.look(v)
+            }
         }
         .onChange(of: groups.map(\.id)) { _, now in chosen.formIntersection(now) }
         .onAppear {
@@ -255,9 +280,9 @@ struct GlobeBoard: View {
 
     private func fly(_ to: Stance) {
         var to = to
-        to.near = min(view(stance).most, max(0.7, to.near))
         to.lat = min(78, max(-78, to.lat))
         rest()
+        to.near = min(max(stance.near, view(to).most), max(0.7, to.near))
         if still { stance = to } else { trip = (stance, to, .now) }
     }
     private func toGlobe() { fly(Stance(lon: now().lon, lat: min(45, max(-45, now().lat)))) }
@@ -311,7 +336,7 @@ struct GlobeBoard: View {
     }
 
     private func wheel(_ e: NSEvent) -> NSEvent? {
-        guard let p = pointer, !overList, let w = e.window, w.attachedSheet == nil, !w.isSheet else { return e }
+        guard let p = pointer.at, !overList, let w = e.window, w.attachedSheet == nil, !w.isSheet else { return e }
         rest()
         let by = min(240, max(-240, e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 12)))
         if by != 0 { stance = view(stance).closer(exp(by * 0.0025), to: p) }
@@ -339,6 +364,37 @@ struct GlobeBoard: View {
     }
 
     // MARK: What floats
+
+    /// What the streets on the screen depend on.
+    private struct Looked: Equatable {
+        let stance: Stance
+        let size: CGSize
+        let zones: Int?
+        let arrived: Int
+        let on: Bool
+    }
+
+    /// Asked once, before anything is asked of GitHub; then who made the map.
+    @ViewBuilder private func offer(_ v: GlobeView) -> some View {
+        if streets.isOffered(v) {
+            VStack(spacing: 4) {
+                Text("Afficher les rues ?").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+                Text("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.")
+                    .font(.system(size: 12)).foregroundColor(HushTheme.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button("Non merci") { streets.choose(false) }.buttonStyle(HushButtonStyle())
+                    Button("Afficher les rues") { streets.choose(true) }.buttonStyle(HushButtonStyle(primary: true))
+                }
+                .padding(.top, 8)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 14)
+            .frame(width: 420)
+            .floatingPanel()
+            .padding(.bottom, Self.margin + 52)
+        } else if streets.on, !streets.opened.isEmpty, Streets.level(v.zoom) != nil {
+            Text(verbatim: "© OpenStreetMap").font(.system(size: 10)).foregroundColor(HushTheme.secondary).shadow(color: .black, radius: 2).padding(.bottom, 8).allowsHitTesting(false)
+        }
+    }
 
     private var bar: some View {
         HStack(spacing: 2) {

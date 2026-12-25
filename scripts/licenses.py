@@ -109,7 +109,11 @@ SOFTWARE.'''
 PLACES = '''Data of the places Hush knows (countries, regions and cities): GeoNames, https://www.geonames.org, under the
 Creative Commons Attribution 4.0 licence, https://creativecommons.org/licenses/by/4.0/. Hush keeps a part of it, in
 another form (scripts/places.py). Where the names of the countries are written: Natural Earth,
-https://www.naturalearthdata.com, public domain.'''
+https://www.naturalearthdata.com, public domain.
+
+The streets, which Hush asks for when one wants them, are not in the app: © OpenStreetMap contributors,
+https://www.openstreetmap.org/copyright, under the Open Database License, cut from the maps of Protomaps,
+https://protomaps.com (core/crates/hush-streets/examples/cut).'''
 
 
 def write(out, folder, crates, target):

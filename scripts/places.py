@@ -35,6 +35,8 @@ LEFT_OUT = {"PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"}
 MOST = 4
 # said of the wrong country in GeoNames: « Austria », in Persian, of Poland
 WRONG = {("798544", "اتریش")}
+# in the sea in GeoNames, on the 17th of December 2026: where it is
+MOVED = {"2262912": ("38.7979", "-9.3882")}
 VAULT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "crates", "hush-core", "src", "vault")
 
 
@@ -128,6 +130,8 @@ def main(folder):
     with open(here("admin1CodesASCII.txt"), encoding="utf-8") as f:
         regions = list(table(f))
     cities = [r for r in table(inside(folder, "cities5000.zip", "cities5000.txt")) if r[7] not in LEFT_OUT]
+    for r in cities:
+        r[4:6] = MOVED.get(r[0], r[4:6])
     wanted = {r[16] for r in countries} | {r[3] for r in regions} | {r[0] for r in cities}
     others = {}
     for r in table(inside(folder, "alternateNamesV2.zip", "alternateNamesV2.txt")):

@@ -1184,5 +1184,9 @@
   "Voir sur le graphe": "Показать на графе",
   "pas compris": "не распознано",
   "plusieurs villes ont ce nom": "так называются несколько городов",
-  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Напишите город, страну или координаты в деталях карточки: она появится здесь сама."
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Напишите город, страну или координаты в деталях карточки: она появится здесь сама.",
+  "Afficher les rues": "Показывать улицы",
+  "Afficher les rues ?": "Показать улицы?",
+  "Non merci": "Нет, спасибо",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "Они загружаются с GitHub Hush небольшими частями по мере приближения, и на компьютере ничего не сохраняется. GitHub видит ваш IP-адрес и может догадаться, какой район вы смотрите."
 }

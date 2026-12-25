@@ -1093,5 +1093,9 @@
   "Voir sur le graphe": "在关系图中查看",
   "pas compris": "无法识别",
   "plusieurs villes ont ce nom": "有多个城市同名",
-  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "在卡片的详细信息中写下城市、国家或坐标：它会自动出现在这里。"
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "在卡片的详细信息中写下城市、国家或坐标：它会自动出现在这里。",
+  "Afficher les rues": "显示街道",
+  "Afficher les rues ?": "显示街道？",
+  "Non merci": "不用了",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "街道数据来自 Hush 的 GitHub，放大时一小块一小块地获取，不会在你的电脑上保存任何内容。GitHub 能看到你的 IP 地址，并可能推测出你正在查看的区域。"
 }

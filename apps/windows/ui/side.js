@@ -25,6 +25,7 @@ function turn(p) {
   $("over").classList.toggle("files", p !== "graph");
   drawSide();
   if (p === "files") { drawFiles(); $("files").focus(); } else if (p === "times") { showDates(); drawDates(); $("times").focus(); } else if (p === "places") { aroundPlaces(); drawPlaces(); globe.focus({ focusVisible: false }); } else board.focus();
+  if (p !== "places") streets.forget();
 }
 
 /** One's own picture, or the first letter of the name. */

@@ -1,0 +1,291 @@
+//! The streets under the places of a project, from the releases of a GitHub repository of the project.
+//!
+//! The Earth is cut into zones of about 100 km: the tiles of zoom 8 of the usual map of the Web. Each has one file, in
+//! the release of a country, and `zones.json` says which there are. A file is made of small pieces (piece.rs), and starts
+//! with where each one is: only those in sight are asked for, as parts of the file. Nothing is written on the disk.
+//!
+//! The requests say nothing of whoever makes them, but GitHub sees the address they come from, and could tell from the
+//! pieces which streets are looked at: Hush asks before the first one.
+
+mod piece;
+
+use std::collections::{BTreeMap, HashMap};
+use std::io::Read;
+use std::ops::Range;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde::{Deserialize, Serialize};
+use ureq::ResponseExt;
+
+pub use piece::{Kind, Label, Line, Piece, Place};
+
+/// Where the streets are. Empty: this copy of Hush has none, and does not speak of them.
+/// It can be replaced when compiling, to try streets that are not published.
+const FROM: &str = match option_env!("HUSH_STREETS_FROM") {
+    Some(u) => u,
+    None => "",
+};
+
+/// The zooms the pieces are cut at. Between two of them, the nearest is drawn larger or smaller.
+pub const LEVELS: [u32; 4] = [8, 10, 12, 14];
+const ZONE: u32 = 8;
+const MAGIC: &[u8; 8] = b"hushst01";
+/// What is read of a file at first: more than what comes before its pieces, nearly always.
+const START: u64 = 16 << 10;
+/// Larger than any piece, or than what comes before them: a file that says more is not one of ours.
+const MOST: u64 = 8 << 20;
+/// GitHub gives an address that is good for an hour.
+const GOOD: Duration = Duration::from_secs(40 * 60);
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Fault {
+    /// GitHub does not answer.
+    Unreachable,
+    /// What arrived cannot be read.
+    Unreadable,
+}
+
+impl Fault {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Fault::Unreachable => "unreachable",
+            Fault::Unreadable => "unreadable",
+        }
+    }
+}
+
+/// The zones there are, by release: a country.
+#[derive(Serialize, Deserialize, Default, Clone)]
+pub struct Zones {
+    /// The day of the map they were cut from.
+    pub date: String,
+    pub zones: BTreeMap<String, Vec<(u32, u32)>>,
+}
+
+/// Writes a file: its pieces, by level, from north to south then from west to east. None: there is nothing but land.
+pub fn bind(zone: (u32, u32), piece: impl Fn(u32, u32, u32) -> Option<Piece>) -> Vec<u8> {
+    let (mut sizes, mut pieces) = (vec![], vec![]);
+    for z in LEVELS {
+        let side = 1 << (z - ZONE);
+        for (x, y) in (0..side * side).map(|n| (zone.0 * side + n % side, zone.1 * side + n / side)) {
+            let p = piece(z, x, y).filter(|p| !p.is_empty()).map(|p| p.pack()).unwrap_or_default();
+            piece::varint(&mut sizes, p.len() as u64);
+            pieces.extend(p);
+        }
+    }
+    let sizes = miniz_oxide::deflate::compress_to_vec(&sizes, 10);
+    let mut all = MAGIC.to_vec();
+    all.extend((sizes.len() as u32).to_le_bytes());
+    all.extend(sizes);
+    all.extend(pieces);
+    all
+}
+
+/// Where each piece of a file is.
+struct Bound(Vec<Range<u64>>);
+
+impl Bound {
+    /// How long what comes before the pieces is.
+    fn long(start: &[u8]) -> Result<u64, Fault> {
+        match start.split_at_checked(12) {
+            Some((h, _)) if h[..8] == *MAGIC => Ok(12 + u64::from(u32::from_le_bytes([h[8], h[9], h[10], h[11]]))),
+            _ => Err(Fault::Unreadable),
+        }
+    }
+
+    fn read(start: &[u8]) -> Result<Bound, Fault> {
+        let long = Self::long(start)?;
+        let sizes = start.get(12..long as usize).ok_or(Fault::Unreadable)?;
+        let sizes = miniz_oxide::inflate::decompress_to_vec_with_limit(sizes, 64 << 10).map_err(|_| Fault::Unreadable)?;
+        let (mut b, mut at, mut all) = (&sizes[..], long, vec![]);
+        for _ in 0..LEVELS.iter().map(|z| 1u32 << (2 * (z - ZONE))).sum() {
+            let n = piece::read_varint(&mut b).filter(|n| *n <= MOST).ok_or(Fault::Unreadable)?;
+            all.push(at..at + n);
+            at += n;
+        }
+        Ok(Bound(all))
+    }
+
+    /// `x` and `y`: of the piece, in its zone.
+    fn at(&self, z: u32, x: u32, y: u32) -> Range<u64> {
+        let before: u32 = LEVELS.iter().take_while(|l| **l < z).map(|l| 1 << (2 * (l - ZONE))).sum();
+        self.0[(before + (y << (z - ZONE)) + x) as usize].clone()
+    }
+}
+
+/// A file being read: where GitHub said it is, and its pieces.
+#[derive(Default)]
+struct Open {
+    at: Mutex<Option<(String, Instant)>>,
+    bound: Mutex<Option<Arc<Bound>>>,
+}
+
+/// A panic elsewhere leaves nothing half done here.
+fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The streets as they are read, in memory only.
+pub struct Streets {
+    from: String,
+    web: ureq::Agent,
+    zones: Mutex<Option<Arc<HashMap<(u32, u32), String>>>>,
+    open: Mutex<HashMap<(u32, u32), Arc<Open>>>,
+}
+
+impl Streets {
+    pub fn new(from: &str) -> Streets {
+        let web = ureq::Agent::config_builder()
+            // to try streets from this computer
+            .https_only(from.starts_with("https://"))
+            .timeout_connect(Some(Duration::from_secs(10)))
+            .timeout_global(Some(Duration::from_secs(30)))
+            .user_agent("Hush")
+            .build()
+            .into();
+        Streets { from: from.into(), web, zones: Mutex::default(), open: Mutex::default() }
+    }
+
+    /// Nothing of what was looked at stays in memory.
+    pub fn forget(&self) {
+        *held(&self.zones) = None;
+        held(&self.open).clear();
+    }
+
+    /// The zones that have streets.
+    pub fn covered(&self) -> Result<Vec<(u32, u32)>, Fault> {
+        let mut all: Vec<_> = self.zones()?.keys().copied().collect();
+        all.sort_unstable();
+        Ok(all)
+    }
+
+    fn zones(&self) -> Result<Arc<HashMap<(u32, u32), String>>, Fault> {
+        let mut kept = held(&self.zones);
+        if let Some(z) = &*kept {
+            return Ok(z.clone());
+        }
+        let mut r = self.web.get(format!("{}zones/zones.json", self.from)).call().map_err(|_| Fault::Unreachable)?;
+        let b = r.body_mut().with_config().limit(MOST).read_to_vec().map_err(|_| Fault::Unreachable)?;
+        let all: Zones = serde_json::from_slice(&b).map_err(|_| Fault::Unreadable)?;
+        // the name of a release is a word, never a path
+        let word = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+        let all: HashMap<_, _> = all.zones.into_iter().filter(|(n, _)| word(n)).flat_map(|(n, l)| l.into_iter().map(move |z| (z, n.clone()))).collect();
+        let all = Arc::new(all);
+        *kept = Some(all.clone());
+        Ok(all)
+    }
+
+    /// The pieces from `west` to `east`, those included, at one zoom and one height. None: there is no street there.
+    pub fn row(&self, z: u32, y: u32, west: u32, east: u32) -> Result<Vec<Option<Piece>>, Fault> {
+        if !LEVELS.contains(&z) || y >> z != 0 || east >> z != 0 || west > east || east - west > 64 {
+            return Err(Fault::Unreadable);
+        }
+        let (zones, by, mut all) = (self.zones()?, z - ZONE, vec![]);
+        for x in west >> by..=east >> by {
+            let zone = (x, y >> by);
+            let (a, b) = (west.max(x << by), east.min(((x + 1) << by) - 1));
+            match zones.get(&zone) {
+                None => all.extend((a..=b).map(|_| None)),
+                Some(name) => {
+                    let url = format!("{}{name}/{}-{}.streets", self.from, zone.0, zone.1);
+                    let ask = || {
+                        let open = held(&self.open).entry(zone).or_default().clone();
+                        self.pieces(&url, &open, z, y - (zone.1 << by), a - (x << by)..b + 1 - (x << by))
+                    };
+                    let mut read = ask();
+                    if read == Err(Fault::Unreadable) {
+                        // the file may have been replaced since its start was read
+                        held(&self.open).remove(&zone);
+                        read = ask();
+                    }
+                    all.extend(read?.into_iter().map(Some));
+                }
+            }
+        }
+        Ok(all)
+    }
+
+    fn pieces(&self, url: &str, open: &Open, z: u32, y: u32, x: Range<u32>) -> Result<Vec<Piece>, Fault> {
+        let bound = {
+            let mut kept = held(&open.bound);
+            match &*kept {
+                Some(b) => b.clone(),
+                None => {
+                    let mut start = self.part(url, open, 0..START)?;
+                    let long = Bound::long(&start)?;
+                    if long > MOST {
+                        return Err(Fault::Unreadable);
+                    }
+                    if long > start.len() as u64 {
+                        start.extend(self.part(url, open, start.len() as u64..long)?);
+                    }
+                    kept.insert(Arc::new(Bound::read(&start)?)).clone()
+                }
+            }
+        };
+        // they follow each other in the file
+        let at: Vec<_> = x.map(|x| bound.at(z, x, y)).collect();
+        let whole = at.first().map_or(0, |r| r.start)..at.last().map_or(0, |r| r.end);
+        if whole.end - whole.start > MOST * 4 {
+            return Err(Fault::Unreadable);
+        }
+        let b = if whole.is_empty() { vec![] } else { self.part(url, open, whole.clone())? };
+        at.into_iter()
+            .map(|r| match b.get((r.start - whole.start) as usize..(r.end - whole.start) as usize) {
+                Some([]) => Ok(Piece::default()),
+                Some(b) => Piece::unpack(b).ok_or(Fault::Unreadable),
+                None => Err(Fault::Unreachable),
+            })
+            .collect()
+    }
+
+    /// A part of a file. GitHub answers with another address, which is asked directly from then on.
+    fn part(&self, url: &str, open: &Open, r: Range<u64>) -> Result<Vec<u8>, Fault> {
+        let known = held(&open.at).clone().filter(|(_, since)| since.elapsed() < GOOD).map(|(u, _)| u);
+        let ask = |u: &str| self.web.get(u).header("Range", format!("bytes={}-{}", r.start, r.end - 1)).call();
+        // that address may have ended before its time
+        let answer = match known.map(|u| ask(&u)) {
+            Some(Ok(a)) => a,
+            Some(Err(e)) if !matches!(e, ureq::Error::StatusCode(_)) => return Err(Fault::Unreachable),
+            _ => {
+                let a = ask(url).map_err(|_| Fault::Unreachable)?;
+                *held(&open.at) = Some((a.get_uri().to_string(), Instant::now()));
+                a
+            }
+        };
+        // all of it instead of a part: something between GitHub and here does not know parts
+        if answer.status() != 206 {
+            return Err(Fault::Unreachable);
+        }
+        let mut b = vec![];
+        answer.into_body().into_reader().take(r.end - r.start).read_to_end(&mut b).map_err(|_| Fault::Unreachable)?;
+        Ok(b)
+    }
+}
+
+/// What the page asks for: « ready », « zones », « row » with its `z`, `y`, `west` and `east`, or « forget ».
+pub fn answer(ask: &serde_json::Value) -> Result<serde_json::Value, Fault> {
+    use serde_json::json;
+    let n = |k: &str| ask[k].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or(Fault::Unreadable);
+    match (ask["op"].as_str(), ours()) {
+        (Some("ready"), s) => Ok(json!(s.is_some())),
+        (_, None) => Err(Fault::Unreachable),
+        (Some("zones"), Some(s)) => Ok(json!(s.covered()?)),
+        (Some("row"), Some(s)) => Ok(json!(s.row(n("z")?, n("y")?, n("west")?, n("east")?)?)),
+        (Some("forget"), Some(s)) => {
+            s.forget();
+            Ok(json!(null))
+        }
+        _ => Err(Fault::Unreadable),
+    }
+}
+
+/// The ones of the project. None: this copy has none.
+pub fn ours() -> Option<&'static Streets> {
+    static OURS: std::sync::OnceLock<Streets> = std::sync::OnceLock::new();
+    (!FROM.is_empty()).then(|| OURS.get_or_init(|| Streets::new(FROM)))
+}
+
+#[cfg(test)]
+mod tests;

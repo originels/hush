@@ -128,7 +128,9 @@ function settings(first) {
     choice.onchange = async () => { await pending; memory.set("lang", choice.value || null); sessionStorage.setItem("back", JSON.stringify({ vault: !!vault, current, called, page })); location.reload(); };
     const pin = tr("Garder la barre dépliée");
     return [group(tr("Affichage"), row("globe", tr("Langue"), tr("Hush suit la langue de l'ordinateur, sauf si tu en choisis une ici."), choice),
-      row("sidebar", tr("Barre latérale"), tr("Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus."), sides, el("label", "pin", switched(memory.get("sidebarPinned", false), pin, on => setSide("sidebarPinned", on)), pin))), updating.way ? updates() : ""];
+      row("sidebar", tr("Barre latérale"), tr("Repliée, elle ne montre que ses icônes et s'ouvre quand la souris passe dessus."), sides, el("label", "pin", switched(memory.get("sidebarPinned", false), pin, on => setSide("sidebarPinned", on)), pin))),
+      streets.there() ? group(tr("Lieux"), row("mappin", tr("Afficher les rues"), tr("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes."),
+        switched(!!streets.said(), tr("Afficher les rues"), on => streets.choose(on)))) : "", updating.way ? updates() : ""];
   }
 
   /** The new versions (update.js). */

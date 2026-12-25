@@ -1242,5 +1242,9 @@
   "Voir sur le graphe": "عرض على المخطط",
   "pas compris": "غير مفهوم",
   "plusieurs villes ont ce nom": "عدة مدن تحمل هذا الاسم",
-  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "اكتب مدينة أو بلدًا أو إحداثيات في تفاصيل بطاقة: ستأخذ مكانها هنا تلقائيًا."
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "اكتب مدينة أو بلدًا أو إحداثيات في تفاصيل بطاقة: ستأخذ مكانها هنا تلقائيًا.",
+  "Afficher les rues": "عرض الشوارع",
+  "Afficher les rues ?": "هل تريد عرض الشوارع؟",
+  "Non merci": "لا، شكرًا",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "تأتي من GitHub الخاص بـ Hush على شكل أجزاء صغيرة كلما قرّبت الخريطة، ولا يُحفظ شيء على حاسوبك. يرى GitHub عنوان IP الخاص بك ويمكنه تخمين المنطقة التي تنظر إليها."
 }

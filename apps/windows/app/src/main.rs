@@ -97,6 +97,12 @@ fn atlas(lang: String) -> Value {
     json!(hush_view::atlas(&lang))
 }
 
+/// The streets under them. Waits on the network.
+#[tauri::command(async)]
+fn streets(ask: Value) -> Result<Value, Fail> {
+    hush_view::streets::answer(&ask).map_err(|f| Fail { code: f.code(), message: "rues indisponibles".into() })
+}
+
 #[tauri::command(async)]
 fn cities_in(lang: String, lat: (f64, f64), lon: (f64, f64), most: usize) -> Value {
     json!(hush_view::cities_in(&lang, lat, lon, most))
@@ -329,7 +335,7 @@ fn main() {
         .manage(Session::new(Device::standard().expect("no folder for this user")))
         .manage(update::Update::default())
         .invoke_handler(tauri::generate_handler![
-            pick, pick_files, place, given, info, open, project, same, timeline, places, atlas, cities_in, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
+            pick, pick_files, place, given, info, open, project, same, timeline, places, atlas, cities_in, streets, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
             rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, members, decide, member_photo, create_link, manual, sync_info, tor,
             sync, join, unsaved, close, update::update_way, update::update_look, update::update_fetch, update::update_install, update::update_restart, frame::frame, frame::maximize_at
         ])

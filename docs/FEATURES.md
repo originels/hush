@@ -170,7 +170,7 @@ Tout le coffre est versionné à l'intérieur du fichier `.hush`, chiffré lui a
 Hush **ne propose aucun outil de recherche** : pas de pivots, pas de sources, pas de requêtes vers
 Internet. Tu fais tes recherches avec tes outils ; Hush sert à **ranger, relier, suivre et protéger**
 ce que tu trouves. Il ne fait aucune requête réseau sur ce que tu cherches. Il ne se connecte que pour savoir
-s'il existe une nouvelle version de lui-même (§17), pour le fond de carte satellite si tu l'actives (§8), la
+s'il existe une nouvelle version de lui-même (§17), pour les rues de la carte du monde si tu les actives (§8), la
 synchronisation par Tor si tu l'actives (§4), et l'horodatage des preuves si tu le demandes (§10).
 
 ## 6. L'accueil : le graphe
@@ -202,8 +202,9 @@ Le chemin parcouru pendant le projet, de la première trouvaille à la conclusio
 - Les flèches du graphe deviennent des arcs sur le globe (un serveur en Allemagne, un paiement aux
   Pays-Bas…). **v0.1**
 - Zoomer passe du globe à une carte plate, avec regroupement des points proches. **v0.1**
-- Hors ligne par défaut (contours des pays fournis avec l'app). Fond satellite en option, avec
-  avertissement : les tuiles demandées révèlent la zone regardée. **v0.1**
+- Hors ligne par défaut : les pays et les villes sont fournis avec l'app. Les rues sont en option : Hush demande avant,
+  les prend par petits morceaux sur le GitHub du projet au fil du zoom, et n'en garde rien. GitHub peut deviner la zone
+  regardée. Sans connexion, la carte s'arrête aux villes. **v0.4**
 
 ## 9. La chronologie
 
@@ -276,7 +277,7 @@ La chaîne de garde, utile si le projet finit chez un avocat ou la police.
 
 ## 17. Éthique et vie privée
 
-- Aucune télémétrie. Aucune requête réseau, sauf le fond satellite et la synchronisation Tor si tu les actives,
+- Aucune télémétrie. Aucune requête réseau, sauf les rues de la carte du monde et la synchronisation Tor si tu les actives,
   et les mises à jour : au démarrage puis quatre fois par jour, Hush demande à GitHub le numéro de la dernière
   version. La demande ne dit rien de toi ni de tes projets, mais GitHub voit ton adresse IP. Hush n'installe
   que ce qui est signé par sa clé, qui n'est pas sur GitHub. Dans Réglages › L'app, tu peux couper le

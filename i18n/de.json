@@ -1126,5 +1126,9 @@
   "Voir sur le graphe": "Im Graphen ansehen",
   "pas compris": "nicht verstanden",
   "plusieurs villes ont ce nom": "mehrere Städte heißen so",
-  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Schreib eine Stadt, ein Land oder Koordinaten in die Details einer Karte: Sie ordnet sich hier von selbst ein."
+  "Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.": "Schreib eine Stadt, ein Land oder Koordinaten in die Details einer Karte: Sie ordnet sich hier von selbst ein.",
+  "Afficher les rues": "Straßen anzeigen",
+  "Afficher les rues ?": "Straßen anzeigen?",
+  "Non merci": "Nein danke",
+  "Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.": "Sie kommen beim Heranzoomen in kleinen Stücken vom GitHub von Hush, und nichts bleibt auf deinem Computer. GitHub sieht deine IP-Adresse und kann erraten, welche Gegend du dir ansiehst."
 }

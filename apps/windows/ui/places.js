@@ -1,11 +1,11 @@
 // The cards of a project on the globe, which opens into a map as one comes closer (PlacesPage.swift, on the Mac). It is
-// made of the places in their details, and keeps nothing of its own. The land and the names come with the app: nothing
-// is asked of the Internet.
+// made of the places in their details, and keeps nothing of its own. The land and the names come with the app; only the
+// streets, if one wants them, are asked of GitHub (streets.js).
 
 const { aroundPlaces, drawPlaces, globe } = (() => {
 const RAD = Math.PI / 180, within = (low, high, x) => Math.max(low, Math.min(high, x));
 /** The places as last read, the cards shown, the places chosen (their keys), and whether the list of the misread is open. */
-let located = { inv: null, list: null }, placesOf = "all", chosen = [], asking_ = false;
+let located = { inv: null, list: null }, placesOf = "all", chosen = [], asking_ = false, offering = false;
 /** The centre, and how close: 1 shows the whole globe. */
 let spin = [8, 28], near_ = 1, land = null, sights = { key: "", list: [] }, spots_ = [];
 const plane = el("canvas"), pen = plane.getContext("2d"), layer = el("div", "layer"), reach = el("div", "reach");
@@ -52,9 +52,9 @@ async function readLand() {
 function view() {
   const w = plane.clientWidth, h = plane.clientHeight, top = 82, x = w / 2, y = (top + h) / 2, base_ = Math.max(60, Math.min(w * 0.44, (h - top) / 2 - 22));
   // the map only begins once the edge of the globe is out of sight
-  const start = Math.max(2.4, 1.12 * Math.hypot(x, y) / base_), end = start * 1.9, most = Math.max(end * 2, 320 / RAD / base_);
+  const start = Math.max(2.4, 1.12 * Math.hypot(x, y) / base_), end = start * 1.9, squeeze = Math.cos(spin[1] * RAD), north = mercator(spin[1]), most = Math.max(end * 2, streets.most(spin[0], north, squeeze) / RAD / base_);
   const r = base_ * near_, u = within(0, 1, Math.log(near_ / start) / Math.log(end / start));
-  return { w, h, x, y, r, start, end, most, t: u * u * (3 - 2 * u), degree: r * RAD };
+  return { w, h, x, y, r, start, end, most, t: u * u * (3 - 2 * u), degree: r * RAD, lon: spin[0], north, squeeze };
 }
 /** Turns points into places on the screen. Behind the horizon, a point goes away from the centre, never back to it. */
 function eye(v) {
@@ -141,6 +141,7 @@ function paint() {
   g.lineWidth = 0.8;
   g.lineJoin = "round";
   g.stroke(coast);
+  const under_ = v.t === 1 ? streets.draw(g, v, k) : null;
   if (v.t < 1) {
     const d = land.dots, size_ = Math.min(1.5, Math.sqrt(near_)) * 1.6;
     g.fillStyle = "#fff";
@@ -176,9 +177,12 @@ function paint() {
     if (s.count > 1) { g.fillStyle = s.only ? colour : "#000"; g.font = `600 11px ${letters}`; g.fillText(s.count.toLocaleString(lang), s.x, s.y + 0.5); }
   }
   // a name is written only where nothing is under it
-  const taken = spots_.map(s => { const r = round(s) + 1; return [s.x - r, s.y - r, s.x + r, s.y + r]; });
-  const free_ = (x, y, w) => !taken.some(b => x < b[2] && x + w > b[0] && y - 7 < b[3] && y + 7 > b[1]);
-  const write = (text, x, y, w, colour) => { taken.push([x - 4, y - 9, x + w + 4, y + 9]); g.lineWidth = 4; g.strokeStyle = "#000"; g.strokeText(text, x, y); g.fillStyle = colour; g.fillText(text, x, y); };
+  // by squares of the screen: each name only looks around itself
+  const taken = new Map(), squares = (a, b, c, d) => { const all = []; for (let x = Math.floor(a / 48); x <= c / 48; x++) for (let y = Math.floor(b / 48); y <= d / 48; y++) all.push(x * 4096 + y); return all; };
+  const take = b => { for (const s of squares(...b)) if (taken.has(s)) taken.get(s).push(b); else taken.set(s, [b]); };
+  for (const s of spots_) { const r = round(s) + 1; take([s.x - r, s.y - r, s.x + r, s.y + r]); }
+  const free_ = (x, y, w) => !squares(x, y - 7, x + w, y + 7).some(s => taken.get(s)?.some(b => x < b[2] && x + w > b[0] && y - 7 < b[3] && y + 7 > b[1]));
+  const write = (text, x, y, w, colour) => { take([x - 4, y - 9, x + w + 4, y + 9]); g.lineWidth = 4; g.strokeStyle = "#000"; g.strokeText(text, x, y); g.fillStyle = colour; g.fillText(text, x, y); };
   g.textAlign = "left";
   g.direction = "ltr";
   g.font = `500 11.5px ${letters}`;
@@ -202,6 +206,7 @@ function paint() {
     };
     // the largest cities, then the countries, then the others where there is room
     cities(sights.list.slice(0, 12));
+    if (under_) streets.names(g, v, under_, letters, { free: free_, write, take, known: new Set([...sights.list, ...places].map(c => c.name.toLowerCase())) });
     const bare = new Set(places.filter(p => p.only).map(p => p.code));
     if (v.degree < 160) {
       g.font = `500 11px ${letters}`;
@@ -215,12 +220,22 @@ function paint() {
     g.globalAlpha = 1;
   }
   $("whole").hidden = near_ < 1.05 && near_ > 0.95;
+  $("credit").hidden = !under_;
+  if (offering !== streets.offered(v)) { offering = !offering; drawAround(); }
   look(v);
 }
 const shortened = text => text.length > 34 ? text.slice(0, 33) + "…" : text;
 /** The cities in sight, asked once the view rests. */
-let looking = 0;
+let looking = 0, resting = 0;
 function look(v) {
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    if (page !== "places") return;
+    const v = view();
+    // back to the cities, rather than nothing at all
+    if (near_ > v.most * 1.01 && streets.lost(v)) return fly(...spin, v.most);
+    streets.look(v);
+  }, 90);
   if (v.t < 0.4 || v.degree < 28) return;
   const high = v.h / 2 / v.degree * 1.4, wide = Math.min(179, v.w / 2 / (v.degree * Math.cos(spin[1] * RAD)) * 1.4), turned = x => ((x + 540) % 360 + 360) % 360 - 180;
   const box = { lat: [spin[1] - high, spin[1] + high], lon: [turned(spin[0] - wide), turned(spin[0] + wide)] }, key = JSON.stringify(box);
@@ -236,10 +251,12 @@ let due = 0;
 function soon() { due ||= requestAnimationFrame(() => { due = 0; paint(); }); }
 
 // ── Moving ──
+/** How close one may come there. */
+function mostAt(lon, lat) { const was = spin; spin = [lon, within(-78, 78, lat)]; const { most } = view(); spin = was; return most; }
 let trip = 0;
 function fly(lon, lat, near) {
   cancelAnimationFrame(trip);
-  const v = view(), to = within(0.7, v.most, near), from_ = [...spin, near_], east = eastOf(lon), t0 = performance.now(), long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 650;
+  const v = view(), to = within(0.7, Math.max(near_, mostAt(lon, lat)), near), from_ = [...spin, near_], east = eastOf(lon), t0 = performance.now(), long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 650;
   const step = now => {
     const t = within(0, 1, (now - t0) / long), k = t * t * (3 - 2 * t);
     near_ = from_[2] * (to / from_[2]) ** k;
@@ -257,7 +274,8 @@ function slide(x, y) {
 function closer_(factor, x, y) {
   cancelAnimationFrame(trip);
   const v = view(), was = near_;
-  near_ = within(0.7, v.most, near_ * factor);
+  // where there are no streets, one goes no closer, but is not sent back
+  near_ = within(0.7, Math.max(near_, v.most), near_ * factor);
   const f = near_ / was, k = f > 1 ? within(0, 1, near_ / v.start) : v.t;
   slide(-(x - v.x) * (f - 1) * k, -(y - v.y) * (f - 1) * k);
   soon();
@@ -329,7 +347,8 @@ async function readPlaces() {
   drawAround();
   paint();
 }
-function drawPlaces() { if (page === "places") readPlaces(); }
+streets.changed = soon;
+function drawPlaces() { if (page === "places") readPlaces(); else streets.forget(); }
 /** Writes one of the cities a name could be in its stead, in the detail it was read in. */
 function settle(s, i, label) {
   const all = (i.fields ?? []).map(f => ({ name: f.name, value: f.value })), n = all.findIndex(f => f.name === s.field && f.value.trim() === s.value);
@@ -380,8 +399,13 @@ function drawAround() {
   const none = ready && !places.length ? el("div", "float none", el("strong", "", placesOf === "all" ? tr("Aucun lieu") : tr("Rien trouvé")), placesOf === "all" ? el("p", "soft", tr("Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.")) : "") : "";
   const whole = tool("globe", tr("Revenir au globe"), toGlobe, 15), step_ = f => () => { const v = view(); fly(...spin, near_ * f); };
   whole.id = "whole";
+  const credit = el("small", "credit", "© OpenStreetMap");
+  credit.id = "credit";
+  credit.hidden = true;
+  const offer = !offering ? "" : el("div", "float none offer", el("strong", "", tr("Afficher les rues ?")), el("p", "soft", tr("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.")),
+    el("div", "row_", action(tr("Non merci"), "", () => streets.choose(false)), action(tr("Afficher les rues"), "main", () => streets.choose(true))));
   whole.hidden = near_ < 1.05;
-  layer.replaceChildren(hero(tr("Lieux"), about, pills, writable ? add : ""), card, el("div", "low", misread, ask), none,
+  layer.replaceChildren(hero(tr("Lieux"), about, pills, writable ? add : ""), card, el("div", "low", misread, ask), none, offer, credit,
     el("div", "float bar nearer", whole, tool("minus", tr("Réduire"), step_(1 / 1.8), 15), tool("plus", tr("Agrandir"), step_(1.8), 15)));
   // for the keyboard and for those who do not see the globe: the same places, one after the other
   reach.replaceChildren(...places.map(p => {

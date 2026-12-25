@@ -175,6 +175,7 @@ struct SettingsPage: View {
                 PanelLine()
                 SidebarSettingsRow()
             }
+            StreetSettings()
             UpdateSettings()
         }
     }
@@ -276,6 +277,22 @@ private struct SectionButton: View {
         .buttonStyle(.plain)
         .onHover { hover = $0 }
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The streets of the page of places.
+private struct StreetSettings: View {
+    @ObservedObject private var streets = Streets.shared
+
+    var body: some View {
+        if streets.possible {
+            SettingsGroup(title: "Lieux") {
+                SettingsRow(symbol: "mappin.and.ellipse", title: Text("Afficher les rues"),
+                            detail: Text("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.")) {
+                    Toggle("Afficher les rues", isOn: Binding(get: { streets.said == true }, set: { streets.choose($0) })).toggleStyle(.switch).labelsHidden().controlSize(.small)
+                } more: {}
+            }
+        }
     }
 }
 
