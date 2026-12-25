@@ -337,9 +337,9 @@ async function showSame(s) {
 }
 
 /** `i`: the card to change; none: a new one of this kind, at this place, reached from `from`. */
-function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
+function editCard(i, kind = i?.kind, at = null, from = null, asking = null, first = "autre") {
   if (!i && !at) at = free();
-  let type = i?.entity_type ?? "autre", drafts = [], n = 0;
+  let type = i?.entity_type ?? first, drafts = [], n = 0;
   const draft = (name, value, key) => ({ id: ++n, name, value, key });
   const facts = i?.fields ?? [];
   drafts = facts.map(f => draft(known(f.name) ? tr(names.get(base(f.name).trim().toLowerCase()) ?? base(f.name)) : base(f.name), f.value, f.name));
@@ -362,7 +362,8 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
   const title = box(titleName, i?.title ?? ""), address = box(tr("Adresse"), kind === "link" ? i?.url ?? "" : ""), text = box(tr("Description (facultative)"), i?.text ?? "", true);
   address.placeholder = "https://…";
   if (kind !== "text") text.placeholder = tr("Une courte note, par exemple comment tu le sais");
-  const grid = el("div", "types"), lines = el("div", "drafts"), chips = el("div", "chips");
+  const grid = el("div", "types"), lines = el("div", "drafts"), chips = el("div", "chips"), dates = el("div", "reading");
+  dates.setAttribute("role", "status");
   const save = el("button", "button main", i ? tr("Enregistrer") : kind === "entity" ? tr("Ajouter l'entité") : tr("Ajouter"));
 
   // ── already on another card? ──
@@ -375,6 +376,16 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
     if (kind === "link" && address.value.trim() !== i?.url) main.push(address.value);
     twinTitle.look(main.map(v => v.trim()).filter(Boolean).map(value => ({ value, sure: true })));
     twinDetail.look(drafts.map(x => ({ value: x.value.trim(), name: base(stored(x.name)) })).filter(x => x.value && !had.has(x.value) && !COMMON.has(x.name)).map(x => ({ value: x.value, sure: SURE.has(x.name) })));
+  }
+
+  /** Under the details: what the timeline understands of their dates, and how to write one. */
+  let asked = 0;
+  async function readThem() {
+    const n = ++asked, all = drafts.filter(x => x.name.trim()), list = all.length ? await invoke("read_dates", { dates: all.map(x => ({ name: stored(x.name), value: x.value.trim() })), how: asWritten }).catch(() => []) : [];
+    if (n !== asked) return;
+    const read = all.map((x, k) => [x, list[k]]).filter(([, r]) => r);
+    dates.replaceChildren(...read.filter(([x]) => x.value.trim()).map(([x, r]) => el("p", r.year == null ? "unclear" : "", icon("calendar", 12), el("span", "", r.year == null ? `\u2068${x.value.trim()}\u2069 · ${tr("date pas comprise")}` : `${x.name.trim()} · ${understood(r)}`))),
+      read.some(([, r]) => r.year == null) ? el("p", "", tr("Tu peux écrire « 15 juin 2021, 14:30 », « 2019 – 2021 », « depuis 2019 » ou « vers 2019 ».")) : "");
   }
 
   function drawTypes() {
@@ -468,6 +479,7 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
       if (x === focus) queueMicrotask(() => (which ? value : name).focus());
       return row;
     }));
+    readThem();
     const open = drafts.map(x => stored(x.name));
     chips.replaceChildren(...suggestions().filter(k => !SINGLE.includes(k) || !open.includes(k)).map(k => {
       const logo = known(k)?.startsWith("logo:"), b = action("", "chip", () => add(k));
@@ -524,6 +536,8 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
     if (!v) return;
     const words = text.value.trim() ? text.value : null, url = kind === "link" ? where || null : v.url;
     d.close();
+    // the timeline shows the date that was just added
+    if (datesBefore) datesBefore.sent = true;
     if (!i) {
       const patch = { title: name, text: words, url, url_at: v.at, source: v.source, tags: v.tags, fields: v.fields, ...kind === "entity" ? { entity_type: type } : {} };
       const made = await change([{ op: "add", kind, x: at.x, y: at.y, from, patch }]);
@@ -557,12 +571,13 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
       i?.file ? el("p", "soft code", `${i.file.name} · ${size(i.file.size)}`) : "",
       kind === "entity" ? part(tr("Type"), grid) : "",
       kind === "text" ? part(tr("Texte"), text) : "",
-      part(tr("Détails (facultatif)"), lines, twinDetail, chips),
+      part(tr("Détails (facultatif)"), lines, dates, twinDetail, chips),
       ["text", "folder"].includes(kind) ? "" : part(tr("Description (facultative)"), text)),
     el("footer", "", i ? remove(() => { d.close(); toTrash(i.uuid); }, tr("Mettre à la corbeille")) : "", i ? older : "", el("span", "gap"), action(tr("Annuler"), "", () => d.close()), save));
   f.onsubmit = send;
   // after the box typed in has told its line
   f.addEventListener("input", lookAround);
+  lines.addEventListener("input", readThem);
   drawTypes();
   drawLines();
   const d = sheet("card-sheet", () => board.focus(), f);
@@ -570,6 +585,8 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null) {
   // changing a card: nothing is selected, one key must not erase the title
   if (!i) (kind === "link" ? address : title).focus(); else { title.focus(); title.setSelectionRange(title.value.length, title.value.length); }
   if (asking) add(asking);
+  // a new card is named first: its line is there, ready
+  if (asking && !i) queueMicrotask(() => title.focus());
 }
 function remove(act, help) {
   const b = action("", "danger", act);

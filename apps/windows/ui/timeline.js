@@ -38,7 +38,26 @@ async function readDates() {
   const inv = current, list = await invoke("timeline", { inv, how: asWritten }).catch(e => { toast(wrong(e)); return []; });
   if (current !== inv) return;
   dated = { inv, list };
+  const fresh = datesBefore?.sent && datesBefore.inv === inv ? list.filter(d => d.year != null && !datesBefore.keys.has(keyOf(d))) : [];
+  if (fresh.length) {
+    // what was just added is picked, among all the dates
+    datesBefore = null;
+    datesOf = "all";
+    span = null;
+    markedDates = new Set(fresh.map(keyOf));
+  }
   showDates();
+  if (fresh.length) document.querySelector("#times .moment.on")?.scrollIntoView({ block: "nearest" });
+}
+/** The dates there were when one began to be added. */
+let datesBefore = null;
+function startAdding() { datesBefore = { inv: current, keys: new Set((dated.list ?? []).map(keyOf)) }; }
+/** « 15 juin 2021 14:30 », « 2019 → 2021 », « 2019 → », « ≈ 2019 »: a date as Hush understood it. */
+function understood(d) {
+  const arrow = document.documentElement.dir === "rtl" ? "←" : "→";
+  const say = p => new Intl.DateTimeFormat(lang, { calendar: "gregory", timeZone: "UTC", year: "numeric", ...p.month ? { month: "long" } : {}, ...p.day ? { day: "numeric" } : {} }).format(new Date(Date.UTC(p.year, (p.month ?? 1) - 1, p.day ?? 1))) + (p.hour == null ? "" : ` ${atHour(p)}`);
+  const text = !d.period ? say(d) : d.start == null ? `${arrow} ${say(d)}` : `${say(d)} ${arrow}${d.to ? ` ${say(d.to)}` : ""}`;
+  return (d.about ? "≈ " : "") + text + ([d, d.to].some(p => p?.hour != null && p.zone == null) ? ` · ${tr("fuseau inconnu")}` : "");
 }
 function drawDates() { if (page === "times") readDates(); }
 function openDated(i) { if (writable) editCard(i); else showSame({ project: current, item: i.uuid }); }
@@ -56,7 +75,8 @@ function showDates() {
     b.setAttribute("aria-pressed", k === datesOf);
     return b;
   }));
-  const add = push("plus", tr("Ajouter une date"), "main", () => pickItem(tr("Choisis la carte à dater"), tr("Rien encore"), items, i => editCard(i, i.kind, null, null, "Date")));
+  const add = push("plus", tr("Ajouter une date"), "main", () => pickItem(tr("Choisis la carte à dater"), tr("Rien encore"), items,
+    i => { startAdding(); editCard(i, i.kind, null, null, "Date"); }, ["calendar", tr("Nouvel événement"), tr("Ce qui s'est passé"), () => { startAdding(); editCard(null, "entity", null, null, "Date", "événement"); }]));
   add.title = tr("Choisis une carte, puis écris sa date");
   if (chart.dataset.inv !== current) { chart.dataset.inv = current; span = null; markedDates.clear(); }
   plotted = seen;

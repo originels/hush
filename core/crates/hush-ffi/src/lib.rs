@@ -478,6 +478,12 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             let how: hush_core::Reading = serde_json::from_value(r.clone())?;
             serde_json::to_value(v.timeline(u(r, "inv")?, how)?)?
         }
+        // details being written: { dates: [{ name, value }], month_first, other_calendar }
+        "read_dates" => {
+            let how: hush_core::Reading = serde_json::from_value(r.clone())?;
+            let dates: Vec<hush_core::Field> = serde_json::from_value(r.get("dates").cloned().unwrap_or_default())?;
+            json!(dates.iter().map(|d| hush_core::read_date(&d.name, &d.value, how)).collect::<Vec<_>>())
+        }
         "set_investigation" => {
             let status = match os(r, "status").as_deref() {
                 None => None,

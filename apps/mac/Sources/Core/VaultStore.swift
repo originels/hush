@@ -433,6 +433,12 @@ final class VaultStore: ObservableObject {
         }
     }
 
+    /// What the timeline will understand of details being written: none for those that hold no date.
+    func readDates(_ all: [(name: String, value: String)]) async -> [CardDate?] {
+        guard !all.isEmpty, let h = handle else { return [] }
+        return (try? await h.getInBackground("read_dates", CardDate.reading.merging(["dates": all.map { ["name": $0.name, "value": $0.value] }]) { $1 })) ?? []
+    }
+
     /// Goes to a card found elsewhere: its project first, then its place on the graph.
     func show(_ s: SameCard) {
         if s.project != currentInvestigation || !onBoard { open(s.project) }

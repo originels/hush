@@ -21,6 +21,8 @@ struct CardSheet: View {
     /// What is typed is already on another card of this project.
     @State private var titleTaken = false
     @State private var detailTaken = false
+    /// The details that hold a date, and what Hush understands of each.
+    @State private var read: [(name: String, value: String, date: CardDate)] = []
     /// The menu « Plus de types », and the family it shows.
     @State private var moreOpen = false
     /// The most the middle part can take in the window.
@@ -38,6 +40,13 @@ struct CardSheet: View {
     init(editing item: Item, asking: String? = nil) {
         self.init(at: nil, editing: item)
         self.asking = asking
+    }
+
+    /// A new card of this type, ready for one of its details.
+    init(adding type: String, asking: String) {
+        self.init(at: nil, editing: nil)
+        _entityType = State(initialValue: type)
+        _drafts = State(initialValue: [DetailDraft(name: FieldCatalog.label(asking), value: "")])
     }
 
     private init(at: CGPoint?, editing item: Item?) {
@@ -120,9 +129,11 @@ struct CardSheet: View {
         }
         // changing a card: the system would select the title, and one key would erase it
         .background { if editing != nil { QuietFocus().frame(width: 0, height: 0) } }
+        .task(id: drafts) { await readDates() }
         .onAppear {
             focused = editing == nil
-            if let asking { DispatchQueue.main.async { open(asking) } }
+            // a new card is named first: its line is there, ready
+            if let asking, editing != nil { DispatchQueue.main.async { open(asking) } }
         }
     }
 
@@ -265,19 +276,19 @@ struct CardSheet: View {
             detailFocus = nil
             moreOpen.toggle()
         } label: {
-            HStack(spacing: 7) {
+            HStack(spacing: 5) {
                 if picked {
                     Glyph(EntityTypes.symbol(entityType), size: 12.5)
                         .foregroundColor(HushTheme.accent)
                 }
                 Text(picked ? EntityTypes.label(entityType) : tr("Plus de types"))
                     .font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 2)
+                Spacer(minLength: 0)
                 Image(systemName: moreOpen ? "chevron.up" : "chevron.down").font(.system(size: 9.5, weight: .semibold))
                     .foregroundColor(picked ? HushTheme.accent : HushTheme.text)
             }
             .foregroundColor(HushTheme.text)
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 9)
             .frame(height: 36)
             .background(chip(selected: picked || moreOpen))
             .contentShape(Rectangle())
@@ -360,6 +371,7 @@ struct CardSheet: View {
                 .animation(dragged == nil || dragged?.id == id ? nil : .easeOut(duration: 0.15), value: shift(d))
                 .zIndex(dragged?.id == id ? 5 : 0)
             }
+            if !read.isEmpty { reading }
             VStack(alignment: .leading, spacing: 0) {
                 SameCards(values: LookedValue.details(drafts, but: editing), except: editing?.uuid, here: $detailTaken, away: .bottom) { dismiss() }
                 WrapLayout(spacing: 8) {
@@ -370,6 +382,34 @@ struct CardSheet: View {
                 }
             }
         }
+    }
+
+    /// What the timeline understands of the dates written above, and how to write one.
+    private var reading: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(read.enumerated()), id: \.offset) { _, r in
+                if !r.value.isEmpty {
+                    let said = r.date.understood
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Image(systemName: said == nil ? "calendar.badge.exclamationmark" : "calendar").font(.system(size: 11))
+                        Text(verbatim: said.map { "\(r.name) · \($0)" } ?? "\u{2068}\(r.value)\u{2069} · " + tr("date pas comprise"))
+                    }
+                    .foregroundColor(said == nil ? HushTheme.amber : HushTheme.secondary)
+                }
+            }
+            if read.contains(where: { $0.date.year == nil }) {
+                Text("Tu peux écrire « 15 juin 2021, 14:30 », « 2019 – 2021 », « depuis 2019 » ou « vers 2019 ».")
+                    .foregroundColor(HushTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.system(size: 12))
+    }
+
+    private func readDates() async {
+        let all = drafts.map { (name: clean($0.name), value: clean($0.value)) }.filter { !$0.name.isEmpty }
+        let found = await store.readDates(all.map { (FieldCatalog.stored($0.name), $0.value) })
+        guard !Task.isCancelled else { return }
+        read = zip(all, found).compactMap { x, d in d.map { (x.name, x.value, $0) } }
     }
 
     // MARK: Order

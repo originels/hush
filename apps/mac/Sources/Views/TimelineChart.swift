@@ -159,7 +159,8 @@ struct TimeMark: Identifiable {
 struct Dated: Identifiable, Equatable {
     let date: CardDate
     let item: Item
-    var id: String { "\(item.uuid) \(date.field ?? "")" }
+    var id: String { Self.key(date) }
+    static func key(_ d: CardDate) -> String { "\(d.item) \(d.field ?? "")" }
 
     /// The name of its detail, or of both.
     var label: String { [date.field, date.lastIn?.first].compactMap { $0 }.map { FieldCatalog.label($0, among: item.fields ?? []) }.joined(separator: " – ") }

@@ -609,6 +609,20 @@ fn base(name: &str) -> &str {
     }
 }
 
+/// Whether a detail is there to hold a date, by its name. None: it never does, whatever it looks like.
+fn expects(name: &str) -> Option<bool> {
+    let name = base(name.trim()).to_lowercase().replace('’', "'");
+    if NEVER.contains(&name.as_str()) {
+        return None;
+    }
+    Some(DATES.contains(&name.as_str()) || name.split(|c: char| !c.is_alphabetic()).any(|w| SAY_DATE.contains(&w)))
+}
+
+/// What the timeline will understand of a detail being written. None: it is not there to hold a date.
+pub fn read_date(name: &str, value: &str, how: Reading) -> Option<Moment> {
+    (expects(name) == Some(true)).then(|| moment(Uuid::nil(), Some(name.into()), value.into(), said(value, how)))
+}
+
 /// The dates of these cards, the oldest first, then those that were not understood.
 fn moments(items: &[Item], how: Reading) -> Vec<Moment> {
     let mut all: Vec<(Option<Said>, Moment)> = vec![];
@@ -619,12 +633,11 @@ fn moments(items: &[Item], how: Reading) -> Vec<Moment> {
             all.push((Some(w), moment(i.uuid, None, d.to_rfc3339(), Some(w))));
         }
         for f in &i.fields {
-            let name = base(f.name.trim()).to_lowercase().replace('’', "'");
-            if f.value.trim().is_empty() || NEVER.contains(&name.as_str()) {
+            let Some(expected) = expects(&f.name) else { continue };
+            if f.value.trim().is_empty() {
                 continue;
             }
             let said = said(&f.value, how);
-            let expected = DATES.contains(&name.as_str()) || name.split(|c: char| !c.is_alphabetic()).any(|w| SAY_DATE.contains(&w));
             // elsewhere, « 2019 » or « 1000 – 2000 » may count anything: only whole dates are
             if expected || said.is_some_and(|s| [s.from, s.to].iter().flatten().all(|w| w.day.is_some())) {
                 all.push((said, moment(i.uuid, Some(f.name.clone()), f.value.clone(), said)));
@@ -685,6 +698,44 @@ impl Vault {
 
 #[cfg(test)]
 mod tests {
+    /// The window of a card shows ways to write a date: Hush understands each of them, in each language.
+    #[test]
+    fn the_examples_shown_are_understood() {
+        const KEY: &str = "Tu peux écrire « 15 juin 2021, 14:30 », « 2019 – 2021 », « depuis 2019 » ou « vers 2019 ».";
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../i18n");
+        let mut all = vec![("fr".to_string(), KEY.to_string())];
+        for code in ["en", "es", "pt-BR", "ru", "ar", "fa", "zh-Hans", "de", "tr"] {
+            let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join(format!("{code}.json"))).unwrap()).unwrap();
+            all.push((code.into(), texts[KEY].as_str().unwrap().into()));
+        }
+        for (code, text) in all {
+            // between the quotes of that language, « », “ ”, „ “ or 「 」
+            let marks: Vec<&str> = text.split(['«', '»', '“', '”', '„', '"', '「', '」']).collect();
+            let found: Vec<_> = marks.iter().skip(1).step_by(2).map(|x| x.trim()).collect();
+            let how = Reading { month_first: code == "en", other_calendar: code == "ar" || code == "fa" };
+            let [exact, period, since, about] = found[..] else { panic!("{code}: {found:?}") };
+            let read = |s| super::read_date("Date", s, how).unwrap();
+            let e = read(exact);
+            assert_eq!((e.year, e.month, e.day, e.hour, e.minute, e.period, e.about), (Some(2021), Some(6), Some(15), Some(14), Some(30), false, false), "{code}: {exact}");
+            let p = read(period);
+            assert_eq!((p.year, p.to.map(|t| t.year), p.period), (Some(2019), Some(2021), true), "{code}: {period}");
+            let s = read(since);
+            assert_eq!((s.year, s.period, s.end), (Some(2019), true, None), "{code}: {since}");
+            let a = read(about);
+            assert_eq!((a.year, a.about, a.period), (Some(2019), true, false), "{code}: {about}");
+        }
+    }
+
+    #[test]
+    fn only_the_details_made_for_a_date_are_read_while_written() {
+        let how = Reading::default();
+        assert!(super::read_date("Pseudo", "2019", how).is_none());
+        assert!(super::read_date("Trouvé le", "15/06/2021", how).is_none());
+        assert_eq!(super::read_date("Date", "", how).unwrap().year, None);
+        assert_eq!(super::read_date("Date #2", "2019", how).unwrap().year, Some(2019));
+        assert_eq!(super::read_date("Date", "l'été dernier", how).unwrap().year, None);
+    }
+
     use super::{said, Reading, When};
     use chrono::DateTime;
 

@@ -30,7 +30,7 @@ struct CardDate: Decodable, Hashable, Sendable {
     let start: Int?
     let end: Int?
 
-    struct Last: Decodable, Hashable, Sendable { let year: Int? }
+    struct Last: Decodable, Hashable, Sendable { let year, month, day, hour, minute, second, zone: Int? }
 
     enum CodingKeys: String, CodingKey {
         case item, field, value, year, month, day, hour, minute, second, zone, unsure, about, period, to, start, end
@@ -41,7 +41,9 @@ struct CardDate: Decodable, Hashable, Sendable {
     var asSaid: String { "\u{2068}" + [value, lastIn?.last].compactMap { $0 }.joined(separator: " – ") + "\u{2069}" }
 
     /// « 14:30:05 UTC », or as it was written when nothing says where.
-    var atHour: String? {
+    var atHour: String? { Self.clock(hour, minute, second, zone) }
+
+    private static func clock(_ hour: Int?, _ minute: Int?, _ second: Int?, _ zone: Int?) -> String? {
         guard let hour else { return nil }
         let two = IntegerFormatStyle<Int>.number.precision(.integerLength(2)).locale(appLocale)
         return [hour, minute ?? 0, second].compactMap { $0?.formatted(two) }.joined(separator: ":") + (zone == nil ? "" : " UTC")
@@ -52,13 +54,32 @@ struct CardDate: Decodable, Hashable, Sendable {
 
     /// « 12 mars », « juin », or nothing when only the year is known.
     var inYear: String? {
-        guard let year, let month else { return nil }
+        guard month != nil else { return nil }
+        return Self.said(year, month, day, year: false)
+    }
+
+    /// « 12 mars 2021 », « juin 2021 », « 2021 », or the same without its year.
+    private static func said(_ year: Int?, _ month: Int?, _ day: Int?, year withYear: Bool) -> String? {
+        guard let year else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day ?? 1)) else { return nil }
+        guard let date = calendar.date(from: DateComponents(year: year, month: month ?? 1, day: day ?? 1)) else { return nil }
         // the year is one of ours in every language
         let style = Date.FormatStyle(locale: appLocale, calendar: calendar, timeZone: .gmt)
-        return date.formatted(day == nil ? style.month(.wide) : style.month(.wide).day())
+        guard month != nil else { return written(year) }
+        let named = withYear ? style.year().month(.wide) : style.month(.wide)
+        return date.formatted(day == nil ? named : named.day())
+    }
+
+    /// « 15 juin 2021 14:30 », « 2019 → 2021 », « 2019 → », « ≈ 2019 »: as Hush understood it. None: it did not.
+    var understood: String? {
+        guard let first = Self.said(year, month, day, year: true) else { return nil }
+        let arrow = appLayoutDirection == .rightToLeft ? "←" : "→"
+        let a = [first, atHour].compactMap { $0 }.joined(separator: " ")
+        let b = to.flatMap { t in Self.said(t.year, t.month, t.day, year: true).map { [$0, Self.clock(t.hour, t.minute, t.second, t.zone)].compactMap { $0 }.joined(separator: " ") } }
+        let text = !period ? a : start == nil ? "\(arrow) \(a)" : [a, arrow, b].compactMap { $0 }.joined(separator: " ")
+        let lost = hour != nil && zone == nil || to?.hour != nil && to?.zone == nil
+        return (about ? "≈ " : "") + text + (lost ? " · " + tr("fuseau inconnu") : "")
     }
 
     static func written(_ year: Int) -> String { year.formatted(.number.grouping(.never).locale(appLocale)) }
@@ -111,6 +132,10 @@ struct TimelinePage: View {
     @Environment(\.accessibilityReduceMotion) private var still
     /// The card a date is being added to.
     @State private var dating: Item?
+    /// A new event is being written.
+    @State private var newEvent = false
+    /// The dates there were when one began to be added.
+    @State private var before: Set<String>?
 
     private struct Line: Identifiable {
         let dated: Dated
@@ -160,9 +185,23 @@ struct TimelinePage: View {
                 }
             }
         }
-        .task(id: store.items) { dates = await store.timeline() }
+        .task(id: store.items) {
+            let now = await store.timeline()
+            guard !Task.isCancelled else { return }
+            dates = now
+            // what was just added is picked, among all the dates
+            guard let had = before else { return }
+            let fresh = Set(now.filter { $0.year != nil }.map(Dated.key)).subtracting(had)
+            guard !fresh.isEmpty else { return }
+            before = nil
+            filter = .all
+            sliding?.cancel()
+            self.span = nil
+            chosen = fresh
+        }
+        .sheet(isPresented: $newEvent, onDismiss: added) { CardSheet(adding: "événement", asking: "Date").environmentObject(store).background(Color.black) }
         .onDisappear { sliding?.cancel() }
-        .sheet(item: $dating) { CardSheet(editing: $0, asking: "Date").environmentObject(store).background(Color.black) }
+        .sheet(item: $dating, onDismiss: added) { CardSheet(editing: $0, asking: "Date").environmentObject(store).background(Color.black) }
     }
 
     private func look(_ to: TimeSpan) {
@@ -263,13 +302,27 @@ struct TimelinePage: View {
         .padding(.bottom, 12)
     }
 
+    /// The window is gone: when nothing came of it, a date from someone else is not taken for the one it was for.
+    private func added() {
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if !newEvent, dating == nil { before = nil }
+        }
+    }
+
     private var add: some View {
         Button { choosing = true } label: { Label("Ajouter une date", systemImage: "plus").fixedSize() }
             .buttonStyle(HushButtonStyle(primary: true))
             .help("Choisis une carte, puis écris sa date")
             .popover(isPresented: $choosing, arrowEdge: .bottom) {
-                GraphPicker(prompt: tr("Choisis la carte à dater"), empty: tr("Rien encore"), items: store.items) { i in
+                GraphPicker(prompt: tr("Choisis la carte à dater"), empty: tr("Rien encore"), items: store.items,
+                            first: .init(symbol: "calendar", title: tr("Nouvel événement"), detail: tr("Ce qui s'est passé")) {
+                                choosing = false
+                                before = Set((dates ?? []).map(Dated.key))
+                                DispatchQueue.main.async { newEvent = true }
+                            }) { i in
                     choosing = false
+                    before = Set((dates ?? []).map(Dated.key))
                     // the window opens once this one is gone
                     DispatchQueue.main.async { dating = i }
                 } close: { choosing = false }
