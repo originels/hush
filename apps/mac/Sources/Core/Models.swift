@@ -280,6 +280,7 @@ struct TorInfo: Decodable {
         let nickname: String
         /// Two-letter country code.
         let country: String?
+        let address: String?
     }
     /// The relays one connection went through, our side only.
     struct Route: Decodable, Hashable {

@@ -54,6 +54,10 @@ struct GraphView: View {
     @State private var details: Details?
     /// The file shown large.
     @State private var looking: UUID?
+    @ObservedObject private var viewer = Viewer.shared
+    /// When a button of a card was clicked: that click is not for the card.
+    @State private var pressed = Date.distantPast
+    @ObservedObject private var sights = Sights.shared
     /// The card a link is being drawn from; the next click gives the other end.
     @State private var connecting: UUID?
     @State private var picking: Picking?
@@ -70,6 +74,8 @@ struct GraphView: View {
         let item: UUID
         let writing: Bool
     }
+
+    private var covered: Bool { looking != nil || viewer.large != nil }
 
     enum Picking { case board, everything, files }
 
@@ -217,13 +223,13 @@ struct GraphView: View {
 
                 if let v = valueEdit, let item = nodes.first(where: { $0.uuid == v.item }), let r = rect(v.item, pos: pos, nodes: nodes) {
                     let y = r.minY + (GraphCard.bottom(of: v.name, item, faces(item)) - 2) * zoom
-                    let tall: CGFloat = valueMore ? 420 : 195
+                    let tall: CGFloat = valueMore ? 455 : 195
                     let low = max(8, geo.size.height - tall)
                     // no room under the value: beside the card, not over it
                     let under = r.maxX - 45 * zoom, right = r.maxX + 14
                     let beside = right + ValuePanel.width + 8 <= geo.size.width - side.right ? right : r.minX - ValuePanel.width - 14
                     let x = y <= low ? under : beside
-                    ValuePanel(item: item, name: v.name, history: v.change, face: faces(item)[v.name ?? ""] ?? ValueFace(), more: $valueMore) { f in
+                    ValuePanel(item: item, name: v.name, history: v.change, face: faces(item)[v.name ?? ""] ?? ValueFace(), more: $valueMore, link: link(item, v.name), cardOf: ipCard(item, v.name)) { f in
                         if f.hidden == true { valueEdit = nil; focused = true }
                         store.setFace(item.uuid, v.name ?? "", f)
                     } done: { value in
@@ -282,7 +288,7 @@ struct GraphView: View {
                     .zIndex(21)
 
                 if let d = details, let item = store.item(d.item) {
-                    GraphDetails(item: item, writing: d.writing) { u in
+                    GraphDetails(item: item, writing: d.writing, edit: { edit(item, $0) }) { u in
                         reveal(u)
                         details = Details(item: u, writing: false)
                     } close: {
@@ -290,9 +296,10 @@ struct GraphView: View {
                         focused = true
                     }
                     .id("\(d.item)\(d.writing)")
-                    .padding(.top, 66).padding(.trailing, 10).padding(.bottom, 48)
-                    .padding(.trailing, side.side.edge == .trailing ? side.lane : 0)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.top, 66).padding(.horizontal, 10).padding(.bottom, 48)
+                    // across from the sidebar
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side.side.edge == .trailing ? .leading : .trailing)
+                    .transition(.opacity)
                     .zIndex(25)
                 }
 
@@ -333,6 +340,7 @@ struct GraphView: View {
             .onChange(of: store.currentInvestigation) { _, _ in
                 unpick()
                 looking = nil
+                viewer.leave()
                 store.revealed = []
                 menu = nil; focusOn = nil; details = nil; connecting = nil; linking = nil; picking = nil; notice = nil
                 framed = false
@@ -347,6 +355,9 @@ struct GraphView: View {
                     .background(PreviewKeys(handle: previewKey))
             }
         }
+        .modifier(LargeView())
+        .onDisappear { viewer.leave() }
+        .onChange(of: viewer.large == nil) { _, closed in if closed { focused = true } }
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
@@ -438,13 +449,7 @@ struct GraphView: View {
                   renaming: renaming == item.uuid ? $renameText : nil,
                   faces: faces(item),
                   inside: item.kind == .folder ? inside(item) : nil,
-                  editValue: { name in
-                      quickAdd = nil
-                      renaming = nil
-                      store.selection = item.uuid
-                      valueMore = false
-                      valueEdit = ValueEdit(item: item.uuid, name: name, change: valueHistory(item, name))
-                  },
+                  editValue: { edit(item, $0) },
                   showAll: {
                       for (name, f) in faces(item) where f.hidden == true {
                           var f = f
@@ -453,7 +458,17 @@ struct GraphView: View {
                       }
                   },
                   commitRename: { commitRename(item) },
-                  play: { look(large: item.uuid) })
+                  play: { look(large: item.uuid) },
+                  views: views(item),
+                  trip: sights.of(item, faces(item))?.first(where: \.isTrip),
+                  look: { line in
+                      viewer.look(item.uuid, line)
+                      read(item.uuid)
+                  },
+                  visit: { link, line in
+                      viewer.visit(item.uuid, line, link, store)
+                      read(item.uuid)
+                  })
             .scaleEffect(zoom, anchor: .center)
             .frame(width: r.width, height: r.height)
             .opacity(isLit(item.uuid) ? 1 : 0.14)
@@ -463,7 +478,7 @@ struct GraphView: View {
             .position(x: r.midX, y: r.midY)
             .gesture(cardDrag(item, pos: pos, nodes: nodes))
             .simultaneousGesture(TapGesture(count: 2).onEnded {
-                guard valueEdit == nil else { return }
+                guard valueEdit == nil, !covered else { return }
                 renaming = nil
                 store.openItem(item.uuid)
             })
@@ -482,8 +497,12 @@ struct GraphView: View {
                     return
                 }
                 unpick()
-                if details != nil { details = Details(item: item.uuid, writing: false) }
                 store.selection = item.uuid
+                // its buttons and its preview have their own use; they may speak after this
+                DispatchQueue.main.async {
+                    guard Date().timeIntervalSince(pressed) > 0.3, !covered, valueEdit == nil, renaming == nil else { return }
+                    read(item.uuid)
+                }
             })
             .accessibilityAction(.showMenu) { menu = GraphMenuRequest(at: CGPoint(x: r.midX, y: r.midY), item: item.uuid) }
             .zIndex(store.selection == item.uuid || dragging?.0 == item.uuid ? 2 : 1)
@@ -512,6 +531,62 @@ struct GraphView: View {
         guard let z = cardResize, z.id == item.uuid else { return base }
         return CGSize(width: max(GraphCard.least.width, base.width + z.by.width / zoom),
                       height: max(GraphCard.least.height, base.height + z.by.height / zoom))
+    }
+
+    // MARK: Maps and sites
+
+    /// The lines that have a map to show in the panel, with whether it is there.
+    private func views(_ item: Item) -> [String: Bool] {
+        guard item.kind == .entity, let all = sights.of(item, faces(item)) else { return [:] }
+        let on = details?.item == item.uuid && viewer.site == nil ? viewer.sight(item, all)?.line : nil
+        return Dictionary(all.filter(\.canShow).map { ($0.line, $0.line == on) }) { a, _ in a }
+    }
+
+    /// Opens the panel of a card, across from the sidebar.
+    private func read(_ u: UUID) {
+        pressed = .now
+        quickAdd = nil
+        valueEdit = nil
+        store.selection = u
+        withAnimation(HushMotion.snap) { details = Details(item: u, writing: false) }
+        uncover(u)
+    }
+
+    private func edit(_ item: Item, _ name: String?) {
+        quickAdd = nil
+        renaming = nil
+        store.selection = item.uuid
+        valueMore = false
+        valueEdit = ValueEdit(item: item.uuid, name: name, change: valueHistory(item, name))
+    }
+
+    /// The page a value leads to.
+    private func link(_ item: Item, _ name: String?) -> WebLink? {
+        guard faces(item)[name ?? ""]?.masked != true else { return nil }
+        guard let name else { return item.url.flatMap { WebLink($0, expected: true) } }
+        return item.fields?.first { $0.name == name }.flatMap(FieldCatalog.web)
+    }
+
+    /// The card to make of an IP address that is only a detail.
+    private func ipCard(_ item: Item, _ name: String?) -> (() -> Void)? {
+        guard let name, EntityTypes.kind(item.entityType)?.key != "ip", faces(item)[name]?.masked != true,
+              let ip = item.fields?.first(where: { $0.name == name })?.value.trimmingCharacters(in: .whitespaces), IPBook.look(ip) != nil else { return nil }
+        return {
+            let nodes = visibleItems, at = freePlace(pos: positions(for: nodes), nodes: nodes)
+            valueEdit = nil
+            store.addItem(kind: .entity, title: ip, entityType: "ip", fields: IPBook.details(ip).map { ["name": $0.name, "value": $0.value] }, at: at, linkFrom: item.uuid)
+        }
+    }
+
+    /// Once it is sure that no second click comes: the panel does not hide the card that was clicked.
+    private func uncover(_ u: UUID) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            let nodes = visibleItems
+            guard details?.item == u, store.opened == nil, dragging == nil, let r = rect(u, pos: positions(for: nodes), nodes: nodes) else { return }
+            let room = GraphDetails.width + 26, left = side.side.edge == .trailing
+            let by = left ? max(0, room - r.minX) : min(0, viewSize.width - room - r.maxX)
+            if by != 0 { withAnimation(HushMotion.slide) { pan.width += by } }
+        }
     }
 
     /// The corner pulls while the top left stays where it is.
@@ -1390,7 +1465,11 @@ struct GraphView: View {
             first.append(GraphMenuEntry(title: tr("Exporter…"), symbol: "square.and.arrow.up") { store.export(item) })
         }
         if let s = item.url, let url = URL(string: s), url.scheme != nil {
-            first.append(GraphMenuEntry(title: tr("Ouvrir le lien"), symbol: "arrow.up.forward.square") { NSWorkspace.shared.open(url) })
+            first.append(GraphMenuEntry(title: tr("Voir le site ici, par Tor"), symbol: "arrow.up.forward.square") {
+                guard let link = WebLink(url.absoluteString, expected: true) else { return }
+                viewer.visit(item.uuid, "", link, store)
+                read(item.uuid)
+            })
         }
         first += [
             GraphMenuEntry(title: tr("Style"), symbol: "paintpalette", colors: true),
@@ -1485,14 +1564,20 @@ struct GraphView: View {
         return CGRect(origin: .zero, size: viewSize).contains(p) ? p : nil
     }
 
+    /// Over the panel of a card, across from the sidebar.
+    private func overDetails(_ s: CGPoint) -> Bool {
+        guard details != nil else { return false }
+        return side.right > 0 ? s.x < GraphDetails.width + 10 : s.x > viewSize.width - GraphDetails.width - 10
+    }
+
     /// Opens our menu for a right-click; false where the usual one, or none, belongs.
     private func rightClick(_ e: NSEvent) -> Bool {
-        guard let s = place(of: e), tool == .select, renaming == nil, looking == nil else { return false }
+        guard let s = place(of: e), tool == .select, renaming == nil, !covered else { return false }
         // the tools, the panels and what is written keep the click
         if s.y < 66 && abs(s.x - viewSize.width / 2) < 175 { return false }
         if picking == .board && s.y < 116 && abs(s.x - viewSize.width / 2) < 225 { return false }
         if (picking != nil && picking != .board) || valueEdit != nil || quickAdd != nil || editingMark != nil { return false }
-        if details != nil && s.x > viewSize.width - side.right - GraphDetails.width - 10 { return false }
+        if overDetails(s) { return false }
         let nodes = visibleItems
         let pos = positions(for: nodes)
         // the card in front first
@@ -1536,7 +1621,7 @@ struct GraphView: View {
 
     /// The shortcuts with ⌘; false when they are not for the graph.
     private func shortcut(_ e: NSEvent) -> Bool {
-        guard let w = e.window, w.isKeyWindow, w.sheetParent == nil, w.attachedSheet == nil, !(w is NSPanel), !(w.firstResponder is NSText), menu == nil, looking == nil else { return false }
+        guard let w = e.window, w.isKeyWindow, w.sheetParent == nil, w.attachedSheet == nil, !(w is NSPanel), !(w.firstResponder is NSText), menu == nil, !covered else { return false }
         let nodes = visibleItems
         // Space shows the selected file large, as on the page of files
         if e.keyCode == KeyCode.space, e.modifierFlags.isDisjoint(with: [.command, .option, .shift, .control]),
@@ -1592,8 +1677,8 @@ struct GraphView: View {
             default: break
             }
             // lists scroll by themselves
-            guard inside, looking == nil, place(of: e) != nil, quickAdd == nil, menu == nil, picking == nil || picking == .board else { return e }
-            if details != nil, let s = place(of: e), s.x > viewSize.width - side.right - GraphDetails.width - 10 { return e }
+            guard inside, !covered, place(of: e) != nil, quickAdd == nil, menu == nil, picking == nil || picking == .board else { return e }
+            if let s = place(of: e), overDetails(s) { return e }
             let mul: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 12
             if e.modifierFlags.contains(.command) {
                 let c = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
@@ -1640,6 +1725,11 @@ struct GraphCard: View {
     let commitRename: () -> Void
     /// Opens the large preview, for a video.
     let play: () -> Void
+    /// The lines that have a map, and whether the panel shows it.
+    let views: [String: Bool]
+    let trip: Sight?
+    let look: (String) -> Void
+    let visit: (WebLink, String) -> Void
     @FocusState private var editing: Bool
 
     static let width: CGFloat = 216
@@ -1666,11 +1756,12 @@ struct GraphCard: View {
 
     /// What the card shows: key facts first, without what is hidden.
     static func rows(_ item: Item, _ faces: [String: ValueFace]) -> [Row] {
-        var out = item.known.map { f in
+        let told = hasClock(item, faces) ? Trip.told(TripWay.of(item)) : []
+        var out = item.known.filter { !told.contains($0.name) }.map { f in
             let face = faces[f.name] ?? ValueFace()
             let web = face.masked == true ? nil : FieldCatalog.web(f)
             let shown = FieldCatalog.shown(f.name, value: f.value, among: item.fields ?? [])
-            return Row(name: f.name, label: face.name ?? shown.label, value: f.value, face: face, web: web, symbol: shown.symbol)
+            return Row(name: f.name, label: face.name ?? shown.label, value: f.name == TripWay.field && EntityTypes.kind(item.entityType)?.key == "trajet" ? TripWay.read(f.value).label : f.value, face: face, web: web, symbol: shown.symbol)
         }
         if let c = item.caption {
             let face = faces[""] ?? ValueFace()
@@ -1683,9 +1774,20 @@ struct GraphCard: View {
         return out.filter { $0.face.key == true } + out.filter { $0.face.key != true }
     }
 
-    /// Where the line of a detail ends, from the top of the card.
+    /// A trip shows its hours, instead of a line for each. With one that is masked or hidden, each has its line again.
+    static func hasClock(_ item: Item, _ faces: [String: ValueFace]) -> Bool {
+        guard EntityTypes.kind(item.entityType)?.key == "trajet", !Trip.told(TripWay.of(item)).contains(where: { faces[$0]?.masked == true || faces[$0]?.hidden == true }) else { return false }
+        let has = { (n: String) in item.fields?.contains { $0.name == n } == true }
+        return has("Départ") && has("Arrivée") || has("Heure de départ") || has("Heure d'arrivée")
+    }
+
+    /// Where the line of a detail ends, from the top of the card, without its preview.
     static func bottom(of name: String?, _ item: Item, _ faces: [String: ValueFace]) -> CGFloat {
         var y = head
+        if hasClock(item, faces) {
+            y += TripClock.height
+            if let name, Trip.told(TripWay.of(item)).contains(name) { return y }
+        }
         for r in rows(item, faces) {
             y += r.height
             if r.name == name { break }
@@ -1704,7 +1806,7 @@ struct GraphCard: View {
     static func size(_ item: Item, _ faces: [String: ValueFace]) -> CGSize {
         if item.kind == .entity {
             let lines = rows(item, faces).prefix(9).map(\.height).reduce(0, +)
-            let h = head + lines + (item.preview == nil ? 0 : 40) + foot
+            let h = head + (hasClock(item, faces) ? TripClock.height : 0) + lines + (item.preview == nil ? 0 : 40) + foot
             return CGSize(width: 220, height: h)
         }
         if item.hasPicture { return CGSize(width: width, height: 148) }
@@ -1793,10 +1895,12 @@ struct GraphCard: View {
                 if item.starred == true {
                     Image(systemName: "star.fill").font(.system(size: 8.5)).foregroundColor(Color(hex: "#F5B544"))
                 }
+                if let on = views[Sight.titleKey] { PinButton(on: on, size: 9.5) { look(Sight.titleKey) } }
             }
             .padding(.horizontal, 11)
             .frame(height: Self.head)
             VStack(spacing: 0) {
+                if Self.hasClock(item, faces) { TripClock(trip: Trip(item, trip), way: TripWay.of(item)) { editValue($0) } }
                 ForEach(rows) { detail($0) }
                 if let p = item.preview {
                     Text(verbatim: p)
@@ -1850,6 +1954,10 @@ struct GraphCard: View {
         .contentShape(shape)
     }
 
+    private func arrow(_ w: WebLink, _ line: String, _ size: CGFloat) -> OpenLink {
+        OpenLink(link: w, tint: item.tint, size: size, on: Viewer.shared.shows(item.uuid, line)) { visit(w, line) }
+    }
+
     private func rule(inset: CGFloat) -> some View {
         Rectangle().fill(Color.white.opacity(0.12)).frame(height: 0.75).padding(.horizontal, inset)
     }
@@ -1865,9 +1973,10 @@ struct GraphCard: View {
             }
             Text(verbatim: r.label).font(.system(size: 9.5)).foregroundColor(HushTheme.secondary).layoutPriority(1)
             Spacer(minLength: 0)
-            CardValue(value: r.text, face: r.face, tint: item.tint, least: r.web == nil ? 117 : 60) { editValue(r.name) }
-                .padding(.trailing, r.web == nil ? -1 : -4)
-            if let w = r.web { OpenLink(link: w, tint: item.tint, size: 8.5).padding(.trailing, -3) }
+            CardValue(value: r.text, face: r.face, tint: item.tint, least: r.web == nil && views[r.id] == nil ? 117 : 60, opens: views[r.id] != nil) { if views[r.id] != nil { look(r.id) } else { editValue(r.name) } }
+                .padding(.trailing, r.web == nil && views[r.id] == nil ? -1 : -4)
+            if let on = views[r.id] { PinButton(on: on, size: 9.5) { look(r.id) }.padding(.trailing, -4) }
+            if let w = r.web { arrow(w, r.id, 8.5).padding(.trailing, -3) }
         }
         .lineLimit(1)
         .padding(.horizontal, 11)
@@ -1958,7 +2067,7 @@ struct GraphCard: View {
                     Glyph("link", size: 9.5, weight: .semibold)
                     Text(verbatim: w.short).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
-                    OpenLink(link: w, tint: tint, size: 9.5)
+                    arrow(w, "", 9.5)
                 }
                 .font(.system(size: 10.5))
                 .foregroundColor(HushTheme.muted)
@@ -1995,6 +2104,8 @@ private struct CardValue: View {
     let face: ValueFace
     let tint: Color
     let least: CGFloat
+    /// It leads to its map rather than to a change.
+    var opens = false
     let edit: () -> Void
     @State private var hover = false
 
@@ -2012,7 +2123,7 @@ private struct CardValue: View {
             .onTapGesture(perform: edit)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, edit)
-            .help(tr("Clique pour modifier"))
+            .help(opens ? tr("Voir sur la carte") : tr("Clique pour modifier"))
     }
 
     private var text: Text {
@@ -2064,12 +2175,16 @@ struct OpenLink: View {
     let link: WebLink
     let tint: Color
     let size: CGFloat
+    /// It is shown on its card.
+    var on = false
+    /// To see it here, through Tor, rather than in the browser.
+    var visit: (() -> Void)?
     @State private var hover = false
 
     var body: some View {
-        Button { NSWorkspace.shared.open(link.url) } label: {
+        Button { if let visit { visit() } else { NSWorkspace.shared.open(link.url) } } label: {
             Image(systemName: "arrow.up.right").font(.system(size: size, weight: .bold))
-                .foregroundColor(hover ? HushTheme.text : tint)
+                .foregroundColor(hover || on ? HushTheme.text : tint)
                 .frame(width: size * 2, height: size * 2)
                 .background(RoundedRectangle(cornerRadius: size * 0.5, style: .continuous).fill(tint.opacity(hover ? 0.35 : 0)))
                 .contentShape(Rectangle())
@@ -2077,7 +2192,7 @@ struct OpenLink: View {
         .buttonStyle(.plain)
         .pointerStyle(.link)
         .onHover { hover = $0 }
-        .help(tr("Ouvrir dans le navigateur") + "\n" + link.url.absoluteString)
+        .help((visit == nil ? tr("Ouvrir dans le navigateur") : on ? tr("Affiché dans les détails") : tr("Voir le site ici, par Tor")) + "\n" + link.url.absoluteString)
         .accessibilityLabel(tr("Ouvrir le lien"))
     }
 }
@@ -2096,6 +2211,8 @@ struct ValuePanel: View {
     let change: Change?
     let face: ValueFace
     @Binding var more: Bool
+    let link: WebLink?
+    let cardOf: (() -> Void)?
     let setFace: (ValueFace) -> Void
     /// The new value; none: nothing changes.
     let done: (String?) -> Void
@@ -2105,7 +2222,7 @@ struct ValuePanel: View {
     @State private var copied = false
     @FocusState private var focus: Bool
 
-    init(item: Item, name: String?, history: Change?, face: ValueFace, more: Binding<Bool>, setFace: @escaping (ValueFace) -> Void,
+    init(item: Item, name: String?, history: Change?, face: ValueFace, more: Binding<Bool>, link: WebLink? = nil, cardOf: (() -> Void)? = nil, setFace: @escaping (ValueFace) -> Void,
          done: @escaping (String?) -> Void, remove: @escaping () -> Void) {
         self.item = item
         self.name = name
@@ -2113,6 +2230,8 @@ struct ValuePanel: View {
         self.done = done
         self.remove = remove
         self.face = face
+        self.link = link
+        self.cardOf = cardOf
         _more = more
         self.setFace = setFace
         _cardName = State(initialValue: face.name ?? "")
@@ -2274,6 +2393,8 @@ struct ValuePanel: View {
                     option("eye.slash", tr("Cacher sur la carte"), on: false) { change { $0.hidden = true } }
                 }
             }
+            if let link { option("arrow.up.forward.square", tr("Ouvrir dans le navigateur, sans Tor"), on: false) { NSWorkspace.shared.open(link.url) } }
+            if let cardOf { option("network", tr("Créer la carte de cette IP"), on: false, cardOf) }
         }
         .font(.system(size: 12, weight: .medium))
         .padding(.top, 5)

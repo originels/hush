@@ -362,7 +362,8 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
   const title = box(titleName, i?.title ?? ""), address = box(tr("Adresse"), kind === "link" ? i?.url ?? "" : ""), text = box(tr("Description (facultative)"), i?.text ?? "", true);
   address.placeholder = "https://…";
   if (kind !== "text") text.placeholder = tr("Une courte note, par exemple comment tu le sais");
-  const grid = el("div", "types"), lines = el("div", "drafts"), chips = el("div", "chips"), dates = el("div", "reading");
+  let following = null, placing = null;
+  const journey = el("section", "journey"), grid = el("div", "types"), lines = el("div", "drafts"), chips = el("div", "chips"), dates = el("div", "reading");
   dates.setAttribute("role", "status");
   const save = el("button", "button main", i ? tr("Enregistrer") : kind === "entity" ? tr("Ajouter l'entité") : tr("Ajouter"));
 
@@ -381,7 +382,7 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
   /** Under the details: what the timeline understands of their dates, and how to write one. */
   let asked = 0;
   async function readThem() {
-    const n = ++asked, all = drafts.filter(x => x.name.trim()), list = all.length ? await invoke("read_dates", { dates: all.map(x => ({ name: stored(x.name), value: x.value.trim() })), how: asWritten }).catch(() => []) : [];
+    const n = ++asked, all = drafts.filter(x => x.name.trim() && !(trip() && stored(x.name) !== "Date" && TRIP_FIELDS.includes(stored(x.name)))), list = all.length ? await invoke("read_dates", { dates: all.map(x => ({ name: stored(x.name), value: x.value.trim() })), how: asWritten }).catch(() => []) : [];
     if (n !== asked) return;
     const read = all.map((x, k) => [x, list[k]]).filter(([, r]) => r);
     dates.replaceChildren(...read.filter(([x]) => x.value.trim()).map(([x, r]) => el("p", r.year == null ? "unclear" : "", icon("calendar", 12), el("span", "", r.year == null ? `\u2068${x.value.trim()}\u2069 · ${tr("date pas comprise")}` : `${x.name.trim()} · ${understood(r)}`))),
@@ -411,18 +412,70 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
     drawTypes();
     drawLines();
   }
+  const trip = () => kind === "entity" && isTrip(type);
   const suggestions = () => {
+    if (trip()) return tripDetails(wayOf(drafts.map(x => ({ name: stored(x.name), value: x.value }))));
     if (kind !== "entity") return ["Source", "Étiquettes", "Auteur", "Date", "Lieu"];
     const t = type.toLowerCase();
     return DATA.suggest[DATA.wallets.some(k => k.toLowerCase() === t) ? "crypto" : brands.has(t) ? "compte" : t] ?? DATA.suggest[""];
   };
   const fixed = x => ["Source", "Étiquettes"].includes(stored(x.name));
+  const written_ = () => drafts.filter(x => x.value.trim()).map(x => ({ name: stored(x.name), value: x.value.trim() }));
+  /** The form of a trip: how, from where, to where, when, with its map that follows. Its lines are not among the others. */
+  function drawTrip() {
+    journey.hidden = !trip();
+    if (!trip()) return void journey.replaceChildren();
+    const get = n => drafts.find(x => stored(x.name) === n)?.value ?? "", set = (n, v) => {
+      const x = drafts.find(x => stored(x.name) === n);
+      if (x) x.value = v; else if (v) drafts.unshift(draft(shownName(n), v));
+      lookAround();
+    };
+    const map = el("div", "going_"), input = (n, hint) => {
+      const b = box(shownName(n), get(n));
+      b.placeholder = hint;
+      b.oninput = () => { set(n, b.value); follow(); };
+      b.onchange = () => drawLines();
+      return el("label", "", el("span", "", shownName(n)), b);
+    };
+    const now = wayOf(written_()), [a, b] = WAYS[now][2];
+    const chosen = el("div", "rides", ...Object.entries(WAYS).map(([w, [symbol, say]]) => { const b = el("button", w === now ? "on" : "", icon(symbol, 15), say()); b.type = "button"; b.setAttribute("aria-pressed", w === now); b.onclick = () => { set("Transport", w); drawLines(); }; return b; }));
+    const back = tool("swap", tr("Inverser le départ et l'arrivée"), () => { const [c, d, e, f] = [get("Départ"), get("Arrivée"), get(a), get(b)]; set("Départ", d); set("Arrivée", c); set(a, f); set(b, e); drawLines(); }, 14);
+    let asked = "";
+    function follow() {
+      const list = written_(), of = n => list.find(f => f.name === n)?.value ?? "", from = of("Départ"), to = of("Arrivée"), way = wayOf(list), k = JSON.stringify([from, to, of("Étapes"), way, of("Date"), of("Heure de départ"), of("Heure d'arrivée")]);
+      if (!from || !to) { asked = ""; return map.replaceChildren(); }
+      const s = sightsIn({ kind: "trajet", title: "", fields: ["Départ", "Arrivée", "Étapes"].map(name => ({ name, value: of(name) })) });
+      if (!s || k === asked) return;
+      asked = k;
+      const lost = (s[0]?.stops ?? []).filter(p => p.lat == null), t = tripOf(list, s[0]);
+      if (!s[0] || lost.length) return map.replaceChildren(...lost.length ? [el("p", "amber", tr("Lieu inconnu : %@", lost.map(p => p.value).join(", ")))] : []);
+      map.replaceChildren(sightPicture(s[0], 526, 190, way), t.lasts ? el("p", "", [tr("Durée"), t.lasts, tr("chaque heure est celle du lieu")].join(" · ")) : "");
+    }
+    sightsCame.delete(following);
+    sightsCame.add(following = follow);
+    journey.replaceChildren(chosen, el("div", "ends", input("Départ", tr("Paris")), back, input("Arrivée", tr("Tokyo"))), el("div", "ends", input("Date", "12/03/2026"), input("Heure de départ", "14:30"), input("Heure d'arrivée", "09:15 +1")), input("Étapes", tr("Une escale, ou plusieurs séparées par des virgules")), map);
+    follow();
+  }
+  /** The map of the place that is being written, under its line. */
+  function picture_(x, row) {
+    row.querySelector(".placed")?.remove();
+    if (kind !== "entity" || trip() || !x.value.trim() || document.activeElement !== row.lastInput) return;
+    const name = stored(x.name), s = sightsIn({ kind: type, title: "", fields: [{ name, value: x.value.trim() }, ...drafts.filter(o => o !== x && o.value.trim()).map(o => ({ name: stored(o.name), value: o.value.trim() }))] })?.find(s => s.field === name);
+    if (!s || !canShow(s)) return;
+    const title = el("strong", "", s.title);
+    title.dir = "auto";
+    row.append(el("div", "placed", sightPicture(s, 200, 118), title));
+  }
   function drawLines(focus, which = 1) {
+    if (trip()) drafts.sort((a, b) => TRIP_FIELDS.includes(stored(b.name)) - TRIP_FIELDS.includes(stored(a.name)));
+    drawTrip();
     const twins = x => drafts.filter(o => stored(o.name).toLowerCase() === stored(x.name).toLowerCase());
     lines.replaceChildren(...drafts.map(x => {
       const name = box(tr("Nom du champ"), x.name), value = box(tr("Valeur"), x.value), pic = el("span", "pic"), number = el("small", "");
       name.placeholder = tr("Nom du champ");
       value.placeholder = tr("Valeur");
+      let late = 0;
+      const soon_ = () => { clearTimeout(late); late = setTimeout(() => { sightsCame.delete(placing); sightsCame.add(placing = () => picture_(x, row)); picture_(x, row); }, 250); };
       const show = () => {
         const all = twins(x);
         pic.replaceChildren(x.name.trim() ? icon(fieldIcon(stored(x.name), x.value), 12) : "");
@@ -455,7 +508,9 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
         if (first && e.key === "ArrowDown") { e.preventDefault(); first.focus(); }
         if (first && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); d.querySelector(".popup").remove(); }
       };
-      value.oninput = () => { x.value = value.value; show(); };
+      value.oninput = () => { x.value = value.value; show(); soon_(); };
+      value.onfocus = soon_;
+      value.onblur = () => row.querySelector(".placed")?.remove();
       const grip = el("span", "grip", icon("list", 11)), out = action("", "bare", () => { drafts = drafts.filter(o => o !== x); drawLines(); lookAround(); });
       out.append(icon("close", 12));
       out.title = tr("Retirer");
@@ -463,12 +518,14 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
       grip.title = tr("Glisser pour changer l'ordre");
       const row = el("div", "draft", grip, el("label", "name", pic, name, number), value, out);
       if (fixed(x)) grip.style.visibility = "hidden";
+      row.lastInput = value;
+      row.hidden = trip() && TRIP_FIELDS.includes(stored(x.name));
       grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); row.classList.add("dragged"); };
       grip.onpointermove = e => {
         if (!grip.hasPointerCapture(e.pointerId)) return;
         // the line goes where the pointer is, above the source and the tags
-        const list = [...lines.children], last = drafts.filter(o => !fixed(o)).length - 1, from = list.indexOf(row);
-        const to = Math.max(0, Math.min(last, Math.floor((e.clientY - lines.getBoundingClientRect().top) / (lines.offsetHeight / list.length))));
+        const list = [...lines.children], hidden = list.filter(r => r.hidden).length, last = drafts.filter(o => !fixed(o)).length - 1, from = list.indexOf(row);
+        const to = Math.max(hidden, Math.min(last, hidden + Math.floor((e.clientY - lines.getBoundingClientRect().top) / (lines.offsetHeight / (list.length - hidden)))));
         if (to === from) return;
         drafts.splice(to, 0, ...drafts.splice(from, 1));
         // the others move: taking the line itself off the page would let the pointer go
@@ -530,6 +587,8 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
     let name = title.value.trim();
     const where = address.value.trim();
     if (kind === "link" && !name) name = where;
+    // a trip is named after its two ends, unless one writes something else
+    if (trip() && !name) { const [a, b] = ["Départ", "Arrivée"].map(n => written_().find(f => f.name === n)?.value); if (a && b) name = `${a} → ${b}`; }
     if (!name) return title.focus();
     if (kind === "link" && !where && !i) return address.focus();
     const v = values();
@@ -570,6 +629,7 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
       part(titleName, title, kind === "link" ? "" : twinTitle),
       i?.file ? el("p", "soft code", `${i.file.name} · ${size(i.file.size)}`) : "",
       kind === "entity" ? part(tr("Type"), grid) : "",
+      journey,
       kind === "text" ? part(tr("Texte"), text) : "",
       part(tr("Détails (facultatif)"), lines, dates, twinDetail, chips),
       ["text", "folder"].includes(kind) ? "" : part(tr("Description (facultative)"), text)),
@@ -580,7 +640,7 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
   lines.addEventListener("input", readThem);
   drawTypes();
   drawLines();
-  const d = sheet("card-sheet", () => board.focus(), f);
+  const d = sheet("card-sheet", () => { sightsCame.delete(following); sightsCame.delete(placing); board.focus(); }, f);
   d.addEventListener("pointerdown", e => { if (!e.target.closest(".popup")) d.querySelector(".popup")?.remove(); });
   // changing a card: nothing is selected, one key must not erase the title
   if (!i) (kind === "link" ? address : title).focus(); else { title.focus(); title.setSelectionRange(title.value.length, title.value.length); }

@@ -650,9 +650,14 @@ final class VaultStore: ObservableObject {
 
     /// How a card's values are shown; what is back to normal is not kept.
     func setFace(_ item: UUID, _ name: String, _ face: ValueFace) {
-        guard let inv = currentInvestigation else { return }
         var all = current?.tree.faces[item] ?? [:]
-        all[name] = face == ValueFace() ? nil : face
+        all[name] = face
+        setFaces(item, all)
+    }
+
+    func setFaces(_ item: UUID, _ faces: [String: ValueFace]) {
+        guard let inv = currentInvestigation else { return }
+        let all = faces.filter { $0.value != ValueFace() }
         let id = "faces-\(item.uuidString.lowercased())"
         write { h in
             if all.isEmpty {

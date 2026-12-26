@@ -349,16 +349,24 @@ struct GraphDetails: View {
     let item: Item
     /// Opened to write the tags.
     let writing: Bool
+    /// Changes a value on its card, where there is one on the screen.
+    let edit: ((String) -> Void)?
+    @ObservedObject private var viewer = Viewer.shared
+    @ObservedObject private var sights = Sights.shared
+    @Environment(\.displayScale) private var scale
     let go: (UUID) -> Void
     let close: () -> Void
     @State private var tags: String
     @State private var notes: String
+    /// The masked values that were clicked.
+    @State private var bare: Set<String> = []
     @FocusState private var focus: Bool
     static let width: CGFloat = 300
 
-    init(item: Item, writing: Bool, go: @escaping (UUID) -> Void, close: @escaping () -> Void) {
+    init(item: Item, writing: Bool, edit: ((String) -> Void)? = nil, go: @escaping (UUID) -> Void, close: @escaping () -> Void) {
         self.item = item
         self.writing = writing
+        self.edit = edit
         self.go = go
         self.close = close
         _tags = State(initialValue: (item.tags ?? []).joined(separator: ", "))
@@ -366,6 +374,20 @@ struct GraphDetails: View {
     }
 
     var body: some View {
+        VStack(spacing: 8) {
+            preview
+            told
+        }
+        .frame(width: Self.width)
+        .onAppear { if writing { DispatchQueue.main.async { focus = true } } }
+        // closing keeps what was typed
+        .onDisappear {
+            if store.item(item.uuid) != nil { save() }
+            if viewer.card == item.uuid { viewer.leave() }
+        }
+    }
+
+    private var told: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Glyph(item.symbol, size: 12.5).foregroundColor(item.tint)
@@ -376,6 +398,7 @@ struct GraphDetails: View {
                     Text(verbatim: item.shownType).font(.system(size: 11)).foregroundColor(HushTheme.secondary)
                 }
                 Spacer(minLength: 0)
+                if let on = maps[Sight.titleKey] { pin(on, Sight.titleKey) }
                 Button { store.openItem(item.uuid) } label: { Image(systemName: "pencil").font(.system(size: 12)) }
                     .help(tr("Modifier")).accessibilityLabel(tr("Modifier"))
                 Button(action: close) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }
@@ -389,7 +412,7 @@ struct GraphDetails: View {
                 VStack(alignment: .leading, spacing: 9) {
                     ForEach(item.facts, id: \.name) { f in
                         let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value, among: item.fields ?? [])
-                        line(shown.label, f.value, shown.symbol, web)
+                        line(shown.label, f.value, shown.symbol, web, item.fields?.contains(f) == true ? f.name : "")
                     }
                     if let s = item.source, !s.isEmpty { line(tr("Source"), s, "quote.bubble") }
                     if let f = item.file { line(tr("Fichier"), f.name, "doc") }
@@ -422,25 +445,60 @@ struct GraphDetails: View {
                 }
                 .padding(13)
             }
+            .scrollIndicators(.never)
         }
         .frame(width: Self.width)
         .clipShape(RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous))
         .floatingPanel()
         .contentShape(Rectangle())
         .onTapGesture {}
-        .onAppear { if writing { DispatchQueue.main.async { focus = true } } }
-        // closing keeps what was typed
-        .onDisappear { if store.item(item.uuid) != nil { save() } }
     }
 
-    private func line(_ name: String, _ value: String, _ symbol: String, _ web: WebLink? = nil) -> some View {
+    private var all: [Sight] { sights.of(item, store.current?.tree.faces[item.uuid] ?? [:]) ?? [] }
+
+    /// The lines that have a map, and the one that is shown.
+    private var maps: [String: Bool] {
+        let all = all, on = viewer.site == nil || viewer.card != item.uuid ? viewer.sight(item, all)?.line : nil
+        return Dictionary(all.filter(\.canShow).map { ($0.line, $0.line == on) }) { a, _ in a }
+    }
+
+    /// The map of a place, or the site of a link; a click opens it large.
+    @ViewBuilder private var preview: some View {
+        if viewer.card == item.uuid, let site = viewer.site {
+            SitePreview(site: site, size: CGSize(width: Self.width, height: (Self.width * Site.page.height / Site.page.width).rounded()))
+                .modifier(Enlarge { viewer.large = .site(site) })
+                .modifier(PreviewBlock(close: shut))
+        } else if let s = viewer.sight(item, all) {
+            SightPreview(sight: s, size: CGSize(width: Self.width, height: 190), scale: scale, seen: viewer.large == nil, transport: s.isTrip ? TripWay.of(item) : nil)
+                .id(s)
+                .modifier(Enlarge { viewer.large = .map(item, s) })
+                .modifier(PreviewBlock(close: shut))
+        }
+    }
+
+    private func shut() { withAnimation(HushMotion.snap) { viewer.leave() } }
+
+    private func pin(_ on: Bool, _ line: String) -> some View {
+        PinButton(on: on, size: 10, shuts: true) { if on { shut() } else { withAnimation(HushMotion.snap) { viewer.look(item.uuid, line) } } }
+    }
+
+    private func line(_ name: String, _ value: String, _ symbol: String, _ web: WebLink? = nil, _ field: String = "") -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Glyph(symbol, size: 9.5).foregroundColor(item.tint).frame(width: 13)
                 Text(verbatim: name).font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
-                if let web { OpenLink(link: web, tint: item.tint, size: 8.5) }
+                if let web { OpenLink(link: web, tint: item.tint, size: 8.5, on: viewer.shows(item.uuid, field)) { viewer.visit(item.uuid, field, web, store) } }
+                if let on = maps[field], !field.isEmpty {
+                    pin(on, field)
+                    if let edit { Button { edit(field) } label: { Image(systemName: "pencil").font(.system(size: 9.5)).foregroundColor(HushTheme.secondary).frame(width: 17, height: 17).contentShape(Rectangle()) }.buttonStyle(.plain).help(tr("Modifier")).accessibilityLabel(tr("Modifier")) }
+                }
             }
-            Text(verbatim: value).font(.system(size: 12.5)).foregroundColor(HushTheme.text).textSelection(.enabled)
+            if store.current?.tree.faces[item.uuid]?[field]?.masked == true, !bare.contains(field) {
+                Button { bare.insert(field) } label: { Text(verbatim: String(repeating: "•", count: 8)).font(.system(size: 12.5)).foregroundColor(HushTheme.text).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).help(tr("Afficher les détails")).accessibilityLabel(tr("Afficher les détails"))
+            } else {
+                Text(verbatim: value).font(.system(size: 12.5)).foregroundColor(HushTheme.text).textSelection(.enabled)
+            }
         }
     }
 
@@ -455,6 +513,52 @@ struct GraphDetails: View {
         if tagList != (item.tags ?? []) { f["tags"] = tagList }
         if notes != (item.text ?? "") { f["text"] = notes }
         if !f.isEmpty { store.update(item.uuid, f) }
+    }
+}
+
+/// A preview in a block of its own over the details, as wide as they are, with a cross to close it.
+private struct PreviewBlock: ViewModifier {
+    let close: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .clipShape(RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous))
+            .floatingPanel()
+            .overlay(alignment: .topTrailing) {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundColor(HushTheme.text)
+                        .frame(width: 26, height: 26).background(Circle().fill(Color.black)).overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)).contentShape(Circle())
+                }
+                .buttonStyle(.plain).help(tr("Fermer")).accessibilityLabel(tr("Fermer")).padding(8)
+            }
+            .transition(.opacity)
+    }
+}
+
+/// The details of a card beside any page, across from the sidebar: one click on a card opens them, two change it.
+struct CardPanel: ViewModifier {
+    @EnvironmentObject var store: VaultStore
+    @Binding var item: UUID?
+    var top: CGFloat = 14
+    private let side = SidebarPlace()
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: side.side.edge == .trailing ? .leading : .trailing) {
+            if let u = item, let i = store.item(u) {
+                GraphDetails(item: i, writing: false) { item = $0 } close: { withAnimation(HushMotion.snap) { item = nil } }
+                    .id(u)
+                    .padding(.horizontal, 14).padding(.top, top).padding(.bottom, 14)
+                    .transition(.opacity)
+            }
+        }
+        .modifier(LargeView())
+    }
+
+    /// One click or two.
+    @MainActor static func click(_ u: UUID, _ item: Binding<UUID?>, _ store: VaultStore) {
+        if (NSApp.currentEvent?.clickCount ?? 1) > 1 { return store.openItem(u) }
+        store.selection = u
+        withAnimation(HushMotion.snap) { item.wrappedValue = u }
     }
 }
 

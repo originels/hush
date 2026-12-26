@@ -112,11 +112,11 @@ impl Names {
     }
 }
 
-type Region = (&'static str, &'static str);
+pub(super) type Region = (&'static str, &'static str);
 
 pub(super) struct Lands {
     pub(super) countries: HashMap<&'static str, Country>,
-    regions: HashMap<Region, Names>,
+    pub(super) regions: HashMap<Region, Names>,
     country_named: HashMap<String, Vec<&'static str>>,
     region_named: HashMap<String, Vec<Region>>,
     /// The lines of the cities, the largest first.
@@ -418,20 +418,20 @@ fn cut(value: &str) -> Text {
 
 /// The countries and the regions that go by a name: there are two Congos.
 #[derive(Default, Clone)]
-struct Named {
-    countries: Vec<&'static str>,
-    regions: Vec<Region>,
+pub(super) struct Named {
+    pub(super) countries: Vec<&'static str>,
+    pub(super) regions: Vec<Region>,
 }
 
 impl Named {
-    fn is_empty(&self) -> bool {
+    pub(super) fn is_empty(&self) -> bool {
         self.countries.is_empty() && self.regions.is_empty()
     }
     fn holds(&self, c: &City) -> bool {
         self.countries.contains(&c.country) || self.regions.contains(&(c.country, c.region))
     }
     /// The country it is, or is in, when there is only one.
-    fn land(&self) -> Option<&'static str> {
+    pub(super) fn land(&self) -> Option<&'static str> {
         let mut all = self.countries.clone();
         if all.is_empty() {
             all.extend(self.regions.iter().map(|r| r.0));
@@ -441,7 +441,7 @@ impl Named {
     }
 }
 
-fn named(written: &str) -> Named {
+pub(super) fn named(written: &str) -> Named {
     let (l, written) = (lands(), written.trim());
     let mut n = Named::default();
     let letters = written.trim_matches('.');
@@ -678,7 +678,7 @@ pub(super) fn column(lang: &str) -> usize {
     LANGS.iter().position(|l| lang.split(['-', '_']).next() == Some(*l)).unwrap_or(2)
 }
 
-fn spots(items: &[Item], lang: &str) -> Vec<Spot> {
+pub(super) fn spots(items: &[Item], lang: &str) -> Vec<Spot> {
     let lang = column(lang);
     let cards: Vec<(Uuid, Vec<Vec<Entry>>)> = items.iter().map(|i| (i.uuid, groups(i))).collect();
     let wanted = cards.iter().flat_map(|(_, g)| g.iter().flatten()).flat_map(|e| &e.text.ways)

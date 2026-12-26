@@ -169,7 +169,8 @@ Tout le coffre est versionné à l'intérieur du fichier `.hush`, chiffré lui a
 
 Hush **ne propose aucun outil de recherche** : pas de pivots, pas de sources, pas de requêtes vers
 Internet. Tu fais tes recherches avec tes outils ; Hush sert à **ranger, relier, suivre et protéger**
-ce que tu trouves. Il ne fait aucune requête réseau sur ce que tu cherches. Il ne se connecte que pour savoir
+ce que tu trouves. Il ne fait aucune requête réseau sur ce que tu cherches, sauf si tu cliques pour ouvrir un lien ou
+compléter une adresse IP, et alors seulement par Tor (§8). Sinon, il ne se connecte que pour savoir
 s'il existe une nouvelle version de lui-même (§17), pour les rues de la carte du monde si tu les actives (§8), la
 synchronisation par Tor si tu l'actives (§4), et l'horodatage des preuves si tu le demandes (§10).
 
@@ -212,6 +213,14 @@ Le chemin parcouru pendant le projet, de la première trouvaille à la conclusio
   cherche celle de l'adresse dans la carte de sa ville et y met le point ; l'adresse ne quitte pas l'ordinateur. **v0.4**
 - Le point se met au numéro de la maison dans la quarantaine de pays qui publient leurs adresses, sur la rue ailleurs. Il
   porte le nom de sa carte. **v0.4**
+- Un clic sur une carte ouvre ses détails, à l'opposé de la barre latérale. Si elle nomme un lieu (adresse, coordonnées,
+  quartier, ville, commune, arrondissement, code postal, département, région, pays, continent, fuseau horaire), un trajet
+  ou une adresse IP, une épingle ouvre sa carte dans un bloc au-dessus des détails, fermé au départ. Un clic l'ouvre en
+  grand, où l'on reste autour du lieu. Un double clic modifie la carte.
+- Une adresse IP est cherchée dans un annuaire gardé sur l'ordinateur. Sa zone est estimée : un cercle, jamais un point.
+  « Compléter par Tor » demande aux registres publics à qui est la plage, sans jamais contacter l'adresse.
+- Sur Mac, la flèche d'un lien montre le site par Tor au-dessus des détails. Rien n'est gardé une fois fermé. Sur Windows et
+  Linux, elle ouvre encore le navigateur.
 
 ## 9. La chronologie
 
@@ -285,6 +294,7 @@ La chaîne de garde, utile si le projet finit chez un avocat ou la police.
 ## 17. Éthique et vie privée
 
 - Aucune télémétrie. Aucune requête réseau, sauf les rues de la carte du monde et la synchronisation Tor si tu les actives,
+  un lien ou une adresse IP que tu ouvres par Tor (§8),
   et les mises à jour : au démarrage puis quatre fois par jour, Hush demande à GitHub le numéro de la dernière
   version. La demande ne dit rien de toi ni de tes projets, mais GitHub voit ton adresse IP. Hush n'installe
   que ce qui est signé par sa clé, qui n'est pas sur GitHub. Dans Réglages › L'app, tu peux couper le

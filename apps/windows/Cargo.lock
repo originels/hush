@@ -2495,6 +2495,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hush-ip"
+version = "0.3.2"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "serde",
+]
+
+[[package]]
 name = "hush-net"
 version = "0.3.2"
 dependencies = [
@@ -2514,6 +2522,7 @@ dependencies = [
  "tor-hscrypto",
  "tor-hsservice",
  "tor-keymgr",
+ "tor-linkspec",
  "tor-llcrypto",
  "tor-netdir",
  "tor-proto",
@@ -2548,12 +2557,14 @@ name = "hush-view"
 version = "0.3.2"
 dependencies = [
  "hush-core",
+ "hush-ip",
  "hush-net",
  "hush-streets",
  "hush-update",
  "serde",
  "serde_json",
  "tempfile",
+ "ureq",
  "uuid",
 ]
 
@@ -5928,7 +5939,19 @@ dependencies = [
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",
+ "tokio-macros",
  "windows-link 0.101.0",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

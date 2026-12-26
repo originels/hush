@@ -1,3 +1,4 @@
+%@ (%@ en été)
 %@ : %@, avec %@
 %@ Donne-lui tes 4 caractères pour qu'il te reconnaisse, puis réessaie.
 %@ a réclamé le projet : il lui reviendra le %@ si le propriétaire ne répond pas.
@@ -55,6 +56,9 @@ Adresse
 Adresse IP
 Adresse MAC
 Adresse Tor connue
+Adresse d'arrivée
+Adresse d'un réseau privé : elle n'est nulle part sur la carte.
+Adresse de départ
 Adresse du portefeuille
 Adresse onion
 Adresse ou nom du lieu
@@ -64,6 +68,7 @@ Afficher les détails
 Afficher les détails cachés
 Afficher les rues
 Afficher les rues ?
+Affiché dans les détails
 Agrandir
 Ajout
 Ajoute les nouveautés sans effacer tes changements.
@@ -82,6 +87,7 @@ Ajouté au rapport
 Ajout…
 Alertes
 Algorithme
+Aller-retour dans Tor
 Altitude
 Ambre
 Anime et manga
@@ -91,6 +97,11 @@ Année
 Aperçu
 Appareil
 Arbre en cercle
+Arrivée
+Arrondissement
+Arrêt d'arrivée
+Arrêt de départ
+Arrêter
 Arrêtée
 Attribution
 Aucun autre membre joignable par Tor pour l'instant.
@@ -113,20 +124,27 @@ Autres coffres
 Avant : %@ · %@, %@
 Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.
 Avec un fichier ou une invitation…
+Avion
+Aéroport d'arrivée
+Aéroport de départ
 Badge
 Bannière
 Banque
 Banque et paiement
 Barre
 Barre latérale
+Bateau
 Biographie
 Bleu
 Bon à savoir
 Bonjour %@
 Boîte postale
+Bus
 Bâtiments en 3D
 C'est dans ton coffre
 C'est fusionné
+C'est un relais Tor. Le lieu est celui du relais, pas de la personne.
+Cabine
 Cacher
 Cacher la mini-carte
 Cacher sur la carte
@@ -152,6 +170,8 @@ Ce que la flèche veut dire
 Ce que tu as changé
 Ce qui est arrivé n'est pas signé par Hush : rien n'a été installé.
 Ce qui s'est passé
+Ce site n'a pas répondu par Tor.
+Ce site refuse les visites par Tor.
 Centrer sur le graphe
 Certificat SSL
 Cet élément n'existe plus.
@@ -200,12 +220,16 @@ Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB�
 Colle deux morceaux du code de secours.
 Colle l'invitation qu'un membre t'a envoyée. Elle commence par « hush: ».
 Coller le style
+Commune
+Compagnie
 Comparaison…
+Compléter par Tor
 Compressé et versionné, mais lisible par quiconque a le fichier.
 Compte privé
 Compte vérifié
 Comptes
 Comptes trouvés
+Conducteur
 Confiance
 Conflit tranché
 Conflits
@@ -214,9 +238,12 @@ Conflits à trancher ensuite : %lld
 Conjoint
 Connexion au réseau Tor…
 Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.
+Connexion par Tor…
 Connexion par Tor… (jusqu'à une minute)
 Contact
+Contact pour les abus
 Contenu copié
+Continent
 Continuer
 Coordonnées
 Copie créée
@@ -240,11 +267,13 @@ Création et loisirs
 Création…
 Crée un lien d'invitation pour ce projet
 Créer
+Créer la carte de cette IP
 Créer le coffre
 Créer le lien
 Créer mon coffre
 Créer mon compte
 Créer une autre copie
+D'un lieu à un autre : avion, train, voiture…
 DNS inverse
 Dans « %@ »
 Date
@@ -252,6 +281,7 @@ Date d'expiration
 Date de création
 Date de décès
 Date de naissance
+Demande aux registres publics à qui est cette plage d'adresses. L'adresse elle-même n'est jamais contactée.
 Depuis cette version :
 Dernière apparition
 Dernière connexion
@@ -269,6 +299,7 @@ Donne le fichier et le code par deux chemins différents. Hush ne garde pas ce c
 Données exposées
 Dossier
 Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
+Durée
 Débloquer
 Décision %@, signée par %@
 Décisions
@@ -277,6 +308,8 @@ Déjà dans ton coffre : il reçoit ce qui lui manque.
 Déjà à jour : rien de nouveau
 Délivrable
 Délivré le
+Départ
+Département
 Déplacement
 Déplacer la vue
 Déplié
@@ -297,10 +330,13 @@ En cours à ce moment-là
 En ligne
 En ligne, en attente des autres membres.
 En pause : pas de Wi‑Fi
+En relief
 Encore une fois
 Enfants
 Enregistrements MX
+Enregistrement…
 Enregistrer
+Enregistrée le
 Entité
 Entre les membres de tes projets, de Mac à Mac et sans serveur.
 Entreprise, association ou groupe
@@ -348,6 +384,8 @@ Fusion…
 Garder la barre dépliée
 Garder la mienne
 Garder ma copie
+Gare d'arrivée
+Gare de départ
 Genre
 GitHub ne répond pas pour l'instant.
 Glisse des fichiers ou des dossiers ici : ils sont découpés, compressés et chiffrés dans le coffre.
@@ -357,7 +395,10 @@ Grand
 Gravité
 Grille
 Gris
+Habitants
 Heure
+Heure d'arrivée
+Heure de départ
 Historique
 Hiérarchie horizontale
 Hiérarchie verticale
@@ -380,6 +421,7 @@ Il passera à %@ le %@ si tu ne dis rien d'ici là.
 Image
 Inscrit sur
 Inverser
+Inverser le départ et l'arrivée
 Invitation
 Invitations
 Invite, change les rôles, exclut les lecteurs et rédacteurs.
@@ -426,6 +468,7 @@ Les autres ont tout ce que tu as validé, ou l'auront dès qu'ils se connectent.
 Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
 Les membres de tes projets la voient, et reçoivent la nouvelle quand tu la changes. Quelqu'un présent dans deux de tes projets peut te reconnaître.
+Les registres n'ont pas répondu par Tor.
 Lien
 Lien du profil
 Lien prêt
@@ -435,6 +478,7 @@ Liens de « %@ »
 Liens, dessins ou placement
 Lieu
 Lieu de naissance
+Lieu inconnu : %@
 Lire la vidéo
 Lit et reçoit les changements, n'écrit rien.
 Logiciel
@@ -489,6 +533,7 @@ Nationalité
 Navigateur
 Ne plus être successeur
 Nom
+Nom DNS
 Nom affiché
 Nom complet
 Nom copié
@@ -498,6 +543,7 @@ Nom de l'organisation
 Nom de la fuite
 Nom de naissance
 Nom du Wi-Fi
+Nom du bateau
 Nom du champ
 Nom du coffre
 Nom du compte
@@ -524,10 +570,13 @@ Numéro de TVA
 Numéro de châssis
 Numéro de compte
 Numéro de dossier
+Numéro de ligne
 Numéro de série
+Numéro de train
 Numéro de vol
 Numéro du document
 Nœud personnalisé
+O
 Opérateur
 Organisation
 Ou avec une invitation
@@ -539,6 +588,8 @@ Ouvre une copie avec son app. La copie est effacée à la fermeture de Hush.
 Ouvrir
 Ouvrir avec son app
 Ouvrir dans le navigateur
+Ouvrir dans le navigateur, sans Tor
+Ouvrir en grand
 Ouvrir l'original
 Ouvrir le fichier
 Ouvrir le lien
@@ -549,8 +600,14 @@ Ouvrir un coffre…
 Ouvrir un fichier…
 Ouvrir « %@ » ?
 Ouvrir…
+Page affichée en
+Page précédente
+Page suivante
+Par Tor
 Par défaut
 Parents
+Paris
+Paris → Tokyo
 Partage enregistré
 Partage et sauvegarde
 Partager
@@ -572,6 +629,7 @@ Personne. Si tu disparais, le projet reste sans propriétaire : désigne un succ
 Personnes
 Photo de profil
 Pièce jointe
+Plage
 Plaque
 Plateformes
 Plus
@@ -579,6 +637,8 @@ Plus de types
 Plus tard
 Poids
 Point clé
+Port d'arrivée
+Port de départ
 Portefeuilles et plateformes crypto
 Ports ouverts
 Poser
@@ -606,6 +666,7 @@ Prêt à partir. Personne n'est joignable : ça partira dès qu'un membre se con
 Pseudo
 Pseudo dans ce projet (sinon celui du coffre)
 Publications
+Péages
 Qu'est-ce que tu ajoutes ?
 Quartier
 Quelqu'un, par son nom
@@ -619,6 +680,7 @@ Quitter…
 Ranger
 Rangées serrées
 Rapport
+Recharger
 Rechercher
 Rechercher dans le projet
 Recherche…
@@ -664,6 +726,7 @@ Rien de nouveau chez les autres membres.
 Rien encore
 Rien n'a été retiré de ce projet.
 Rien n'est partagé avec les autres membres.
+Rien sur cette adresse sur cet appareil.
 Rien trouvé
 Rouge
 Règles
@@ -680,10 +743,12 @@ Réduire
 Réessayer
 Région
 Réglages
+Réponse du site
 Réputation
 Réseau
 Réseau informatique
 Réseaux sociaux
+Réservation
 Résultat précédent
 Résultat suivant
 Rétablir
@@ -711,6 +776,7 @@ Signature vérifiée : cette version n'a pas changé depuis que son auteur l'a �
 Signe distinctif
 Site web
 Situation familiale
+Siège
 Solde
 Son auteur n'avait pas le droit de la prendre
 Son fichier, sa protection et sa synchronisation.
@@ -770,6 +836,7 @@ Titre du projet
 Titre, résumé ou étiquettes modifiés
 Titulaire
 Toi
+Tokyo
 Ton coffre est prêt.
 Ton compte reste sur ce Mac, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur.
 Ton pseudo
@@ -793,14 +860,17 @@ Tout voir
 Tout voir (%lld)
 Tout, nomme les admins, transmet le projet.
 Tracer un cadre
+Train
 Transactions
 Transmettre
 Transmettre le projet à %@ ?
 Transmettre le projet…
+Transport
 Travail et outils
 Trop de mots de passe faux : le lien s'est bloqué. Débloque-le si c'était bien la bonne personne.
 Trouver sur le graphe
 Trouvé le
+Trouvé sur cet appareil, sans rien demander à personne. La zone est estimée.
 Tu en as déjà une copie.
 Tu en es membre : il s'ajoute à ton coffre.
 Tu es %@
@@ -840,6 +910,7 @@ Une adresse, une ville ou un point sur la carte
 Une base ou un fichier qui a fuité
 Une copie du projet dans un fichier, à donner à quelqu'un.
 Une courte note, par exemple comment tu le sais
+Une escale, ou plusieurs séparées par des virgules
 Une machine ou un sous-domaine
 Une phrase de 6 mots ou plus
 Une plaque d'immatriculation
@@ -864,10 +935,17 @@ Violet
 Visible par les membres
 Voir de près
 Voir la carte
+Voir le chemin par Tor
+Voir le site ici, par Tor
 Voir son historique
+Voir sur la carte
 Voir sur le graphe
+Voiture
+Voiture et place
 Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.
+Voyageur
+Vu de dessus
 Vérifier
 XChaCha20-Poly1305 · Argon2id %lld Mio, %lld passes · fichier clé : %@
 a écrit
@@ -901,9 +979,11 @@ cette clé n'ouvre pas cette sauvegarde
 cette copie ne vient pas de ce projet
 cette version appartient à un autre projet
 cette ville n'est pas dans ce pays
+chaque heure est celle du lieu
 chiffré
 choisis au moins un projet
 choisis par l'autre membre
+choisis par le site
 choisis un autre nom : c'est le fichier du coffre ouvert
 clé de récupération illisible : vérifie que tu l'as recopiée en entier
 clé inconnue
@@ -926,6 +1006,7 @@ donne au moins 6 caractères de l'identifiant de version
 dossier de l'utilisateur introuvable
 désigne %@ comme successeur (%lld jours)
 e-mail
+entrée
 erreur inconnue
 erreur interne
 est toujours là
@@ -946,12 +1027,15 @@ hébergé par
 il faut au moins 2 morceaux du code de secours
 il faut au moins 2 morceaux, et pas plus que le total
 il n'y a aucun projet à sauvegarder
+il ne sait pas d'où tu viens
+il ne voit que la sortie
 il y a déjà un compte sur cet appareil
 il y a déjà une flèche dans l'autre sens
 immédiat
 introuvable : %@
 invalide : %@
 ip
+j
 jusqu'au %@
 l'autre appareil a répondu quelque chose d'inattendu
 l'autre appareil a une autre version de Hush
@@ -975,6 +1059,7 @@ lien %@
 lieu
 membre
 mentionne
+milieu
 moi
 moins d'une seconde
 mot de passe
@@ -1028,9 +1113,11 @@ service exposé
 signature invalide
 signée
 son coffre .onion
+sortie
 successeur
 supprimé
 toi
+trajet
 tranche d'abord les conflits
 transmet le projet à %@
 très faible
@@ -1055,8 +1142,10 @@ véhicule
 À jour
 À jour, %@.
 À l'écran : %lld sur %lld
+À pied
 À récupérer
 À récupérer : %@
+À vol d'oiseau
 Âge
 Écarter les cartes
 Échange avec les autres membres…
@@ -1066,6 +1155,7 @@ véhicule
 Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.
 Écrit, fait des points de sauvegarde, tranche les conflits.
 Écrite avant que Hush signe les versions.
+Étapes
 Étendre aux voisins
 Étiquettes
 Étiquettes et notes

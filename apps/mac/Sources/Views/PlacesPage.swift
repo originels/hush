@@ -89,6 +89,7 @@ struct PlacesPage: View {
     @State private var choosing = false
     /// The card a place is being added to.
     @State private var placing: Item?
+    @State private var reading: UUID?
     private let place = SidebarPlace()
 
     var body: some View {
@@ -97,7 +98,7 @@ struct PlacesPage: View {
         Group {
             if let land, found != nil {
                 GlobeBoard(land: land, groups: groups, unread: unread, empty: filter == .all ? tr("Aucun lieu") : tr("Rien trouvé"), hint: filter == .all,
-                           cities: { await store.cities(in: $0) }, open: { store.openItem($0) },
+                           cities: { await store.cities(in: $0) }, open: { CardPanel.click($0, $reading, store) },
                            show: { i in if let inv = store.currentInvestigation { store.open(inv); store.toShow = i } }, settle: settle)
                     // another project: another side of the world
                     .id(store.currentInvestigation)
@@ -122,6 +123,7 @@ struct PlacesPage: View {
             found = await store.places()
         }
         .onDisappear { Streets.shared.forget() }
+        .modifier(CardPanel(item: $reading, top: 66))
         .sheet(item: $placing) { CardSheet(editing: $0, asking: "Ville").environmentObject(store).background(Color.black) }
     }
 
@@ -458,22 +460,7 @@ struct GlobeBoard: View {
 
     /// Asked once, before anything is asked of GitHub.
     @ViewBuilder private func offer(_ v: GlobeView) -> some View {
-        if streets.isOffered(v) {
-            VStack(spacing: 4) {
-                Text("Afficher les rues ?").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
-                Text("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.")
-                    .font(.system(size: 12)).foregroundColor(HushTheme.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Button("Non merci") { streets.choose(false) }.buttonStyle(HushButtonStyle())
-                    Button("Afficher les rues") { streets.choose(true) }.buttonStyle(HushButtonStyle(primary: true))
-                }
-                .padding(.top, 8)
-            }
-            .padding(.horizontal, 18).padding(.vertical, 14)
-            .frame(width: 420)
-            .floatingPanel()
-            .padding(.bottom, Self.margin + 52)
-        }
+        if streets.isOffered(v) { StreetsOffer().padding(.bottom, Self.margin + 52) }
     }
 
     private var bar: some View {

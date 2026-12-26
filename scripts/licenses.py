@@ -109,7 +109,10 @@ SOFTWARE.'''
 PLACES = '''Data of the places Hush knows (countries, regions and cities): GeoNames, https://www.geonames.org, under the
 Creative Commons Attribution 4.0 licence, https://creativecommons.org/licenses/by/4.0/. Hush keeps a part of it, in
 another form (scripts/places.py). Where the names of the countries are written: Natural Earth,
-https://www.naturalearthdata.com, public domain.'''
+https://www.naturalearthdata.com, public domain.
+
+Where IP addresses are: IP Geolocation by DB-IP, https://db-ip.com, under the same licence. Hush keeps it in another form
+(core/crates/hush-ip).'''
 
 
 def write(out, folder, crates, target):

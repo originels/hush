@@ -132,6 +132,7 @@ struct TimelinePage: View {
     @Environment(\.accessibilityReduceMotion) private var still
     /// The card a date is being added to.
     @State private var dating: Item?
+    @State private var reading: UUID?
     /// A new event is being written.
     @State private var newEvent = false
     /// The dates there were when one began to be added.
@@ -185,6 +186,7 @@ struct TimelinePage: View {
                 }
             }
         }
+        .modifier(CardPanel(item: $reading))
         .task(id: store.items) {
             let now = await store.timeline()
             guard !Task.isCancelled else { return }
@@ -231,7 +233,7 @@ struct TimelinePage: View {
             let to = TimeSpan.around(dates.map(\.date), in: room)
             if to.width < span.width * 0.98 { return slide(to) }
         } else if chosen.contains(dates[0].id) {
-            return store.openItem(dates[0].item.uuid)
+            return CardPanel.click(dates[0].item.uuid, $reading, store)
         }
         chosen = Set(dates.map(\.id))
     }
@@ -274,7 +276,7 @@ struct TimelinePage: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if !during.isEmpty { going(during) }
                     ForEach(lines) { l in
-                        TimelineRow(dated: l.dated, year: l.newYear, last: l.last, on: chosen.contains(l.id)) { store.openItem(l.dated.item.uuid) }
+                        TimelineRow(dated: l.dated, year: l.newYear, last: l.last, on: chosen.contains(l.id)) { CardPanel.click(l.dated.item.uuid, $reading, store) }
                     }
                     if !unread.isEmpty { misread(unread).padding(.top, here.isEmpty ? 0 : 18) }
                 }
@@ -292,7 +294,7 @@ struct TimelinePage: View {
                 Text(verbatim: tr("En cours à ce moment-là")).font(.system(size: 12)).foregroundColor(HushTheme.secondary).padding(.trailing, 4)
                 ForEach(list) { d in
                     FilterPill(title: d.item.title.count > 30 ? d.item.title.prefix(29) + "…" : d.item.title, on: chosen.contains(d.id)) {
-                        if chosen.contains(d.id) { store.openItem(d.item.uuid) } else { chosen = [d.id] }
+                        if chosen.contains(d.id) { CardPanel.click(d.item.uuid, $reading, store) } else { chosen = [d.id] }
                     }
                     .help(Text(verbatim: d.date.asSaid))
                 }

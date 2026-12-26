@@ -12,6 +12,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 hush-core.workspace = true
+hush-ip.workspace = true
 hush-net.workspace = true
 hush-streets.workspace = true
 hush-update.workspace = true

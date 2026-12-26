@@ -240,6 +240,8 @@ function openValue(u, name) {
   Object.assign(title, { value: face().name ?? "", placeholder: label });
   title.setAttribute("aria-label", tr("Nom sur cette carte"));
   let copied_ = false;
+  // an IP address that is only a detail can have a card of its own
+  const ipCard = name && !["ip"].includes((i.entity_type ?? "").toLowerCase()) && !face().masked && ipOf(was) && (() => { done(); const at = free(); change([{ op: "add", kind: "entity", x: at.x, y: at.y, from: u, patch: { title: was.trim(), entity_type: "ip", fields: ipDetails(was), tags: [] } }]).then(made => made?.length && select(made[0])); });
   /** How the value looks on this card: applied at once, the name with Save. */
   function looks() {
     const f = face(), option = (symbol, text, on, act) => { const b = el("button", on ? "on" : "", icon(symbol, 13), el("span", "", text)); b.setAttribute("aria-pressed", !!on); b.onclick = act; return b; };
@@ -260,7 +262,7 @@ function openValue(u, name) {
     });
     const copyIt = option(copied_ ? "check" : "copy", tr("Copier"), false, async () => { copied_ = true; looks(); try { await navigator.clipboard.writeText(was); } catch { copy(was, tr("Copié")); } });
     more.replaceChildren(el("label", "", el("span", "", tr("Nom sur cette carte")), title), el("div", "tints", el("span", "", tr("Couleur")), ...colors), el("div", "styles", ...styles),
-      el("div", "options", copyIt, option("star", tr("Point clé"), f.key, () => restyle({ ...face(), key: !f.key })), option("mask", tr("Masquer la valeur"), f.masked, () => restyle({ ...face(), masked: !f.masked })),
+      el("div", "options", copyIt, ...ipCard ? [option("network", tr("Créer la carte de cette IP"), false, ipCard)] : [], option("star", tr("Point clé"), f.key, () => restyle({ ...face(), key: !f.key })), option("mask", tr("Masquer la valeur"), f.masked, () => restyle({ ...face(), masked: !f.masked })),
         option("eyeoff", tr("Cacher sur la carte"), false, () => { const steps = set({ ...face(), hidden: true }); done(); change(steps); })));
   }
   const unfold = on => { more.hidden = !on; opened.classList.toggle("on", on); opened.setAttribute("aria-expanded", on); opened.replaceChildren(el("span", "", tr("Plus")), icon(on ? "up" : "down", 10)); placeValue(); };
@@ -272,6 +274,7 @@ function openValue(u, name) {
   unfold(false);
   value.focus();
   value.select();
+  if (name && !ipCard && /^[\d.]+$|:.*:/.test(was.trim()) && !knownIPs.has(was.trim())) lookIPs([was]).then(() => { if (valued?.box === box && ipOf(was)) openValue(u, name); });
   invoke("value_history", { inv: current, item: u, name: name || null }).then(h => {
     if (!h || valued?.box !== box) return;
     // each part keeps its own direction

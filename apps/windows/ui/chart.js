@@ -171,7 +171,7 @@ function pickDates(dates) {
   if (dates.length > 1) {
     const to = fitting(dates);
     if ((to[1] - to[0]) < (span[1] - span[0]) * 0.98) return slide(to);
-  } else if (markedDates.has(keyOf(dates[0]))) return openDated(byId(dates[0].item));
+  } else if (markedDates.has(keyOf(dates[0]))) return readCard(dates[0].item);
   markedDates = new Set(dates.map(keyOf));
   showSpan();
   document.querySelector("#times .moment.on")?.scrollIntoView({ block: "nearest" });

@@ -116,7 +116,7 @@ function showSpan(lost) {
     const b = el("button", markedDates.has(keyOf(d)) ? "moment on" : "moment", when, el("i", d.about ? "about" : d.period ? "period" : ""), el("span", "what", el("span", "square", icon(symbol(i), 14)), el("span", "words", name, el("small", "", line))));
     name.dir = "auto";
     b.style.setProperty("--tint", tint(i));
-    b.onclick = () => openDated(i);
+    b.onclick = e => clickCard(i, e);
     return b;
   });
   const going = during.length ? el("div", "during", el("small", "", tr("En cours à ce moment-là")), ...during.map(d => {

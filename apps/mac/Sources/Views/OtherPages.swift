@@ -8,6 +8,7 @@ struct FilesPage: View {
     @State private var hovered: UUID?
     @State private var looking: UUID?
     @State private var dropping = false
+    @State private var reading: UUID?
 
     private func pick() {
         let p = NSOpenPanel()
@@ -39,7 +40,7 @@ struct FilesPage: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                         ForEach(folders + files) { item in
-                            FileTile(item: item, hovered: $hovered) { look(item.uuid) }
+                            FileTile(item: item, hovered: $hovered, reading: $reading) { look(item.uuid) }
                         }
                     }
                 }
@@ -59,6 +60,7 @@ struct FilesPage: View {
                     .allowsHitTesting(false)
             }
         }
+        .modifier(CardPanel(item: $reading))
         .overlay {
             if looking != nil {
                 QuickLookOverlay(files: files, current: $looking)
@@ -97,6 +99,7 @@ private struct FileTile: View {
     @EnvironmentObject var store: VaultStore
     let item: Item
     @Binding var hovered: UUID?
+    @Binding var reading: UUID?
     let look: () -> Void
     @State private var hover = false
 
@@ -129,8 +132,7 @@ private struct FileTile: View {
             hover = h
             if h { hovered = item.uuid } else if hovered == item.uuid { hovered = nil }
         }
-        .simultaneousGesture(TapGesture().onEnded { store.selection = item.uuid })
-        .simultaneousGesture(TapGesture(count: 2).onEnded { store.openItem(item.uuid) })
+        .simultaneousGesture(TapGesture().onEnded { if NSEvent.modifierFlags.isDisjoint(with: [.shift, .command]) { CardPanel.click(item.uuid, $reading, store) } else { store.selection = item.uuid } })
         .contextMenu {
             let on = store.isOnGraph(item)
             Button(on ? "Retirer du graphe" : "Ajouter au graphe") { store.setOnGraph(item, !on) }

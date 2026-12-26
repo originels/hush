@@ -20,13 +20,15 @@ use uuid::Uuid;
 pub struct HushVault {
     vault: Arc<Mutex<Vault>>,
     net: Mutex<Option<Arc<hush_net::Net>>>,
+    /// The way to look at sites through Tor, while one is.
+    web: Mutex<Option<Arc<hush_net::Passage>>>,
 }
 
 impl HushVault {
     fn new(vault: Vault) -> *mut HushVault {
         // Tor is not started here: the app starts it ("tor_resume" or "set_sync") once it knows
         // the Mac is on Wi-Fi, and pauses it when the network goes away.
-        let hv = HushVault { vault: Arc::new(Mutex::new(vault)), net: Mutex::new(None) };
+        let hv = HushVault { vault: Arc::new(Mutex::new(vault)), net: Mutex::new(None), web: Mutex::new(None) };
         Box::into_raw(Box::new(hv))
     }
 
@@ -159,6 +161,40 @@ pub extern "C" fn hush_streets(request: *const c_char) -> *mut c_char {
     })
 }
 
+/// What a card can show on a map: see `hush_core::sights` and `hush_ip`. Nothing is asked of the network.
+///
+/// `{"op": "sights", "lang", "cards"}`, `{"op": "area", "kind", …}`, `{"op": "atlas", "lang"}`, `{"op": "cities", "lang", "lat", "lon"}`, `{"op": "ip", "file", "ips"}`.
+#[no_mangle]
+pub extern "C" fn hush_map(request: *const c_char) -> *mut c_char {
+    guard(std::ptr::null_mut(), || {
+        let q: Value = serde_json::from_str(&need(request, "demande")?)?;
+        let r = match q["op"].as_str() {
+            Some("sights") => {
+                let cards: Vec<hush_core::Card> = serde_json::from_value(q["cards"].clone())?;
+                json!(hush_core::sights(&cards, q["lang"].as_str().unwrap_or("en")))
+            }
+            Some("atlas") => json!(hush_core::atlas(q["lang"].as_str().unwrap_or("en"))),
+            Some("cities") => {
+                let pair = |k: &str| -> R<(f64, f64)> { Ok(serde_json::from_value(q[k].clone())?) };
+                json!(hush_core::cities_in(q["lang"].as_str().unwrap_or("en"), pair("lat")?, pair("lon")?, 60))
+            }
+            Some("area") => json!(hush_core::area(&serde_json::from_value(q.clone())?)),
+            Some("ip") => {
+                let ips: Vec<String> = serde_json::from_value(q["ips"].clone())?;
+                let mut book = q["file"].as_str().and_then(|f| hush_ip::Book::open(Path::new(f)).ok());
+                let month = book.as_ref().map(|b| format!("{:04}-{:02}", b.year, b.month));
+                let all: Vec<Value> = ips.iter().map(|text| match hush_ip::parse(text) {
+                    None => Value::Null,
+                    Some(ip) => json!({ "kind": hush_ip::kind(ip), "found": book.as_mut().and_then(|b| b.look(ip).ok()) }),
+                }).collect();
+                json!({ "month": month, "ips": all })
+            }
+            _ => return Err(invalid("opération inconnue")),
+        };
+        Ok(out(r.to_string()))
+    })
+}
+
 /// What the header says, without a password.
 #[no_mangle]
 pub extern "C" fn hush_info(path: *const c_char) -> *mut c_char {
@@ -281,6 +317,7 @@ pub unsafe extern "C" fn hush_close(h: *mut HushVault) -> bool {
     }
     let b = unsafe { Box::from_raw(h) };
     guard(false, move || {
+        b.web.lock().unwrap().take();
         b.net.lock().unwrap().take();
         b.lock()?.save()?;
         Ok(true)
@@ -335,6 +372,34 @@ fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
         "tor_pause" => {
             hv.net.lock().unwrap().take();
             json!({ "tor": { "state": "off" } })
+        }
+        // the door by which a site is seen through Tor: { port, password, tor }. Opened when needed, by the vault's Tor when it is on
+        "web_open" => {
+            let mut web = hv.web.lock().unwrap();
+            if web.as_ref().is_none_or(|w| w.is_lost()) {
+                *web = None;
+                let net = hv.net.lock().unwrap().clone().filter(|n| !matches!(n.status(), hush_net::Status::Failed { .. }));
+                *web = Some(Arc::new(hush_net::Passage::open(net.as_deref()).map_err(net_fail)?));
+            }
+            let w = web.as_ref().unwrap();
+            json!({ "port": w.port(), "password": w.password(), "tor": w.state() })
+        }
+        "web_close" => {
+            hv.web.lock().unwrap().take();
+            Value::Null
+        }
+        // the path a view of a site takes: { name, host } → { way: { host, hops, reached, trip } or null }. Times it now
+        "web_way" => {
+            let (name, host) = (s(r, "name")?, s(r, "host")?);
+            let w = hv.web.lock().unwrap().clone().ok_or_else(|| net_fail("Tor n'est pas prêt".into()))?;
+            json!({ "way": w.way(name, host) })
+        }
+        // whether an address is a relay of Tor, and the names it goes by: { ip } → { relay, names }. Waits on Tor
+        "web_ip" => {
+            let ip = s(r, "ip")?.parse().map_err(|_| invalid("adresse"))?;
+            let w = hv.web.lock().unwrap().clone().ok_or_else(|| net_fail("Tor n'est pas prêt".into()))?;
+            let names = w.names(ip).unwrap_or_default();
+            json!({ "relay": w.is_relay(ip), "names": names })
         }
         // back on Tor if sync is on and Tor is not running (or gave up)
         "tor_resume" => {

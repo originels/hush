@@ -3,6 +3,16 @@
 // connection, the map stops at the cities. From near, the buildings come too, from files of their own: seen from above, or
 // standing. The ground stays as it is then, and only what is above it is drawn higher: every point is still where it was.
 
+/** Writes on a map only where nothing is under. `take`: what is there already, as [left, top, right, bottom]. */
+function lettering(g) {
+  // by squares of the screen: each name only looks around itself
+  const taken = new Map(), squares = (a, b, c, d) => { const all = []; for (let x = Math.floor(a / 48); x <= c / 48; x++) for (let y = Math.floor(b / 48); y <= d / 48; y++) all.push(x * 4096 + y); return all; };
+  const take = b => { for (const s of squares(...b)) if (taken.has(s)) taken.get(s).push(b); else taken.set(s, [b]); };
+  const free = (x, y, w) => !squares(x, y - 7, x + w, y + 7).some(s => taken.get(s)?.some(b => x < b[2] && x + w > b[0] && y - 7 < b[3] && y + 7 > b[1]));
+  const write = (text, x, y, w, colour) => { take([x - 4, y - 9, x + w + 4, y + 9]); g.lineWidth = 4; g.strokeStyle = "#000"; g.strokeText(text, x, y); g.fillStyle = colour; g.fillText(text, x, y); };
+  return { take, free, write };
+}
+
 const streets = (() => {
 const LEVELS = [8, 10, 12, 14], KEPT = 160, AGAIN = 20000, BUILT = 14;
 // kinds, as in piece.rs
@@ -15,7 +25,7 @@ let calm = "", stretched = false, there = false, zones = null, asking = false, f
 const opened = new Set();
 const pieces = new Map();
 /** Whether the buildings stand. */
-const stand = () => !!memory.get("standing");
+const stand = () => api.over ?? !!memory.get("standing");
 /** The screen's points in a metre of height, there: a little less than on the ground. */
 const metre = v => v.degree * v.squeeze * 360 / (40075017 * v.squeeze) * 0.8;
 invoke("streets", { ask: { op: "ready" } }).then(r => { there = r === true; }, () => {});
@@ -36,7 +46,7 @@ function lost(v) {
   if (said() && !failed || v.degree <= 321) return false;
   return !LEVELS.some(z => { const s = sight(v, z); return pieces.has(key(z, Math.floor(s.cx), Math.floor(s.cy), s.n)); });
 }
-function failing() { failed = Date.now(); opened.clear(); clearTimeout(again); again = setTimeout(() => api.changed(), AGAIN + 50); }
+function failing() { failed = Date.now(); opened.clear(); clearTimeout(again); again = setTimeout(news, AGAIN + 50); }
 
 /** The tiles in sight at a level: the first and the last, and the size of one on the screen. */
 function sight(v, z) {
@@ -45,11 +55,16 @@ function sight(v, z) {
 }
 const key = (z, x, y, n) => `${z}/${(x % n + n) % n}/${y}`;
 
+/** Something came, or the choice changed: the page of the places is told, and what shows a place elsewhere. */
+const news = () => { api.changed(); for (const f of [...api.also]) f(); }, found_ = () => { api.moved(); for (const f of [...api.also]) f(); };
 const stance = v => `${v.lon} ${v.north} ${v.degree}`;
 /** Once the view rests: what was stretched is drawn as it should be, and what is missing is asked for, the nearest to the centre first. */
 async function look(v) {
   calm = stance(v);
-  if (stretched) api.changed();
+  if (stretched) news();
+  want(v);
+}
+async function want(v) {
   if (!said() || Date.now() - failed < AGAIN || v.degree < 160) return;
   if (!zones) {
     if (asking) return;
@@ -58,7 +73,7 @@ async function look(v) {
     asking = false;
     if (!said()) return;
     if (list) zones = new Set(list.map(z => z.join("/"))); else failing();
-    return api.changed();
+    return news();
   }
   // a little before the streets, the first piece of the zone at the centre: it says whether one can go on
   const near = levelOf(zoomOf(v)), z = near || LEVELS[0], s = sight(v, z);
@@ -84,7 +99,7 @@ async function look(v) {
       failed = 0;
       keys.forEach((k, n) => pieces.set(k, ready(list[n])));
       for (let x = ask.west; x <= ask.east; x++) opened.add(`${x >> by}/${ask.y >> by}`);
-    }, () => { if (ask.op === "row") failing(); else noHouses = Date.now(); }).finally(() => { keys.forEach(k => waiting.delete(k)); api.changed(); });
+    }, () => { if (ask.op === "row") failing(); else noHouses = Date.now(); }).finally(() => { keys.forEach(k => waiting.delete(k)); news(); });
   }
 }
 /** The tiles whose buildings are in sight: also those just below, whose towers may reach it. */
@@ -205,12 +220,12 @@ function dots(g, k, x, y, world, left, top, right, low, light) {
 }
 
 /** Draws one piece, in points of the screen. `world`: the width of the world. */
-function one(g, p, zoom, k, left, top, wide, high, world) {
+function one(g, p, zoom, k, left, top, wide, high, world, bare = false) {
   const by = wide / 4096;
   g.beginPath(); g.rect(left, top, wide, high); g.clip();
   g.fillStyle = "#000";
   g.fillRect(left, top, wide, high);
-  dots(g, k, left, top, world, Math.max(0, left), Math.max(0, top), Math.min(g.canvas.width, left + wide), Math.min(g.canvas.height, top + high), 1);
+  if (!bare) dots(g, k, left, top, world, Math.max(0, left), Math.max(0, top), Math.min(g.canvas.width, left + wide), Math.min(g.canvas.height, top + high), 1);
   g.setTransform(by, 0, 0, high / 4096, left, top);
   g.lineJoin = "round";
   for (const [kind, path] of p.paths) {
@@ -302,6 +317,41 @@ function draw(g, v, k) {
   if (pieces.size > KEPT) for (const id of pieces.keys()) { if (pieces.size <= KEPT) break; pieces.delete(id); }
   return seen.size ? { zoom, shown } : null;
 }
+/** The pieces under a view that are there, each with its buildings, and where it is. */
+function parts(v) {
+  const z = levelOf(zoomOf(v)), all = [];
+  if (!z || !zones) return all;
+  const s = sight(v, z);
+  for (let y = s.top; y <= s.low; y++) for (let x = s.west; x <= s.east; x++) {
+    const id = key(z, x, y, s.n), piece = pieces.get(id);
+    if (piece) all.push({ piece, built: z === BUILT ? pieces.get("b" + id) : null, left: v.x + (x - s.cx) * s.size, top: v.y + (y - s.cy) * s.size, size: s.size });
+  }
+  return all;
+}
+/** Whether nothing more is expected there. */
+function has(v) {
+  const zoom = zoomOf(v), z = levelOf(zoom);
+  if (!z || !zones) return false;
+  const s = sight(v, z), by = z - 8;
+  for (let y = s.top; y <= s.low; y++) for (let x = s.west; x <= s.east; x++) {
+    const id = key(z, x, y, s.n);
+    if (zones.has(`${(x % s.n + s.n) % s.n >> by}/${y >> by}`) && !(pieces.has(id) && (zoom < BUILT || pieces.has("b" + id) || Date.now() - noHouses < AGAIN))) return false;
+  }
+  return true;
+}
+/** Draws them once, for a picture that does not move. `bare`: without the dots of the land. */
+function still(g, v, k, { zoom = zoomOf(v), bare = false } = {}) {
+  const n = 2 ** levelOf(zoomOf(v));
+  for (const t of parts(v)) {
+    const left = Math.round(t.left * k), top = Math.round(t.top * k), wide = Math.round((t.left + t.size) * k) - left, high = Math.round((t.top + t.size) * k) - top;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    one(g, t.piece, Math.max(zoom, zoomOf(v)), k, left, top, wide, high, wide * n, bare);
+    g.restore();
+  }
+}
+/** Whether there are streets around a point. */
+const reaches = (lat, lon) => !!zones?.has(`${Math.floor(x_(lon) * 256)}/${Math.floor(y_(Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI) * 256)}`);
 /** The names of the districts, then of the streets. `free` and `write`: those of the page. */
 function names(g, v, { zoom, shown }, letters, { free, write, take, known }) {
   const seen = (x, y) => x > 0 && x < v.w && y > 0 && y < v.h;
@@ -359,11 +409,11 @@ function find(list) {
       looked.set(k, r);
       // they do arrive there: one can go close to it
       if (typeof r === "object") opened.add(`${Math.floor(x_(r.at.lon) * 256)}/${Math.floor((1 - Math.asinh(Math.tan(r.at.lat * Math.PI / 180)) / Math.PI) / 2 * 256)}`);
-      api.moved();
+      found_();
       find(queue);
     });
   }
-  if (more) api.moved();
+  if (more) found_();
 }
 const found = s => { const r = looked.get(wanted(s)); return typeof r === "number" ? null : r; };
 /** Nothing of what was looked at stays. */
@@ -375,8 +425,8 @@ function forget() {
   pieces.clear();
   invoke("streets", { ask: { op: "forget" } }).catch(() => {});
 }
-function choose(yes) { memory.set("streets", yes); if (!yes) forget(); api.changed(); }
+function choose(yes) { memory.set("streets", yes); if (!yes) forget(); news(); }
 /** `offered`: whether to ask, now that one is close enough to want them. */
-const api = { moved() {}, find, found, near: v => !!said() && !!levelOf(zoomOf(v)), dots, stand, standing(yes) { memory.set("standing", yes); api.changed(); }, built: v => !!said() && !!zones && zoomOf(v) >= BUILT, look, lost, draw, names, most, forget, choose, there: () => there, said, offered: v => said() === null && v.degree > 250, changed() {} };
+const api = { WATER, RIVER, RAIL, MINOR, MEDIUM, HIGHWAY, also: new Set(), over: null, parts, has, still, reaches, want, read: () => !!zones, moved() {}, find, found, near: v => !!said() && !!levelOf(zoomOf(v)), dots, stand, standing(yes) { memory.set("standing", yes); news(); }, built: v => !!said() && !!zones && zoomOf(v) >= BUILT, look, lost, draw, names, most, forget, choose, there: () => there, said, offered: v => said() === null && v.degree > 250, changed() {} };
 return api;
 })();

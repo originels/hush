@@ -65,6 +65,7 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
 - **A graph.** Every item is a card you can link, move and fill with your own details.
 - **A timeline.** The dates of your cards, in order, and the events you add to them.
 - **A map.** A globe that becomes a map as you zoom in, down to the street and the door.
+- **Places and trips.** Next to an address, a city, a country or a trip on a card, a pin opens its map over the details.
 - **A history.** Each change is a version. Compare two, go back, mark the ones that matter.
 - **Encrypted by default.** XChaCha20-Poly1305 and Argon2id, with one key per project.
 - **Sharing by file.** Send one or more projects, closed by a code. The other person gets their own copy.
@@ -74,6 +75,15 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
 
 The app goes online for three things only: Tor, to sync with the members of a project, and [updates](#updates), both on
 by default; and the streets of the map, which come from GitHub if you say yes. You can turn each of them off.
+
+Two more happen only when you click, and only through Tor:
+
+- **Opening a link inside Hush** (Mac only for now). The site sees a Tor relay instead of your IP address, trackers are
+  blocked, and nothing is kept once you close it. This is not Tor Browser: some sites break or refuse Tor, and a site
+  may still tell that you use Hush. For high risks, use Tor Browser.
+- **Completing an IP address.** The public registers are asked who owns the range. The address itself is never contacted.
+
+Where an IP address is comes from a directory kept on your computer, without asking anyone. It is an estimate.
 
 <div align="center">
 
@@ -133,6 +143,7 @@ and [ideas](docs/FEATURES.md).
 
 The streets and buildings of the map are in the releases whose name starts with « map », and come from
 [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). [streets](streets) makes them.
+[IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0).
 
 ## Responsible use
 

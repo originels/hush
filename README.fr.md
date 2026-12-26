@@ -61,6 +61,7 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
 - **Un graphe.** Chaque élément est une carte que tu relies, déplaces et remplis avec tes propres détails.
 - **Une chronologie.** Les dates de tes cartes, dans l'ordre, et les événements que tu y ajoutes.
 - **Une cartographie.** Un globe qui devient une carte quand tu zoomes, jusqu'à la rue et au numéro.
+- **Des lieux et des trajets.** À côté d'une adresse, d'une ville, d'un pays ou d'un trajet, une épingle ouvre sa carte.
 - **Un historique.** Chaque changement est une version. Compare, reviens en arrière, marque celles qui comptent.
 - **Chiffré par défaut.** XChaCha20-Poly1305 et Argon2id, avec une clé par projet.
 - **Le partage par fichier.** Envoie un ou plusieurs projets, fermés par un code. L'autre reçoit sa propre copie.
@@ -70,6 +71,15 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
 
 L'app ne va en ligne que pour trois choses : Tor, afin de synchroniser avec les membres d'un projet, et les mises à
 jour, activés au départ ; et les rues de la carte, qui viennent de GitHub si tu dis oui. Chacune se coupe.
+
+Deux autres ne se font que si tu cliques, et seulement par Tor :
+
+- **Ouvrir un lien dans Hush** (sur Mac seulement pour l'instant). Le site voit un relais Tor au lieu de ton adresse IP,
+  les pisteurs sont bloqués, et rien n'est gardé une fois fermé. Ce n'est pas Tor Browser : certains sites marchent mal
+  ou refusent Tor, et un site peut deviner que tu utilises Hush. Pour de gros risques, prends Tor Browser.
+- **Compléter une adresse IP.** Hush demande aux registres publics à qui est la plage. L'adresse n'est jamais contactée.
+
+Le lieu d'une adresse IP vient d'un annuaire gardé sur ton ordinateur, sans rien demander à personne. Il est estimé.
 
 <div align="center">
 
@@ -129,6 +139,7 @@ programme, [le partage et la synchronisation](docs/SYNC.md), [les fichiers et do
 
 Les rues et les immeubles de la carte sont dans les publications dont le nom commence par « map », et viennent
 d'[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). Le dossier [streets](streets) les fabrique.
+[IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0).
 
 ## Usage responsable
 

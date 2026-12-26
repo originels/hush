@@ -40,6 +40,8 @@ swiftc \
   -L "$ROOT/core/target/release" -lhush_ffi \
   -framework AppKit -framework SwiftUI -framework Foundation -framework UniformTypeIdentifiers \
   -framework Security -framework PDFKit -framework AVFoundation -framework AVKit \
+  -framework WebKit -framework SceneKit -framework Network \
+  -Xlinker -S \
   -o "$APP/Contents/MacOS/Hush"
 
 cp "$MAC/Resources/Info.plist" "$APP/Contents/Info.plist"

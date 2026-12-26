@@ -79,3 +79,7 @@ il n'y a aucun projet à sauvegarder
 sauvegarde incomplète
 choisis au moins un projet
 cette copie ne vient pas de ce projet
+ce coffre est déjà chiffré
+# only the Windows and Linux app shows these
+%lld lieux
+%lld pays

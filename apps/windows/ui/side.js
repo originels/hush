@@ -17,12 +17,14 @@ function turn(p) {
   closeValue();
   doneWriting();
   closePicker();
-  if (p !== "graph") { closeFind(); closeDetails(); }
+  closeDetails();
+  if (p !== "graph") closeFind();
   $("files").hidden = p !== "files";
   $("times").hidden = p !== "times";
   $("places").hidden = p !== "places";
   board.style.visibility = p === "graph" ? "" : "hidden";
   $("over").classList.toggle("files", p !== "graph");
+  $("over").classList.toggle("placing", p === "places");
   drawSide();
   if (p === "files") { drawFiles(); $("files").focus(); } else if (p === "times") { showDates(); drawDates(); $("times").focus(); } else if (p === "places") { aroundPlaces(); drawPlaces(); globe.focus({ focusVisible: false }); } else board.focus();
   if (p !== "places") streets.forget();
@@ -204,7 +206,7 @@ function drawFiles() {
     t.style.setProperty("--tint", tint(i));
     dress(i, picture_);
     // a second press of Enter opens it, as on the graph
-    t.onclick = e => { if (e.target.closest(".to-graph")) setOnGraph(i, true); else if (e.target.closest(".spoil")) uncover(i.uuid); else if (e.target.closest(".watch")) look_(i); else if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else chooseFile(i.uuid); };
+    t.onclick = e => { if (e.target.closest(".to-graph")) setOnGraph(i, true); else if (e.target.closest(".spoil")) uncover(i.uuid); else if (e.target.closest(".watch")) look_(i); else if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else { chooseFile(i.uuid); if (e.detail === 1) readCard(i.uuid); } };
     t.ondblclick = e => { if (!e.target.closest(".spoil, .watch, .to-graph")) openCard(i.uuid); };
     t.onpointerenter = () => { overFile = i.uuid; };
     t.onpointerleave = () => { overFile = null; };
