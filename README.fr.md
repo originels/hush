@@ -95,6 +95,9 @@ bash scripts/build_app.sh
 open apps/mac/build/Hush.app
 ```
 
+Sur Windows 10 ou 11, [télécharge le code](https://github.com/originels/hush/archive/refs/heads/main.zip), extrais-le, puis double-clique sur
+`builder.bat`. Il fabrique l'installateur. S'il manque un outil (Rust, Node.js, Python ou les outils C++ de Visual Studio), il dit comment l'obtenir.
+
 Il y a aussi une commande, pour le terminal :
 
 ```bash

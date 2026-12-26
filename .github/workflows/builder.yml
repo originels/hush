@@ -1,0 +1,52 @@
+# builder.bat, tried on a real Windows each time it changes: from a folder with a space in its name, and without its tools.
+name: Builder
+on:
+  workflow_dispatch:
+  push:
+    paths: [builder.bat, .github/workflows/builder.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: my hush
+      - run: rustup toolchain install stable --profile minimal
+      - name: Without its tools, it says what to install
+        shell: pwsh
+        run: |
+          $bat = Join-Path $PWD "my hush\builder.bat"
+          $path = $env:PATH; $x86 = ${env:ProgramFiles(x86)}; $me = $env:USERPROFILE
+          $env:PATH = "C:\Windows\System32"; ${env:ProgramFiles(x86)} = "C:\nowhere"; $env:USERPROFILE = "C:\nowhere"
+          $said = (& C:\Windows\System32\cmd.exe /d /c "`"$bat`"" 2>&1 | Out-String); $code = $LASTEXITCODE
+          $env:PATH = $path; ${env:ProgramFiles(x86)} = $x86; $env:USERPROFILE = $me
+          $said
+          if ($code -ne 1) { throw "code $code" }
+          foreach ($w in "Python 3", "Rust", "Node.js", "C++ tools", '--override "--wait') { if (-not $said.Contains($w)) { throw "it does not say: $w" } }
+          exit 0
+      - name: Alone, it says where the code is
+        shell: pwsh
+        run: |
+          mkdir alone | Out-Null; copy "my hush\builder.bat" alone
+          $said = (cmd /d /c "alone\builder.bat" 2>&1 | Out-String); $code = $LASTEXITCODE
+          $said
+          if ($code -ne 1 -or -not $said.Contains("Download ZIP")) { throw "code $code" }
+          exit 0
+      - name: From another folder, as a double-click may do
+        run: |
+          cd /d C:\
+          call "%GITHUB_WORKSPACE%\my hush\builder.bat"
+      - name: The installer installs a Hush
+        shell: pwsh
+        run: |
+          $f = @(Get-ChildItem "my hush\apps\windows\target\release\bundle\nsis\*.exe")
+          if ($f.Count -ne 1) { throw "$($f.Count) installers" }
+          Start-Process $f[0].FullName "/S" -Wait
+          $hush = Get-Item "$env:LOCALAPPDATA\Hush\Hush.exe"
+          "$($f[0].Name) $([int]($f[0].Length / 1MB)) MB, $($hush.VersionInfo.ProductVersion)"
