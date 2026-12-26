@@ -1274,5 +1274,8 @@
   "rue introuvable": "لم يُعثر على الشارع",
   "recherche de la rue…": "جارٍ البحث عن الشارع…",
   "Voir de près": "عرض عن قرب",
-  "Copier les coordonnées": "نسخ الإحداثيات"
+  "Copier les coordonnées": "نسخ الإحداثيات",
+  "Ajouter un mot de passe…": "إضافة كلمة مرور…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "تم تشفير الخزنة. النسخ التي أُنشئت من قبل (نسخة احتياطية للكمبيوتر، ذاكرة USB…) تبقى قابلة للقراءة دون كلمة مرور.",
+  "ce coffre est déjà chiffré": "هذه الخزنة مشفّرة بالفعل"
 }

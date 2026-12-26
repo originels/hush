@@ -179,8 +179,8 @@ fn rename_vault(session: State<'_, Session>, name: String) -> Result<Value, Fail
 }
 
 #[tauri::command(async)]
-fn change_password(session: State<'_, Session>, password: String) -> Result<(), Fail> {
-    session.change_password(password)
+fn change_password(session: State<'_, Session>, password: String) -> Result<Value, Fail> {
+    session.change_password(password, KdfParams::default())
 }
 
 /// Shows the folder a vault is in.

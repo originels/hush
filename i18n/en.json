@@ -1152,5 +1152,8 @@
   "rue introuvable": "street not found",
   "recherche de la rue…": "looking for the street…",
   "Voir de près": "See up close",
-  "Copier les coordonnées": "Copy the coordinates"
+  "Copier les coordonnées": "Copy the coordinates",
+  "Ajouter un mot de passe…": "Add a password…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "Vault encrypted. Copies made before (computer backup, USB stick…) can still be read without a password.",
+  "ce coffre est déjà chiffré": "this vault is already encrypted"
 }

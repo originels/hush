@@ -73,6 +73,7 @@ Ajouter des fichiers
 Ajouter l'entité
 Ajouter quand même
 Ajouter un lieu
+Ajouter un mot de passe…
 Ajouter un projet
 Ajouter une date
 Ajouter à mon coffre
@@ -195,6 +196,7 @@ Code
 Code du partage
 Code postal
 Coffre Hush
+Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.
 Colle deux morceaux du code de secours.
 Colle l'invitation qu'un membre t'a envoyée. Elle commence par « hush: ».
 Coller le style
@@ -886,6 +888,7 @@ c'est ton propre coffre
 carte bancaire
 ce Mac
 ce coffre demande aussi : %@
+ce coffre est déjà chiffré
 ce coffre n'est pas chiffré
 ce coffre ne fait pas partie du projet
 ce coffre ne fait plus partie de ce projet

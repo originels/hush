@@ -1152,5 +1152,8 @@
   "rue introuvable": "خیابان پیدا نشد",
   "recherche de la rue…": "در حال جست‌وجوی خیابان…",
   "Voir de près": "دیدن از نزدیک",
-  "Copier les coordonnées": "کپی مختصات"
+  "Copier les coordonnées": "کپی مختصات",
+  "Ajouter un mot de passe…": "افزودن گذرواژه…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "گاوصندوق رمزگذاری شد. نسخه‌هایی که پیش‌تر ساخته شده‌اند (پشتیبان رایانه، حافظهٔ USB…) همچنان بدون گذرواژه خواندنی‌اند.",
+  "ce coffre est déjà chiffré": "این گاوصندوق از قبل رمزگذاری شده است"
 }

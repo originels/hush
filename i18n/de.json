@@ -1158,5 +1158,8 @@
   "rue introuvable": "Straße nicht gefunden",
   "recherche de la rue…": "Straße wird gesucht…",
   "Voir de près": "Aus der Nähe ansehen",
-  "Copier les coordonnées": "Koordinaten kopieren"
+  "Copier les coordonnées": "Koordinaten kopieren",
+  "Ajouter un mot de passe…": "Passwort hinzufügen…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "Tresor verschlüsselt. Früher erstellte Kopien (Computer-Backup, USB-Stick…) bleiben ohne Passwort lesbar.",
+  "ce coffre est déjà chiffré": "dieser Tresor ist bereits verschlüsselt"
 }

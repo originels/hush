@@ -685,8 +685,14 @@ fn dispatch(v: &mut Vault, r: &Value) -> R<Value> {
             v.tag(inv, s(r, "name")?, version)?;
             json!(true)
         }
+        // a new one, or the first one of a vault that has none, which is then encrypted
         "change_password" => {
             let c = credentials(Some(s(r, "password")?.to_string()), os(r, "keyfile"))?.unwrap();
+            if v.is_plain() {
+                let fast = r.get("fast_kdf").and_then(Value::as_bool).unwrap_or(false);
+                v.encrypt(&c, if fast { KdfParams::insecure_fast() } else { KdfParams::default() })?;
+                return Ok(json!(true));
+            }
             let h = v.header_info();
             let kdf = KdfParams { mem_kib: h.kdf_mem_kib, passes: h.kdf_passes, lanes: h.kdf_lanes };
             v.change_credentials(&c, kdf)?;

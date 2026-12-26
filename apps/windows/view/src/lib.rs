@@ -314,15 +314,19 @@ impl Session {
         })
     }
 
-    /// Only for a vault that already has one: the rest of the file stays as it is.
-    pub fn change_password(&self, password: String) -> R<()> {
+    /// A new password, or the first one of a vault that has none, which is then encrypted with `kdf`.
+    pub fn change_password(&self, password: String, kdf: KdfParams) -> R<Value> {
         if !estimate(&password).acceptable {
             return Err(Error::Invalid("mot de passe trop faible".into()).into());
         }
         self.with(|v| {
-            let h = v.header_info();
-            let kdf = KdfParams { mem_kib: h.kdf_mem_kib, passes: h.kdf_passes, lanes: h.kdf_lanes };
-            Ok(v.change_credentials(&Credentials::password(password), kdf)?)
+            let (h, c) = (v.header_info(), Credentials::password(password));
+            if h.encrypted {
+                v.change_credentials(&c, KdfParams { mem_kib: h.kdf_mem_kib, passes: h.kdf_passes, lanes: h.kdf_lanes })?;
+            } else {
+                v.encrypt(&c, kdf)?;
+            }
+            Ok(list(v))
         })
     }
 

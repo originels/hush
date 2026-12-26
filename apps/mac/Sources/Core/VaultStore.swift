@@ -929,11 +929,12 @@ final class VaultStore: ObservableObject {
         write { try $0.call("rename", ["name": name]) }
     }
 
-    func changePassword(_ pw: String) -> Bool {
+    /// A new password, or the first one: the vault is then written again, encrypted.
+    func changePassword(_ pw: String) async -> Bool {
         guard let h = handle else { return false }
         do {
-            try h.call("change_password", ["password": pw])
-            reload()
+            let _: Bool = try await h.getInBackground("change_password", ["password": pw, "fast_kdf": fastKDF])
+            if handle === h { reload() }
             return true
         } catch {
             self.error = error.localizedDescription

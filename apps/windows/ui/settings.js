@@ -98,10 +98,12 @@ function settings(first) {
     ];
   }
 
-  let changed = false;
+  let changed = "";
   function vaultPart() {
-    const h = vault.header, l = newPassword(tr("Nouveau mot de passe"), () => { ok.disabled = !l.good(); }), ok = el("button", "button main", tr("Changer")), f = el("form", "column", ...l.boxes, ok);
-    const open = action(tr("Changer le mot de passe…"), "", () => { const on = f.hidden; f.hidden = !on; l.clear(); open.textContent = on ? tr("Annuler") : tr("Changer le mot de passe…"); if (on) l.boxes[0].focus(); });
+    const h = vault.header, has = vault.encrypted, does = has ? tr("Changer le mot de passe…") : tr("Ajouter un mot de passe…"), yes = has ? tr("Changer") : tr("Chiffrer le coffre");
+    const l = newPassword(has ? tr("Nouveau mot de passe") : tr("Une phrase de 6 mots ou plus"), () => { ok.disabled = !l.good(); }), ok = el("button", "button main", yes);
+    const f = el("form", "column", ...l.boxes, has ? "" : el("small", "soft", tr("Il n'existe aucun moyen de récupérer un mot de passe oublié. Garde aussi une sauvegarde de tes projets.")), ok);
+    const open = action(does, "", () => { const on = f.hidden; f.hidden = !on; l.clear(); open.textContent = on ? tr("Annuler") : does; if (on) l.boxes[0].focus(); });
     clean.push(l.clear);
     ok.disabled = f.hidden = true;
     f.onsubmit = async e => {
@@ -109,13 +111,21 @@ function settings(first) {
       if (!l.good()) return;
       ok.disabled = true;
       ok.textContent = tr("Enregistrement…");
-      try { await pending; await invoke("change_password", { password: l.value() }); changed = true; draw(); changed = false; } catch (x) { said(x); ok.textContent = tr("Changer"); ok.disabled = false; }
+      try {
+        await pending;
+        home(await invoke("change_password", { password: l.value() }), !!current);
+        // the versions have other numbers in an encrypted file
+        if (current) await refresh(current);
+        changed = has ? tr("Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak.") : tr("Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.");
+        draw();
+        changed = "";
+      } catch (x) { said(x); ok.textContent = yes; ok.disabled = !l.good(); }
     };
     return [group(tr("Fichier"),
       nameRow("box", vault.name, `${vault.folder}${/\\/.test(vault.folder) ? "\\" : "/"}${vault.path.split(/[\\/]/).pop()}`, tr("Nom du coffre"), 80, async name => home(await invoke("rename_vault", { name }), !!current)),
       row(vault.encrypted ? "lock" : "unlock", vault.encrypted ? tr("Chiffré") : tr("Non chiffré"),
         vault.encrypted ? tr("XChaCha20-Poly1305 · Argon2id %lld Mio, %lld passes · fichier clé : %@", h.kdf_mem_kib / 1024 | 0, h.kdf_passes, h.keyfile ? tr("oui") : tr("non")) : tr("Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire."),
-        vault.encrypted ? open : "", changed ? el("small", "green", tr("Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak.")) : "", f),
+        open, changed ? el("small", "green", changed) : "", f),
       row("sync", tr("Synchronisation par Tor"), tr("Entre les membres de tes projets, d'ordinateur à ordinateur et sans serveur."), switched(!!net?.enabled, tr("Synchronisation par Tor"), async on => { await setTor(on); if (d.isConnected) draw(); })),
       row("disk", tr("Sauvegarde"), tr("Tous les projets du coffre dans un fichier, avec ta place dans chacun."), shelf.length ? action(tr("Sauvegarder…"), "", () => pending.then(() => pack("backup", null))) : ""))];
   }

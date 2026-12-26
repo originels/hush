@@ -89,9 +89,18 @@ fn a_vault_may_be_plain_and_changes_name() {
     assert_eq!(v["encrypted"], false);
     assert_eq!(s.rename_vault(" Autre ").unwrap()["name"], "Autre");
     assert!(s.rename_vault("  ").is_err());
-    assert!(s.change_password("une phrase bien assez longue pour tenir".into()).is_err(), "nothing to lock");
     s.close();
     assert_eq!(s.open(path.to_str().unwrap(), None, None, None).unwrap()["name"], "Autre");
+    // it takes a password later on
+    let (path, new, fast) = (path.to_str().unwrap(), "une phrase bien assez longue pour tenir", hush_view::KdfParams::insecure_fast);
+    let project = s.create_project("Loutres").unwrap();
+    assert!(s.change_password("court".into(), fast()).is_err());
+    assert_eq!(s.change_password(new.into(), fast()).unwrap()["encrypted"], true);
+    s.project(project).unwrap();
+    s.close();
+    assert_eq!(s.open(path, None, None, None).unwrap_err().code, "bad_credentials");
+    let v = s.open(path, Some(new.into()), None, None).unwrap();
+    assert_eq!((&v["name"], &v["projects"][0]["title"]), (&serde_json::json!("Autre"), &serde_json::json!("Loutres")));
 }
 
 #[test]
@@ -103,9 +112,9 @@ fn the_password_changes_and_the_recovery_code_opens() {
     drop(v);
     let s = Session::new(Device::memory());
     s.open(&path, None, None, Some(pieces[1..].to_vec())).unwrap();
-    assert!(s.change_password("court".into()).is_err());
+    assert!(s.change_password("court".into(), hush_view::KdfParams::insecure_fast()).is_err());
     let new = "sept girafes traversent lentement un pont rouge";
-    s.change_password(new.into()).unwrap();
+    s.change_password(new.into(), hush_view::KdfParams::insecure_fast()).unwrap();
     s.close();
     assert_eq!(s.open(&path, Some(demo::PASSWORD.into()), None, None).unwrap_err().code, "bad_credentials");
     s.open(&path, Some(new.into()), None, None).unwrap();

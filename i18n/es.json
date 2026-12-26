@@ -1152,5 +1152,8 @@
   "rue introuvable": "calle no encontrada",
   "recherche de la rue…": "buscando la calle…",
   "Voir de près": "Ver de cerca",
-  "Copier les coordonnées": "Copiar las coordenadas"
+  "Copier les coordonnées": "Copiar las coordenadas",
+  "Ajouter un mot de passe…": "Añadir una contraseña…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "Bóveda cifrada. Las copias hechas antes (copia de seguridad del ordenador, memoria USB…) se siguen pudiendo leer sin contraseña.",
+  "ce coffre est déjà chiffré": "esta bóveda ya está cifrada"
 }

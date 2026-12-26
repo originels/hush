@@ -28,6 +28,7 @@ mod copy;
 #[cfg(test)]
 mod forward;
 mod gov;
+mod lock;
 mod manual;
 mod places;
 mod same;
@@ -325,30 +326,41 @@ impl Vault {
 
     /// The same, with the account of this device.
     pub fn open_on(path: &Path, unlock: Unlock, author: impl Into<String>, device: Device) -> Result<Self> {
+        let mut v = Self::read(path, author, |header| match unlock {
+            Unlock::Credentials(c) => {
+                let f = header.flags();
+                if f & header::flags::KEYFILE != 0 && c.keyfile.is_none() {
+                    return Err(Error::FactorRequired("le fichier clé"));
+                }
+                if f & header::flags::HARDWARE != 0 && c.hardware.is_none() {
+                    return Err(Error::FactorRequired("la clé physique"));
+                }
+                let kek = crypto::derive_kek(&c, header.kdf(), &header.salt())?;
+                header.unwrap_with_kek(&kek).ok_or(Error::BadCredentials)
+            }
+            Unlock::Recovery(shares) => {
+                let r = zeroize::Zeroizing::new(shamir::combine(&shares)?);
+                header.unwrap_with_recovery(&r).ok_or(Error::BadCredentials)
+            }
+            Unlock::None => Err(Error::BadCredentials),
+        })?;
+        v.bring_account(device)?;
+        Ok(v)
+    }
+
+    /// Who is on this device, and what they have in this vault.
+    fn bring_account(&mut self, device: Device) -> Result<()> {
+        self.device = device.for_vault(&hex(&self.header.vault_id()));
+        self.load_account()?;
+        self.old_invites();
+        Ok(())
+    }
+
+    /// What the file holds, with no account in it yet. `key` is asked for the one of the data, if it is encrypted.
+    fn read(path: &Path, author: impl Into<String>, key: impl FnOnce(&Header) -> Result<Key>) -> Result<Self> {
         let (mut store, raw, records) = Store::open(path)?;
         let header = Header::parse(&raw)?;
-        let dek = if header.is_plain() {
-            None
-        } else {
-            Some(match unlock {
-                Unlock::Credentials(c) => {
-                    let f = header.flags();
-                    if f & header::flags::KEYFILE != 0 && c.keyfile.is_none() {
-                        return Err(Error::FactorRequired("le fichier clé"));
-                    }
-                    if f & header::flags::HARDWARE != 0 && c.hardware.is_none() {
-                        return Err(Error::FactorRequired("la clé physique"));
-                    }
-                    let kek = crypto::derive_kek(&c, header.kdf(), &header.salt())?;
-                    header.unwrap_with_kek(&kek).ok_or(Error::BadCredentials)?
-                }
-                Unlock::Recovery(shares) => {
-                    let r = zeroize::Zeroizing::new(shamir::combine(&shares)?);
-                    header.unwrap_with_recovery(&r).ok_or(Error::BadCredentials)?
-                }
-                Unlock::None => return Err(Error::BadCredentials),
-            })
-        };
+        let dek = if header.is_plain() { None } else { Some(key(&header)?) };
         let placeholder = Root {
             name: String::new(),
             created: Utc::now(),
@@ -426,9 +438,6 @@ impl Vault {
                 v.inv_codecs.insert(inv, Codec::Plain);
             }
         }
-        v.device = device.for_vault(&hex(&vault_id));
-        v.load_account()?;
-        v.old_invites();
         Ok(v)
     }
 

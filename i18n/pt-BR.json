@@ -1152,5 +1152,8 @@
   "rue introuvable": "rua não encontrada",
   "recherche de la rue…": "procurando a rua…",
   "Voir de près": "Ver de perto",
-  "Copier les coordonnées": "Copiar as coordenadas"
+  "Copier les coordonnées": "Copiar as coordenadas",
+  "Ajouter un mot de passe…": "Adicionar uma senha…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "Cofre criptografado. As cópias feitas antes (backup do computador, pen drive…) continuam legíveis sem senha.",
+  "ce coffre est déjà chiffré": "este cofre já está criptografado"
 }

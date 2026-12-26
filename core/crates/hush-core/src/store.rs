@@ -168,6 +168,24 @@ impl Store {
         Ok(swapped?)
     }
 
+    /// Puts a finished file, closed, in the place of this one, of which nothing is kept. The vault has to be opened
+    /// again; if it failed, this one is still there and still held.
+    pub fn replace_with(&mut self, new: &Path) -> Result<()> {
+        self.check_unchanged()?;
+        #[cfg(windows)]
+        {
+            self.file = File::open("NUL")?;
+        }
+        let swapped = std::fs::rename(new, &self.path);
+        #[cfg(windows)]
+        if swapped.is_err() {
+            self.file = OpenOptions::new().read(true).write(true).open(&self.path)?;
+            self.file.try_lock().map_err(|_| Error::Locked)?;
+        }
+        sync_dir(&self.path);
+        Ok(swapped?)
+    }
+
     /// The whole file, with another header if one is given.
     fn copy_to(&mut self, to: &Path, header: Option<&[u8; HEADER_LEN]>) -> Result<()> {
         let mut opts = OpenOptions::new();

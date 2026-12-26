@@ -84,7 +84,7 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "set_photo" => s.set_photo(&serde_json::from_value::<Vec<u8>>(a["photo"].clone())?)?,
         "share_photo" => s.share_photo(a["on"] == true)?,
         "rename_vault" => s.rename_vault(&text("name").unwrap_or_default())?,
-        "change_password" => json!(s.change_password(text("password").unwrap_or_default())?),
+        "change_password" => s.change_password(text("password").unwrap_or_default(), KdfParams::insecure_fast())?,
         "show_folder" => json!(println!("folder of {}", text("path").unwrap_or_default())),
         "projects" => s.projects()?,
         "create_project" => json!(s.create_project(&text("title").unwrap_or_default())?),

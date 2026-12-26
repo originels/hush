@@ -1152,5 +1152,8 @@
   "rue introuvable": "sokak bulunamadı",
   "recherche de la rue…": "sokak aranıyor…",
   "Voir de près": "Yakından bak",
-  "Copier les coordonnées": "Koordinatları kopyala"
+  "Copier les coordonnées": "Koordinatları kopyala",
+  "Ajouter un mot de passe…": "Parola ekle…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "Kasa şifrelendi. Daha önce yapılan kopyalar (bilgisayar yedeği, USB bellek…) parolasız okunabilir kalır.",
+  "ce coffre est déjà chiffré": "bu kasa zaten şifreli"
 }

@@ -351,7 +351,10 @@ private struct VaultLockRow: View {
     @State private var changing = false
     @State private var password = ""
     @State private var again = ""
-    @State private var done = false
+    @State private var working = false
+    @State private var done: LocalizedStringKey?
+
+    private var ready: Bool { password == again && HushCore.strength(password)?.acceptable == true && !working }
 
     var body: some View {
         let h = meta.header
@@ -359,32 +362,53 @@ private struct VaultLockRow: View {
                     detail: Text(meta.encrypted
                         ? "XChaCha20-Poly1305 · Argon2id \(h.kdfMemKib / 1024) Mio, \(h.kdfPasses) passes · fichier clé : \(h.keyfile ? tr("oui") : tr("non"))"
                         : "Le coffre est compressé et versionné, mais toute personne qui a le fichier peut le lire."),
-                    state: done ? (Text("Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak."), HushTheme.green) : nil) {
-            if meta.encrypted {
-                Button(changing ? tr("Annuler") : tr("Changer le mot de passe…")) {
-                    clear()
-                    done = false
-                    withAnimation(HushMotion.snap) { changing.toggle() }
-                }
-                .buttonStyle(HushButtonStyle())
+                    state: done.map { (Text($0), HushTheme.green) }) {
+            Button(changing ? tr("Annuler") : meta.encrypted ? tr("Changer le mot de passe…") : tr("Ajouter un mot de passe…")) {
+                clear()
+                done = nil
+                withAnimation(HushMotion.snap) { changing.toggle() }
             }
+            .buttonStyle(HushButtonStyle())
+            .disabled(working)
         } more: {
             if changing {
                 VStack(alignment: .leading, spacing: 8) {
-                    HushField(placeholder: "Nouveau mot de passe", text: $password, secure: true)
+                    HushField(placeholder: meta.encrypted ? "Nouveau mot de passe" : "Une phrase de 6 mots ou plus", text: $password, secure: true)
                     HushField(placeholder: "Encore une fois", text: $again, secure: true)
                     if !password.isEmpty, let s = HushCore.strength(password) { StrengthBar(strength: s) }
-                    Button("Changer") {
-                        guard store.changePassword(password) else { return }
-                        clear()
-                        withAnimation(HushMotion.snap) { (changing, done) = (false, true) }
+                    if !again.isEmpty && again != password {
+                        Text("Les deux mots de passe sont différents.").font(.system(size: 11)).foregroundColor(HushTheme.red)
                     }
-                    .buttonStyle(HushButtonStyle(primary: true))
-                    .disabled(password != again || !(HushCore.strength(password)?.acceptable ?? false))
+                    if !meta.encrypted {
+                        Text("Il n'existe aucun moyen de récupérer un mot de passe oublié. Garde aussi une sauvegarde de tes projets.")
+                            .font(.system(size: 11)).foregroundColor(HushTheme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Button(working ? tr("Enregistrement…") : meta.encrypted ? tr("Changer") : tr("Chiffrer le coffre"), action: save)
+                        .buttonStyle(HushButtonStyle(primary: true))
+                        .disabled(!ready)
+                        .opacity(ready || working ? 1 : 0.5)
                 }
             }
         }
         .onDisappear(perform: clear)
+    }
+
+    private func save() {
+        let first = !meta.encrypted
+        working = true
+        Task {
+            let ok = await store.changePassword(password)
+            working = false
+            guard ok else { return }
+            clear()
+            withAnimation(HushMotion.snap) {
+                changing = false
+                done = first
+                    ? "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe."
+                    : "Mot de passe changé. L'ancien fichier est gardé à côté en .hush.bak."
+            }
+        }
     }
 
     private func clear() { (password, again) = ("", "") }

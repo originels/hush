@@ -1216,5 +1216,8 @@
   "rue introuvable": "улица не найдена",
   "recherche de la rue…": "поиск улицы…",
   "Voir de près": "Посмотреть вблизи",
-  "Copier les coordonnées": "Скопировать координаты"
+  "Copier les coordonnées": "Скопировать координаты",
+  "Ajouter un mot de passe…": "Добавить пароль…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "Хранилище зашифровано. Копии, сделанные раньше (резервная копия компьютера, флешка…), по-прежнему читаются без пароля.",
+  "ce coffre est déjà chiffré": "это хранилище уже зашифровано"
 }

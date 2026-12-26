@@ -1125,5 +1125,8 @@
   "rue introuvable": "未找到街道",
   "recherche de la rue…": "正在查找街道…",
   "Voir de près": "近看",
-  "Copier les coordonnées": "复制坐标"
+  "Copier les coordonnées": "复制坐标",
+  "Ajouter un mot de passe…": "添加密码…",
+  "Coffre chiffré. Les copies faites avant (sauvegarde de l'ordinateur, clé USB…) restent lisibles sans mot de passe.": "保险库已加密。之前制作的副本（电脑备份、U 盘等）仍可在没有密码的情况下读取。",
+  "ce coffre est déjà chiffré": "此保险库已加密"
 }

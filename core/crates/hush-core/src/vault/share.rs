@@ -486,13 +486,21 @@ impl Vault {
     /// Returns the old id → new id of each object. With the same investigation key on both
     /// sides the ids do not change and objects already here are not read again.
     pub(super) fn import_history(&mut self, src: &mut Vault, inv: Uuid, to: Uuid, head: Id) -> Result<HashMap<Id, Id>> {
+        // further back, a copy has the versions of its original
+        if src.get_json::<Version>(head, kind::VERSION)?.investigation != inv {
+            return Err(Error::Corrupt("une version appartient à un autre projet".into()));
+        }
+        self.import_versions(src, inv, to, &[head])
+    }
+
+    pub(super) fn import_versions(&mut self, src: &mut Vault, inv: Uuid, to: Uuid, heads: &[Id]) -> Result<HashMap<Id, Id>> {
         let probe = b"hush: same key?";
         let same = self.codec(Some(to))?.id(0, probe) == src.codec(Some(inv))?.id(0, probe);
         let mut map = HashMap::new();
         // versions, parents before children, without recursion (histories can be long)
         let mut order = Vec::new();
         let mut seen = HashSet::new();
-        let mut stack = vec![(head, false)];
+        let mut stack: Vec<_> = heads.iter().map(|h| (*h, false)).collect();
         while let Some((id, expanded)) = stack.pop() {
             if expanded {
                 order.push(id);
@@ -506,10 +514,6 @@ impl Vault {
                 continue;
             }
             let v: Version = src.get_json(id, kind::VERSION)?;
-            // further back, a copy has the versions of its original
-            if id == head && v.investigation != inv {
-                return Err(Error::Corrupt("une version appartient à un autre projet".into()));
-            }
             stack.push((id, true));
             for p in v.parents.iter().rev() {
                 if !seen.contains(p) {
@@ -789,7 +793,7 @@ impl Vault {
 }
 
 /// The JSON strings that are exactly an object id, and where their 64 digits start.
-fn quoted_ids(json: &[u8]) -> Vec<(usize, Id)> {
+pub(super) fn quoted_ids(json: &[u8]) -> Vec<(usize, Id)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i + 66 <= json.len() {

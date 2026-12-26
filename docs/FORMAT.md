@@ -14,6 +14,8 @@ Deux modes, choisis à la création et notés dans l'en-tête (§3.1) :
 | **Non chiffré** | non, sur choix explicite | sans mot de passe | rien n'est secret ; l'intégrité reste vérifiée |
 
 Le mode non chiffré garde tout le reste : compression, historique, objets, récupération après coupure.
+Un coffre créé sans mot de passe peut en recevoir un plus tard : tout est réécrit chiffré dans un nouveau fichier,
+relu en entier, puis mis à la place de l'ancien. Le coffre garde son identifiant, donc le compte y garde ses places.
 On passe d'un mode à l'autre en réécrivant le fichier (§7).
 
 Objectifs :
