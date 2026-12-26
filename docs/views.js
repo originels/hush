@@ -16,14 +16,14 @@ const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-ser
 
 // ── How: the graph ──
 function graph(stage) {
-  const world = stage.querySelector(".world"), cards = [...world.querySelectorAll(".node")], names = [...world.querySelectorAll(".way")];
+  const world = stage.querySelector(".world"), cards = [...world.querySelectorAll(".node")], links = [...world.querySelectorAll(".way")];
   const NS = "http://www.w3.org/2000/svg", wires = document.createElementNS(NS, "svg"), make = (name, at) => { const e = document.createElementNS(NS, name); for (const k in at) e.setAttribute(k, at[k]); wires.append(e); return e; };
   world.prepend(wires);
-  const ways = names.map((label, i) => {
+  const ways = links.map((link, i) => {
     const tint = make("linearGradient", { id: "way" + i, gradientUnits: "userSpaceOnUse" });
     tint.innerHTML = '<stop stop-color="#fff" stop-opacity=".17"/><stop offset="1" stop-color="#fff" stop-opacity=".85"/>';
-    return { label, tint, line: make("path", { fill: "none", stroke: `url(#way${i})`, "stroke-width": 1.4, pathLength: 1, "stroke-dasharray": "1 1" }), plug: make("path", { stroke: "#fff", "stroke-opacity": .85, "stroke-width": 7, fill: "none" }), run: make("path", { class: "run", fill: "none", stroke: "#fff", "stroke-opacity": .9, "stroke-width": 2.4, "stroke-linecap": "round", "stroke-dasharray": "0.001 16" }),
-      from: cards[label.dataset.from], own: label.dataset.from === "0", far: cards[label.dataset.to].classList.contains("file"), to: cards[label.dataset.to] };
+    return { tint, line: make("path", { fill: "none", stroke: `url(#way${i})`, "stroke-width": 1.4, pathLength: 1, "stroke-dasharray": "1 1" }), plug: make("path", { stroke: "#fff", "stroke-opacity": .85, "stroke-width": 7, "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none" }), run: make("path", { class: "run", fill: "none", stroke: "#fff", "stroke-opacity": .9, "stroke-width": 2.4, "stroke-linecap": "round", "stroke-dasharray": "0.001 16" }),
+      from: cards[link.dataset.from], own: link.dataset.from === "0", far: cards[link.dataset.to].classList.contains("file"), to: cards[link.dataset.to] };
   });
   let spots, small, W, H, T;
   // a soft curve between two cards, which leaves and arrives square to their sides (geometry, in the app)
@@ -38,7 +38,7 @@ function graph(stage) {
     const r1 = span / 2 * Math.max(.2, s.ox * ax + s.oy * ay), r2 = span / 2 * Math.max(.2, -e.ox * ax - e.oy * ay), plug = [];
     const c = { x: s.x + s.ox * r1, y: s.y + s.oy * r1 }, d = { x: e.x + e.ox * r2, y: e.y + e.oy * r2 };
     for (let i = -4; i <= 4; i++) { const q = outline({ x: e.x - e.oy * 5 * i / 4, y: e.y + e.ox * 5 * i / 4 }, b); plug.push(`${q.x} ${q.y}`); }
-    return { d: `M${s.x} ${s.y}C${c.x} ${c.y} ${d.x} ${d.y} ${e.x} ${e.y}`, plug: "M" + plug.join("L"), s, e, mid: [(s.x + 3 * c.x + 3 * d.x + e.x) / 8, (s.y + 3 * c.y + 3 * d.y + e.y) / 8] };
+    return { d: `M${s.x} ${s.y}C${c.x} ${c.y} ${d.x} ${d.y} ${e.x} ${e.y}`, plug: "M" + plug.join("L"), s, e };
   }
   return {
     size(w, h, top) {
@@ -50,8 +50,6 @@ function graph(stage) {
         w.line.setAttribute("d", g.d); w.run.setAttribute("d", g.d); w.plug.setAttribute("d", g.plug);
         // a gradient without width would not be drawn
         for (const [k, v] of Object.entries({ x1: g.s.x, y1: g.s.y, x2: g.e.x + .1, y2: g.e.y + .1 })) w.tint.setAttribute(k, v);
-        w.label.style.left = g.mid[0] + "px";
-        w.label.style.top = g.mid[1] + "px";
       }
     },
     draw(p) {
@@ -65,7 +63,6 @@ function graph(stage) {
         w.line.style.opacity = line > 0 ? 1 : 0;
         w.plug.style.opacity = end;
         w.run.style.display = w.own && !no ? "" : "none";
-        w.label.style.opacity = part(p, at + .08, at + .17);
         const show = part(p, at + .07, at + .19);
         w.to.style.opacity = show;
         w.to.style.scale = .92 + .08 * show;

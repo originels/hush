@@ -63,10 +63,6 @@ Place|Lieu|Lugar|Ort
 Launched|Lancement|Botadura|Stapellauf
 Brigantine|Brigantin|Bergantín goleta|Brigantine
 Admiralty court|Tribunal maritime|Tribunal marítimo|Seegericht
-captain|capitaine|capitán|Kapitän
-sailed from|parti de|zarpó de|lief aus von
-found by|retrouvé par|hallado por|gefunden von
-judged at|jugé au|juzgado en|verhandelt vor
 Last entry in the log|Dernière note du journal de bord|Última nota del diario de a bordo|Letzter Eintrag im Logbuch
 dates|dates|fechas|Daten
 Launched in Nova Scotia|Lancement en Nouvelle-Écosse|Botadura en Nueva Escocia|Stapellauf in Neuschottland
@@ -84,4 +80,3 @@ Date of birth|Date de naissance|Fecha de nacimiento|Geburtsdatum
 Date|Date|Fecha|Datum
 Address|Adresse|Dirección|Adresse
 212 KB · PDF|212 ko · PDF|212 KB · PDF|212 KB · PDF
-log|journal de bord|diario|Logbuch
