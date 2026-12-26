@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 hush-core = { path = "../../../core/crates/hush-core" }
+hush-explore = { path = "../../../core/crates/hush-explore" }
 hush-ip = { path = "../../../core/crates/hush-ip" }
 hush-net = { path = "../../../core/crates/hush-net" }
 hush-streets = { path = "../../../core/crates/hush-streets" }
@@ -18,4 +19,5 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
 [dev-dependencies]
+hush-explore = { path = "../../../core/crates/hush-explore", features = ["fake"] }
 tempfile = "3"

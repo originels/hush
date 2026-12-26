@@ -81,7 +81,7 @@ function drawSide() {
   tor.classList.toggle("lit", panel === "tor");
   const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
-    row("network", tr("Topologie"), () => { closePanel(); turn("graph"); }, page === "graph"), row("globe", tr("Cartographie"), () => { closePanel(); turn("places"); }, page === "places"), row("calendar", tr("Chronologie"), () => { closePanel(); turn("times"); }, page === "times"), row("folder", tr("Médiathèque"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, crew_, el("hr"), tor, who);
+    row("network", tr("Topologie"), () => { closePanel(); turn("graph"); }, page === "graph"), row("globe", tr("Cartographie"), () => { closePanel(); turn("places"); }, page === "places"), row("calendar", tr("Chronologie"), () => { closePanel(); turn("times"); }, page === "times"), row("explore", tr("Exploration"), () => { if (!writable) return toast(NOT_YOURS); closePanel(); explore(); }, false), row("folder", tr("Médiathèque"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, crew_, el("hr"), tor, who);
   if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
 }
 // opens under the pointer, not when it only goes by

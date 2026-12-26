@@ -255,6 +255,9 @@ remplissage à 4 Kio : il n'y a rien à cacher.
             { "sticky": "À relier ?", "x": 350, "y": 164, "color": "yellow" }],
   "links": [{ "from": 0, "to": 1, "label": "héberge" }] }
 
+// photo — l'uuid d'une image du même projet, montrée à la place de l'icône de l'élément. Absent s'il n'y en a pas ;
+// si l'image n'est plus là, l'icône revient.
+
 // fields — détails libres d'un élément, dans l'ordre où ils ont été ajoutés. Un seul détail par
 // nom (sans tenir compte de la casse), sans espaces autour, jamais vide. Absent s'il n'y en a pas,
 // donc un ancien fichier se lit tel quel. À la fusion, un nom changé d'un seul côté prend ce côté ;

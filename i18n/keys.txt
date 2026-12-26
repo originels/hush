@@ -1,4 +1,5 @@
 %@ (%@ en été)
+%@ (copie)
 %@ : %@, avec %@
 %@ Donne-lui tes 4 caractères pour qu'il te reconnaisse, puis réessaie.
 %@ a réclamé le projet : il lui reviendra le %@ si le propriétaire ne répond pas.
@@ -15,16 +16,21 @@
 %@ · cassage estimé : %@
 %@ — partage.hush
 %@ — sauvegarde.hush
+%@, pour « %@ ». Rien n'est encore dans ton projet.
 %lld ajoutés
 %lld anciens membres
 %lld ans
 %lld après
 %lld avant
+%lld cartes ajoutées
+%lld cartes complétées
 %lld dates
 %lld dates n'ont pas été comprises
 %lld dates, de %@ à %@
 %lld fichiers
 %lld heures
+%lld images n'ont pas pu être téléchargées
+%lld images sont sur %@. Hush ne les a pas encore demandées.
 %lld jours
 %lld liens
 %lld liens terminés
@@ -37,12 +43,16 @@
 %lld pays
 %lld personnes
 %lld projets.
+%lld résultats
 %lld sur %lld
 %lld versions
 %lld éléments
 %lld éléments modifiés des deux côtés (toi et %@) : choisis quelle version garder.
 (vide)
+1. Demande
+2. Réponse
 3 relais cachés
+3. Cartes
 Abonnements
 Abonnés
 Accepter l'exclusion
@@ -60,6 +70,7 @@ Adresse d'arrivée
 Adresse d'un réseau privé : elle n'est nulle part sur la carte.
 Adresse de départ
 Adresse du portefeuille
+Adresse du service
 Adresse onion
 Adresse ou nom du lieu
 Affichage
@@ -71,12 +82,16 @@ Afficher les rues ?
 Affiché dans les détails
 Agrandir
 Ajout
+Ajout en cours
 Ajoute les nouveautés sans effacer tes changements.
+Ajouter
+Ajouter %lld résultats
 Ajouter au graphe
 Ajouter au rapport
 Ajouter des fichiers
 Ajouter l'entité
 Ajouter quand même
+Ajouter un en-tête
 Ajouter un lieu
 Ajouter un mot de passe…
 Ajouter un projet
@@ -95,6 +110,7 @@ Annuler
 Annuler cette modification
 Année
 Aperçu
+Aperçu de la demande
 Appareil
 Arbre en cercle
 Arrivée
@@ -112,14 +128,19 @@ Aucun lien en cours. Un lien laisse entrer une ou plusieurs personnes, avec le r
 Aucun lieu
 Aucun projet ouvert
 Aucun projet pour l'instant
+Aucun résultat
 Aucun successeur désigné.
+Aucune API connectée
+Aucune case pour l'instant.
 Aucune connexion pour l'instant. Le chemin apparaît à la première synchronisation avec un autre membre.
 Aucune date
+Aucune image dans la Médiathèque
 Aussi dans un autre projet
 Auteur
 Automatique
 Autre
 Autre champ…
+Autre détail
 Autres coffres
 Avant : %@ · %@, %@
 Avant de laisser entrer quelqu'un, comparez de vive voix ses 4 caractères. Il reçoit le projet à son prochain essai.
@@ -157,6 +178,7 @@ Cartes déplacées ou dessins modifiés
 Cartographie
 Ce code n'ouvre pas ce fichier.
 Ce coffre
+Ce coffre n'a pas de mot de passe : il ne peut pas garder une clé. Ajoute un mot de passe dans les réglages.
 Ce fichier est trop gros pour un aperçu.
 Ce lien a un mot de passe
 Ce lien n'est plus valable
@@ -168,7 +190,9 @@ Ce projet est une copie : ses changements peuvent rejoindre l'original.
 Ce pseudo ne change que dans ce projet. S'il est différent de celui de ton compte, ta photo n'y est pas partagée.
 Ce que la flèche veut dire
 Ce que tu as changé
+Ce que tu gardes de chaque résultat. Refais un essai pour voir les valeurs.
 Ce qui est arrivé n'est pas signé par Hush : rien n'a été installé.
+Ce qui part
 Ce qui s'est passé
 Ce site n'a pas répondu par Tor.
 Ce site refuse les visites par Tor.
@@ -176,12 +200,15 @@ Centrer sur le graphe
 Certificat SSL
 Cet élément n'existe plus.
 Cette image ne peut pas être lue.
+Cette recherche n'existe plus.
 Cette version a été modifiée après avoir été signée, ou la signature n'est pas celle de son auteur.
 Change ce que tu veux, puis enregistre.
 Changements
 Changer
+Changer d'endroit refait un essai.
 Changer de pseudo garde la même clé : les 4 caractères ne changent pas et tes anciennes versions restent à toi.
 Changer la photo
+Changer la photo de profil
 Changer le mot de passe…
 Changer le pseudo
 Chaque décision est signée et part avec le projet : tous les membres rejouent les mêmes règles et arrivent aux mêmes rôles. Une décision prise sans en avoir le droit est refusée partout.
@@ -196,14 +223,17 @@ Choisir
 Choisir le fichier clé…
 Choisir un fichier
 Choisir un fichier…
+Choisir une image…
 Choisir une photo
 Choisis ce que tu sais. Ce qui reste vide est ignoré.
+Choisis ce qui sert de titre à la carte.
 Choisis des fichiers ou des dossiers, ou glisse-les sur la page
 Choisis la carte à dater
 Choisis la carte à placer
 Choisis un projet
 Choisis une carte, puis écris sa date
 Choisis une carte, puis écris sa ville
+Choisis une image sur ton ordinateur. Elle sera aussi rangée dans la Médiathèque.
 Choisis une sauvegarde ou un partage (fichier .hush).
 Chronologie
 Cible
@@ -211,7 +241,9 @@ Clic : sélectionner la flèche · double-clic : la modifier
 Clique pour modifier
 Clique pour voir
 Clique sur la carte à relier à « %@ »
+Clé
 Clé PGP
+Clé refusée
 Code
 Code du partage
 Code postal
@@ -223,6 +255,7 @@ Coller le style
 Commune
 Compagnie
 Comparaison…
+Compléter la carte
 Compléter par Tor
 Compressé et versionné, mais lisible par quiconque a le fichier.
 Compte privé
@@ -236,6 +269,9 @@ Conflits
 Conflits à trancher : %lld
 Conflits à trancher ensuite : %lld
 Conjoint
+Connecter une API
+Connecter une autre API
+Connexion
 Connexion au réseau Tor…
 Connexion impossible : Tor ne répond pas. Nouvel essai dans une minute.
 Connexion par Tor…
@@ -243,6 +279,7 @@ Connexion par Tor… (jusqu'à une minute)
 Contact
 Contact pour les abus
 Contenu copié
+Contenu envoyé
 Continent
 Continuer
 Coordonnées
@@ -272,9 +309,16 @@ Créer le coffre
 Créer le lien
 Créer mon coffre
 Créer mon compte
+Créer une autre carte
 Créer une autre copie
+Créer une recherche
+D'abord le service et ta clé. Ensuite, tes recherches.
 D'un lieu à un autre : avion, train, voiture…
 DNS inverse
+Dans la Médiathèque
+Dans le lien
+Dans tous les cas, Hush te demande avant d'ajouter quoi que ce soit.
+Dans un en-tête
 Dans « %@ »
 Date
 Date d'expiration
@@ -282,7 +326,11 @@ Date de création
 Date de décès
 Date de naissance
 Demande aux registres publics à qui est cette plage d'adresses. L'adresse elle-même n'est jamais contactée.
+Demande envoyée par Tor à %@
+Demande envoyée à %@
+Demande refusée
 Depuis cette version :
+Depuis la carte « %@ »
 Dernière apparition
 Dernière connexion
 Dernière nouvelle du propriétaire : %@
@@ -294,8 +342,11 @@ Dessiner
 Deux admins pour exclure
 Devise
 Diplôme
+Directe
 Dirigeant
 Donne le fichier et le code par deux chemins différents. Hush ne garde pas ce code : une fois cette fenêtre fermée, tu ne le reverras plus.
+Donne un nom à ce service.
+Donne un nom à cette recherche.
 Données exposées
 Dossier
 Double-clique n'importe où pour ajouter une carte, ou glisse des fichiers ici.
@@ -303,8 +354,11 @@ Durée
 Débloquer
 Décision %@, signée par %@
 Décisions
+Déconnecter
 Déjà dans ce projet
+Déjà dans ce projet : carte « %@ »
 Déjà dans ton coffre : il reçoit ce qui lui manque.
+Déjà enregistrée
 Déjà à jour : rien de nouveau
 Délivrable
 Délivré le
@@ -322,20 +376,24 @@ E-mail
 E-mail secondaire
 Effacer
 Effectif
+Elle reste chiffrée sur ton ordinateur, jamais dans le projet.
 Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.
 Ellipse
 Employeur
 Empreinte (hash)
+En ajoutant, Hush télécharge aussi les images cochées depuis %@.
 En cours à ce moment-là
 En ligne
 En ligne, en attente des autres membres.
 En pause : pas de Wi‑Fi
 En relief
+En-têtes en plus
 Encore une fois
 Enfants
 Enregistrements MX
 Enregistrement…
 Enregistrer
+Enregistrer la recherche
 Enregistrée le
 Entité
 Entre les membres de tes projets, de Mac à Mac et sans serveur.
@@ -349,12 +407,18 @@ Envoyer
 Envoyé à tous les membres.
 Envoyé. Les membres absents l'auront à leur prochaine connexion.
 Espace pour un aperçu
+Essai en cours
 Exclu
 Exclure
 Exclure %@ ?
 Exclure %@…
+Exploration
+Explorer cette carte
 Exporter…
 FAI
+Faire un essai
+Fais d'abord un essai : Hush lit la réponse pour toi.
+Façon de demander
 Fermer
 Fermer (Espace ou Échap)
 Fermer (Échap)
@@ -381,6 +445,8 @@ Fusionner…
 Fusionnée avec ta version
 Fusionnée avec ta version : %@
 Fusion…
+GET, tout est dans le lien
+Garder %@ comme
 Garder la barre dépliée
 Garder la mienne
 Garder ma copie
@@ -408,17 +474,23 @@ Hush %@ est disponible.
 Hush %@ est prêt : il s'installe quand tu quittes.
 Hush %@ est prêt.
 Hush demande à GitHub s'il existe une nouvelle version : GitHub voit ton adresse IP, rien de tes projets.
+Hush ne cherche rien tout seul. Connecte un service que tu utilises, puis crée tes propres recherches.
 Hush suit la langue du Mac, sauf si tu en choisis une ici.
 Hush télécharge la nouvelle version et l'installe quand tu le quittes. Sinon, il te prévient seulement.
 Hébergeur
+Icône
+Icône %lld
 Identifiant
 Identité
 Il disparaît de ce coffre. Les autres membres gardent leur copie.
 Il faut l'accord d'un second admin ou du propriétaire.
 Il n'existe aucun moyen de récupérer un mot de passe oublié. Garde aussi une sauvegarde de tes projets.
 Il n'y a plus de conflit dans ce projet.
+Il passe par Tor, et ta clé ne part pas vers ce site.
 Il passera à %@ le %@ si tu ne dis rien d'ici là.
+Il te reconnaît par ta clé.
 Image
+Image, la carte garde sa photo actuelle
 Inscrit sur
 Inverser
 Inverser le départ et l'arrivée
@@ -434,18 +506,29 @@ Jeux vidéo
 Journal
 Kilométrage
 L'adresse d'un portefeuille
+L'adresse doit commencer par https://
 L'app
 L'autre coffre n'a rien envoyé.
+L'essai envoie une vraie demande à %@. Il compte dans ta limite.
+L'ordre ici est celui de la page Exploration.
 L'original a déjà tout ce que contient ta copie.
+La connexion est directe, et ta clé ne part pas vers ce site.
 La corbeille est vide
 La langue, l'affichage et les mises à jour de Hush.
 La mise à jour n'a pas pu être enregistrée sur ce disque.
 La personne verra tout ce que ces projets contiennent, même les anciennes versions, la corbeille et les pseudos des membres.
+La recherche n'a pas marché
+La réponse est trop grosse.
+La réponse n'est pas en JSON : Hush ne sait pas la lire.
+La suite du lien commence par /
+La suite du lien commence par / et contient au moins une case, par exemple {domaine}.
 La synchronisation par Tor sera activée : le lien ne marche que pendant que Hush est ouvert.
 La synchronisation par Tor sera activée pour ce coffre.
 Laisser entrer
+Lancer la recherche
 Langue
 Langue du système
+Latitude
 Le Markdown mis en forme, ou son texte brut
 Le VIN : 17 caractères
 Le chemin par Tor
@@ -459,6 +542,16 @@ Le point est au centre de la ville. Hush cherche la rue quand les rues sont affi
 Le projet dans un fichier, avec ta place dedans.
 Le projet disparaît de ce coffre. Les autres membres gardent leur copie, et tu ne recevras plus ses mises à jour. Son contenu reste dans le fichier jusqu'au prochain ménage.
 Le projet redevient comme le %@. Rien n'est effacé : c'est une nouvelle version, et tu peux revenir en arrière.
+Le service a refusé la demande. Il n'accepte peut-être pas Tor, ou pas ta clé.
+Le service a répondu par une erreur.
+Le service a répondu, mais il ne connaît pas cette valeur.
+Le service a répondu, mais sans aucun résultat. Essaie avec une autre valeur.
+Le service ne connaît pas cette valeur, ou le lien n'est pas le bon.
+Le service ne répond pas.
+Le service ne voit pas ton adresse IP.
+Le service refuse ta clé. Vérifie la clé, et où elle va.
+Le service renvoie vers une autre adresse. Hush ne la suit pas, pour ne pas y envoyer ta clé.
+Le service voit ton adresse IP.
 Le tableau est vide
 Le temps d'un aller-retour à travers trois relais Tor
 Lecteur
@@ -468,6 +561,7 @@ Les autres ont tout ce que tu as validé, ou l'auront dès qu'ils se connectent.
 Les cartes affichées vont à la corbeille et les dessins sont effacés. L'historique garde l'état d'avant.
 Les deux mots de passe sont différents.
 Les membres de tes projets la voient, et reçoivent la nouvelle quand tu la changes. Quelqu'un présent dans deux de tes projets peut te reconnaître.
+Les nouvelles cartes seront reliées à « %@ ».
 Les registres n'ont pas répondu par Tor.
 Lien
 Lien du profil
@@ -479,9 +573,11 @@ Liens, dessins ou placement
 Lieu
 Lieu de naissance
 Lieu inconnu : %@
+Limite atteinte
 Lire la vidéo
 Lit et reçoit les changements, n'écrit rien.
 Logiciel
+Longitude
 Ma copie
 Manuel
 Marque
@@ -490,7 +586,9 @@ Masquer la valeur
 Masquer son historique
 Membres
 Mes projets
+Mes recherches
 Messageries
+Mets entre accolades ce que tu veux remplir à chaque fois : {domaine}, {nom}, {ville}… Hush crée une case pour chacun.
 Mettre en avant
 Mettre en favori
 Mettre en spoiler
@@ -507,7 +605,10 @@ Mises à jour
 Modification
 Modifications : %lld
 Modifier
+Modifier %@
 Modifier la carte
+Modifier la recherche
+Modifier le service
 Modifier le texte
 Modifié %@
 Modifié le
@@ -517,6 +618,8 @@ Moi
 Moins
 Mon compte
 Montant
+Monter
+Montrer
 Montrer dans le Finder
 Montrer les cachées · %lld
 Mot de passe
@@ -525,13 +628,16 @@ Mot de passe de la sauvegarde
 Mot de passe du lien
 Mot de passe ou code
 Mot de passe oublié ? Code de secours
+Mot écrit sur le lien
 Motif
 Musique
 Médiathèque
 Métadonnées
 Nationalité
 Navigateur
+Ne pas garder
 Ne plus être successeur
+Ne rien ajouter
 Nom
 Nom DNS
 Nom affiché
@@ -540,13 +646,16 @@ Nom copié
 Nom d'hôte
 Nom de famille
 Nom de l'organisation
+Nom de la clé
 Nom de la fuite
+Nom de la recherche
 Nom de naissance
 Nom du Wi-Fi
 Nom du bateau
 Nom du champ
 Nom du coffre
 Nom du compte
+Nom du détail
 Nom du fichier
 Nom du lien (pour toi)
 Nom sur cette carte
@@ -564,6 +673,7 @@ Nouveau projet
 Nouveau projet, %lld éléments
 Nouvel événement
 Nouvelle entité
+Nouvelle recherche
 Numéro MMSI
 Numéro d'entreprise
 Numéro de TVA
@@ -600,6 +710,8 @@ Ouvrir un coffre…
 Ouvrir un fichier…
 Ouvrir « %@ » ?
 Ouvrir…
+Où sont les résultats
+POST, avec un contenu
 Page affichée en
 Page précédente
 Page suivante
@@ -617,6 +729,7 @@ Partage…
 Parti
 Pas d'aperçu pour ce type de fichier.
 Pas de Wi‑Fi. La synchronisation reprend dès qu'il revient.
+Pas de clé
 Passer %@
 Pays
 Pense-bête
@@ -628,6 +741,7 @@ Personne ne pourra plus entrer par ce lien. Ceux qui sont déjà entrés restent
 Personne. Si tu disparais, le projet reste sans propriétaire : désigne un successeur depuis le menu d'un membre.
 Personnes
 Photo de profil
+Photo de profil de la carte
 Pièce jointe
 Plage
 Plaque
@@ -657,6 +771,7 @@ Produit touché
 Projet d'avant les signatures : les rôles ne sont pas encore vérifiés. Ils le seront dès qu'un membre écrit avec cette version de Hush.
 Projets
 Projets.hush
+Proposer cette recherche sur les cartes de type
 Propriétaire
 Propriété
 Protection renforcée (1 Gio de mémoire, ouverture plus lente)
@@ -681,6 +796,7 @@ Ranger
 Rangées serrées
 Rapport
 Recharger
+Recherche en cours
 Rechercher
 Rechercher dans le projet
 Recherche…
@@ -695,6 +811,9 @@ Relier la pièce jointe
 Relier à
 Remarque
 Remet la carte dans le projet
+Remplie d'avance
+Remplis les valeurs pour l'essai.
+Remplis toutes les cases.
 Renommage
 Renommer
 Renommer le projet
@@ -724,8 +843,10 @@ Revenir à cette version ?
 Revient à la liste de tes projets. Rien n'est supprimé.
 Rien de nouveau chez les autres membres.
 Rien encore
+Rien n'a été ajouté.
 Rien n'a été retiré de ce projet.
 Rien n'est partagé avec les autres membres.
+Rien pour « %@ »
 Rien sur cette adresse sur cet appareil.
 Rien trouvé
 Rouge
@@ -763,6 +884,7 @@ Sauvegarder
 Sauvegarder…
 Sauvegarde…
 Secteur d'activité
+Selon le titre
 Sera reliée à la carte d'origine · Entrée pour ajouter
 Serveur web
 Serveurs DNS
@@ -770,6 +892,7 @@ Seul le propriétaire change cette règle
 Seule la première case est obligatoire. Tu pourras tout changer ensuite.
 Seulement les 6 à 8 premiers chiffres
 Seuls les admins peuvent inviter dans ce projet.
+Si la carte existe déjà, proposer d'abord de
 Si le propriétaire ne donne pas de nouvelles dans les 7 jours, le projet sera à toi. S'il répond, rien ne change.
 Si tu l'oublies, la sauvegarde est perdue. Et qui a le fichier avec son mot de passe peut prendre ta place : garde-les pour toi.
 Signature vérifiée : cette version n'a pas changé depuis que son auteur l'a écrite.
@@ -780,6 +903,7 @@ Siège
 Solde
 Son auteur n'avait pas le droit de la prendre
 Son fichier, sa protection et sa synchronisation.
+Son nom à l'écran
 Son nom, son partage et sa suppression.
 Sortir du projet
 Source
@@ -789,6 +913,7 @@ Statut
 Style
 Style copié
 Successeur
+Suite
 Suppression
 Supprimer
 Supprimer le projet
@@ -809,8 +934,10 @@ Sécurité
 Sélectionner
 Sélectionner les résultats
 Séparés par des virgules
+Ta clé
 Ta clé dans le projet « %@ »
 Ta clé de compte. Dans chaque projet, tu en as une autre.
+Ta clé n'est envoyée qu'à cette adresse. Chaque recherche ajoute sa propre suite.
 Ta copie : tu en fais ce que tu veux, l'original ne change pas.
 Ta copie d'un projet reçu en fichier : elle est à toi, à part de l'original.
 Ta copie reste sur ce Mac, en lecture. Elle ne sera plus synchronisée.
@@ -824,12 +951,15 @@ Taille d'origine
 Taille du fichier
 Tape ou colle un e-mail, un téléphone, un nom…
 Technologies
+Terminé
 Tes brouillons
 Tes brouillons et ce que tu n'as pas encore envoyé partiront chez les autres membres.
+Tes cases
 Tes changements partent et arrivent tout seuls.
 Tes projets, rangés, reliés et gardés secrets.
 Texte
 Titre
+Titre de la carte
 Titre de la note
 Titre du premier projet
 Titre du projet
@@ -837,6 +967,7 @@ Titre, résumé ou étiquettes modifiés
 Titulaire
 Toi
 Tokyo
+Ton adresse IP
 Ton coffre est prêt.
 Ton compte reste sur ce Mac, à part de tes fichiers. Ni e-mail, ni mot de passe, ni serveur.
 Ton pseudo
@@ -846,6 +977,7 @@ Tor n'est pas connecté.
 Tor n'est pas prêt
 Tor ne répond pas
 Tor ne répond pas : %@
+Tor ne répond pas. Rien n'a été envoyé.
 Tous les projets du coffre dans un fichier, avec ta place dans chacun.
 Tout
 Tout arrive en une seule version, signée par toi. Les autres membres la reçoivent à la prochaine synchro. Le titre de l'original ne change pas.
@@ -859,6 +991,7 @@ Tout sélectionner
 Tout voir
 Tout voir (%lld)
 Tout, nomme les admins, transmet le projet.
+Toute la réponse
 Tracer un cadre
 Train
 Transactions
@@ -871,6 +1004,7 @@ Trop de mots de passe faux : le lien s'est bloqué. Débloque-le si c'était bie
 Trouver sur le graphe
 Trouvé le
 Trouvé sur cet appareil, sans rien demander à personne. La zone est estimée.
+Tu as atteint la limite de ce service. Hush ne réessaie pas tout seul.
 Tu en as déjà une copie.
 Tu en es membre : il s'ajoute à ton coffre.
 Tu es %@
@@ -884,6 +1018,7 @@ Type
 Type de carte
 Type de fichier
 Type de ligne
+Type des cartes créées
 Téléchargement de Hush %@ : %lld %%
 Téléphone
 Téléphone fixe
@@ -892,6 +1027,7 @@ Un IBAN ou un numéro de compte
 Un admin seul ne peut plus exclure un rédacteur : un second admin, ou le propriétaire, doit être d'accord.
 Un coffre que tu as déjà, un partage ou une sauvegarde.
 Un fichier chiffré sur ton Mac, qui garde tous tes projets.
+Un lieu va aussi dans la Cartographie, une date dans la Chronologie, une image dans la Médiathèque.
 Un mot de passe trouvé dans une fuite
 Un nom de domaine
 Un nom pour retrouver cet état, par exemple « rapport-client ».
@@ -917,10 +1053,12 @@ Une plaque d'immatriculation
 Une sauvegarde, mais tu as déjà une place ici : tu la gardes (%@).
 Une vulnérabilité, par son numéro CVE
 Valeur
+Valeurs pour l'essai
 Valide
 Valider
 Vendeur
 Verrouiller
+Vers
 Vers %@ · %@
 Version
 Version de %@
@@ -933,10 +1071,12 @@ Vidéo et streaming
 Ville
 Violet
 Visible par les membres
+Voici un résultat de l'essai. Dis à Hush quoi garder, et comme quoi.
 Voir de près
 Voir la carte
 Voir le chemin par Tor
 Voir le site ici, par Tor
+Voir les images
 Voir son historique
 Voir sur la carte
 Voir sur le graphe
@@ -946,6 +1086,7 @@ Voiture, moto, bateau ou avion
 Vous avez modifié la même chose tous les deux. Ta version reste en place tant que tu n'as pas choisi ; l'autre est gardée dans l'historique quoi qu'il arrive.
 Voyageur
 Vu de dessus
+Vérifie le nom et l'adresse du service : elle commence par https://.
 Vérifier
 XChaCha20-Poly1305 · Argon2id %lld Mio, %lld passes · fichier clé : %@
 a écrit
@@ -958,6 +1099,7 @@ après %lld jours sans nouvelles de toi
 attend un second admin
 attend une décision précédente
 aucun changement
+aucune
 autre
 bloqué après trop de mots de passe faux
 brouillon
@@ -967,6 +1109,7 @@ carte bancaire
 ce Mac
 ce coffre demande aussi : %@
 ce coffre est déjà chiffré
+ce coffre n'a pas de mot de passe : il ne peut pas garder une clé
 ce coffre n'est pas chiffré
 ce coffre ne fait pas partie du projet
 ce coffre ne fait plus partie de ce projet
@@ -993,10 +1136,12 @@ compte
 compte bancaire
 compte illisible
 connaît
+connexion directe
 coordonnées illisibles
 correct
 crypto
 crée le projet
+créer une autre carte
 date pas comprise
 des milliers d'années
 des millions d'années et plus
@@ -1043,6 +1188,7 @@ l'autre coffre n'a pas prouvé qui il est
 l'autre membre
 la clé du compte n'a pas pu être gardée sur cet appareil
 la clé physique
+la compléter
 la connexion a été coupée pendant l'envoi
 la synchronisation par Tor est désactivée
 la ville manque
@@ -1067,14 +1213,19 @@ mot de passe, fichier clé ou clé physique incorrect
 même personne que
 n'exige plus deux admins pour exclure
 naviguer · Entrée pour choisir
+ne rien faire
 nom d'hôte
 non
 non chiffré
 non signée
+non, la demande passe par Tor
 numéro de châssis
 on ne devient pas propriétaire par un lien
 organisation
 oui
+oui, cachée ici
+oui, connexion directe
+par Tor
 par « %@ » · %@
 pas d'identité
 pas de Wi‑Fi
@@ -1083,6 +1234,7 @@ passe à une clé propre à ce projet
 pays inconnu
 personne
 photo illisible
+photo trop grosse
 photo trop lourde
 pièce d'identité
 plus de place
@@ -1103,6 +1255,7 @@ rien à valider
 rue introuvable
 rue non placée
 réclame le projet
+réglages d'exploration illisibles
 résout vers
 résout vers, possède, a écrit…
 révoqué
@@ -1120,6 +1273,7 @@ toi
 trajet
 tranche d'abord les conflits
 transmet le projet à %@
+trouvé
 très faible
 très fort
 tu fais déjà partie de ce projet
@@ -1132,6 +1286,7 @@ un membre
 un membre (invitation)
 une sauvegarde a besoin d'un mot de passe
 utilise
+valeur
 version du format non prise en charge %@
 ville inconnue
 véhicule
@@ -1151,6 +1306,9 @@ véhicule
 Échange avec les autres membres…
 École
 Écrire un texte
+Écris au moins une case entre accolades, par exemple {domaine}.
+Écris la clé de ce service.
+Écris le nom que le service donne à la clé.
 Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.
 Écris une ville, un pays ou des coordonnées dans les détails d'une carte : elle se place ici toute seule.
 Écrit, fait des points de sauvegarde, tranche les conflits.

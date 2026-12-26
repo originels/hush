@@ -83,6 +83,8 @@ struct Item: Decodable, Identifiable, Hashable {
     let url: String?
     /// How many details come before the link. None: it is the last.
     let urlAt: Int?
+    /// The image shown in the place of its icon.
+    let photo: UUID?
     let entityType: String?
     let file: FileRef?
     let folder: UUID?

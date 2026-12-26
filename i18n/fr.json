@@ -106,5 +106,29 @@
   "%lld pays": {
     "one": "%lld pays",
     "other": "%lld pays"
+  },
+  "%lld cartes ajoutées": {
+    "one": "%lld carte ajoutée",
+    "other": "%lld cartes ajoutées"
+  },
+  "%lld cartes complétées": {
+    "one": "%lld carte complétée",
+    "other": "%lld cartes complétées"
+  },
+  "%lld images n'ont pas pu être téléchargées": {
+    "one": "%lld image n'a pas pu être téléchargée",
+    "other": "%lld images n'ont pas pu être téléchargées"
+  },
+  "%lld images sont sur %@. Hush ne les a pas encore demandées.": {
+    "one": "%lld image est sur %@. Hush ne l'a pas encore demandée.",
+    "other": "%lld images sont sur %@. Hush ne les a pas encore demandées."
+  },
+  "%lld résultats": {
+    "one": "%lld résultat",
+    "other": "%lld résultats"
+  },
+  "Ajouter %lld résultats": {
+    "one": "Ajouter %lld résultat",
+    "other": "Ajouter %lld résultats"
   }
 }

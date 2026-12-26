@@ -19,7 +19,8 @@ one graph, in an encrypted file that remembers every version. Share it by file o
 > **Before you rely on it.** Hush is young, and its cryptography has not been checked by an external audit.
 > Don't give it data whose leak could put someone in danger. To report a flaw, read [SECURITY.md](SECURITY.md).
 
-Hush does no research for you: it stores, links, keeps track and protects what you find.
+Hush stores, links, keeps track of and protects what you find. It never searches on its own: only if you connect an API and
+click.
 
 ## Install
 
@@ -73,7 +74,7 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
   and signed decisions.
 - **Ten languages** for the app. The `hush` command only speaks French for now.
 
-The app goes online for three things only: Tor, to sync with the members of a project, and [updates](#updates), both on
+Unless you click, the app goes online for three things only: Tor, to sync with the members of a project, and [updates](#updates), both on
 by default; and the streets of the map, which come from GitHub if you say yes. You can turn each of them off.
 
 Two more happen only when you click, and only through Tor:
@@ -82,6 +83,14 @@ Two more happen only when you click, and only through Tor:
   blocked, and nothing is kept once you close it. This is not Tor Browser: some sites break or refuse Tor, and a site
   may still tell that you use Hush. For high risks, use Tor Browser.
 - **Completing an IP address.** The public registers are asked who owns the range. The address itself is never contacted.
+
+And one last thing, only if you set it up:
+
+- **Exploration.** You connect an API you use, with your own key, and write your own searches: the link, the boxes to fill
+  in, what each part of the answer becomes. Before each search, Hush shows what leaves and to whom. Results only enter the
+  project if you pick them, and Hush tells you what is already there. The request goes through Tor, unless you choose a
+  direct connection for that service. Your key stays encrypted on your computer: the members of the project do not receive
+  it. Hush is not tied to any of these services: follow their rules and the law.
 
 Where an IP address is comes from a directory kept on your computer, without asking anyone. It is an estimate.
 

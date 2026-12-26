@@ -314,6 +314,7 @@ impl Asked {
             place: None,
             color: None,
             url_at: None,
+            photo: None,
             fields,
             created: Default::default(),
             added_by: String::new(),

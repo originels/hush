@@ -167,10 +167,10 @@ Tout le coffre est versionné à l'intérieur du fichier `.hush`, chiffré lui a
 
 ## 5. Ce que Hush n'est pas
 
-Hush **ne propose aucun outil de recherche** : pas de pivots, pas de sources, pas de requêtes vers
-Internet. Tu fais tes recherches avec tes outils ; Hush sert à **ranger, relier, suivre et protéger**
-ce que tu trouves. Il ne fait aucune requête réseau sur ce que tu cherches, sauf si tu cliques pour ouvrir un lien ou
-compléter une adresse IP, et alors seulement par Tor (§8). Sinon, il ne se connecte que pour savoir
+Hush **ne cherche rien tout seul** et ne fournit aucune source. Il sert à **ranger, relier, suivre et protéger**
+ce que tu trouves. Il ne fait aucune requête réseau sur ce que tu cherches, sauf si tu cliques : pour ouvrir un lien ou
+compléter une adresse IP, seulement par Tor (§8), ou pour lancer une recherche sur une API que tu as branchée toi-même,
+avec ta clé (Exploration, §18). Sinon, il ne se connecte que pour savoir
 s'il existe une nouvelle version de lui-même (§17), pour les rues de la carte du monde si tu les actives (§8), la
 synchronisation par Tor si tu l'actives (§4), et l'horodatage des preuves si tu le demandes (§10).
 
@@ -294,9 +294,22 @@ La chaîne de garde, utile si le projet finit chez un avocat ou la police.
 ## 17. Éthique et vie privée
 
 - Aucune télémétrie. Aucune requête réseau, sauf les rues de la carte du monde et la synchronisation Tor si tu les actives,
-  un lien ou une adresse IP que tu ouvres par Tor (§8),
+  un lien ou une adresse IP que tu ouvres par Tor (§8), une recherche que tu lances dans Exploration (§18),
   et les mises à jour : au démarrage puis quatre fois par jour, Hush demande à GitHub le numéro de la dernière
   version. La demande ne dit rien de toi ni de tes projets, mais GitHub voit ton adresse IP. Hush n'installe
   que ce qui est signé par sa clé, qui n'est pas sur GitHub. Dans Réglages › L'app, tu peux couper le
   téléchargement automatique : Hush te prévient alors seulement.
 - Rappel du cadre légal (RGPD) quand la cible est une personne physique.
+
+## 18. L'Exploration
+
+- **Connecter une API** avec son adresse et sa propre clé, dans un en-tête ou dans le lien, par Tor ou en direct.
+- **Écrire ses recherches** : le lien ou le contenu envoyé, avec des cases entre accolades (`{domaine}`), et ce que devient
+  chaque partie de la réponse (titre, détail, photo de profil, image, lien, position). Un essai lit la réponse et propose.
+- **Voir ce qui part** avant chaque recherche : vers qui, quelles valeurs, si la clé part, si ton adresse IP se voit.
+- **Choisir les résultats** avant de les ajouter. Hush dit lesquels sont déjà dans le projet, et propose de compléter la
+  carte ou d'en créer une autre. L'ajout entier s'annule d'un coup.
+- Un lieu va aussi dans la Cartographie, une date dans la Chronologie, une image dans la Médiathèque.
+- **Photo de profil** sur une carte : trouvée, prise dans la Médiathèque ou choisie sur l'ordinateur. L'icône du type reste.
+- Les réglages et les clés sont chiffrés avec la clé du coffre, dans un fichier de cet ordinateur : ni dans le projet, ni dans
+  l'historique, ni dans les exports, ni chez les membres. Un coffre sans mot de passe ne peut pas garder de clé.

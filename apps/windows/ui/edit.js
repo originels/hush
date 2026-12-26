@@ -615,6 +615,9 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
     if (Object.keys(p).length) change([{ op: "update", item: i.uuid, patch: p }]);
   }
 
+  // its picture is changed at once, not with « Enregistrer »
+  const pictured_ = el("section", ""), drawPhoto = () => { const now = i && byId(i.uuid); if (now) pictured_.replaceChildren(photoButton(now, drawPhoto)); };
+  drawPhoto();
   const close = closer(() => d.close()), older = action("", "", () => {
     const shown_ = f.querySelector(".past");
     if (shown_) shown_.remove(); else f.querySelector(".middle").append(cardPast(i));
@@ -625,6 +628,7 @@ function editCard(i, kind = i?.kind, at = null, from = null, asking = null, firs
   sayOlder(false);
   const f = el("form", "", el("header", "", el("div", "", el("h2", "", heading), el("p", "soft", i ? tr("Change ce que tu veux, puis enregistre.") : kind === "entity" ? tr("Seule la première case est obligatoire. Tu pourras tout changer ensuite.") : "")), close),
     el("div", "middle",
+      i && !i.file && kind !== "folder" ? pictured_ : "",
       kind === "link" ? part(tr("Adresse"), address, twinTitle) : "",
       part(titleName, title, kind === "link" ? "" : twinTitle),
       i?.file ? el("p", "soft code", `${i.file.name} · ${size(i.file.size)}`) : "",

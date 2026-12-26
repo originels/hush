@@ -1874,15 +1874,17 @@ struct GraphCard: View {
         let hidden = faces.values.filter { $0.hidden == true }.count
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Group {
-                    if item.isCustom {
-                        NodesIcon().stroke(tint, style: StrokeStyle(lineWidth: 1.1, lineCap: .round)).frame(width: 12, height: 12)
-                    } else {
-                        Glyph(item.symbol, size: 11, weight: .medium).foregroundColor(tint)
+                CardPhoto(item: item, size: 38) {
+                    Group {
+                        if item.isCustom {
+                            NodesIcon().stroke(tint, style: StrokeStyle(lineWidth: 1.1, lineCap: .round)).frame(width: 12, height: 12)
+                        } else {
+                            Glyph(item.symbol, size: 11, weight: .medium).foregroundColor(tint)
+                        }
                     }
-                }
                     .frame(width: 25, height: 25)
                     .background(Circle().fill(tint.opacity(0.15)))
+                }
                 VStack(alignment: .leading, spacing: 1.5) {
                     name(size: 11.5, weight: .bold)
                     Text(item.shownType)
@@ -2035,15 +2037,17 @@ struct GraphCard: View {
         let shape = RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [tint.opacity(0.26), tint.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Circle()
-                        .strokeBorder(tint.opacity(0.35), lineWidth: 0.75)
-                    Glyph(item.symbol, size: 14, weight: .semibold)
-                        .foregroundColor(tint)
+                CardPhoto(item: item, size: 36) {
+                    ZStack {
+                        Circle()
+                            .fill(LinearGradient(colors: [tint.opacity(0.26), tint.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        Circle()
+                            .strokeBorder(tint.opacity(0.35), lineWidth: 0.75)
+                        Glyph(item.symbol, size: 14, weight: .semibold)
+                            .foregroundColor(tint)
+                    }
+                    .frame(width: 36, height: 36)
                 }
-                .frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.typeLabel.uppercased())
                         .font(.system(size: 9, weight: .bold))

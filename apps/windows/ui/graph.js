@@ -327,6 +327,7 @@ function cardMenu(i, x, y) {
   const words = [["copy", tr("Copier le nom"), () => copy(i.title, tr("Nom copié"))], ...i.file ? [] : [["clipboard", tr("Copier le contenu"), () => copy(asText(i), tr("Contenu copié"))]]];
   const about = [typeName(i), i.title];
   if (!writable) return menu(x, y, [[...see, ...look2, ...words]], about);
+  if (!i.file && i.kind !== "folder") look2.unshift(["explore", tr("Explorer cette carte"), () => explore(u)], ["person.crop.circle", tr("Photo de profil"), () => choosePhoto(i)]);
   const style = el("button", "", icon("palette", 14), el("span", "", tr("Style")), icon("down", 10)), colors = swatches(i);
   colors.hidden = true;
   style.setAttribute("role", "menuitem");
@@ -574,6 +575,8 @@ function openDetails(u, writing = false) {
   };
   const facts = (i.fields ?? []).filter(f => f.value).map(f => [fieldName(f.name, i.fields), f.value, fieldIcon(f.name, f.value), webOf(f), f.name]);
   if (i.url) facts.splice(Math.min(i.url_at ?? facts.length, facts.length), 0, [tr("Lien"), i.url, "link", web(i.url, true), ""]);
+  const explored = !i.file && i.kind !== "folder";
+  if (explored && photoOf(i)) body.append(photoButton(i));
   for (const f of facts) line(...f);
   if (i.source) line(tr("Source"), i.source, "quote", web(i.source, false, true));
   if (i.file) line(tr("Fichier"), i.file.name, "doc");
@@ -591,6 +594,7 @@ function openDetails(u, writing = false) {
   notes.setAttribute("aria-label", tr("Notes"));
   tags.onkeydown = e => { if (e.key === "Enter") unsaidDetails(); };
   changed();
+  if (explored && writable) body.append(push("explore", tr("Explorer cette carte"), "", () => explore(u)));
   body.append(heading(tr("Étiquettes")), tags, heading(tr("Notes")), notes, save);
   const links = tree.links.filter(l => l.from === u || l.to === u);
   if (links.length) body.append(heading(tr("Liens")), ...links.map(l => {

@@ -325,7 +325,7 @@ function card(i) {
       return el("div", r.face.style === "large" ? "line large" : "line", r.face.key ? el("span", "star", "★") : icon(r.icon, 9), el("span", "label", r.label), v, r.url ? leads(r.url) : "");
     });
     e = el("button", "card entity",
-      el("span", "head", round(i, 12), el("span", "words", title, el("small", "", typeName(i))), ...extra.slice(0, 2)),
+      el("span", "head", faceOf(i, 12, 38), el("span", "words", title, el("small", "", typeName(i))), ...extra.slice(0, 2)),
       hasClock(i) ? clockFace(i) : "",
       el("div", "lines", ...lines, words ? el("div", "words-of", words) : ""),
       el("div", "foot", el("span", "", tr("Personnalisé")), edits[i.uuid] ? el("span", "", tr("Modifié · %lld", edits[i.uuid])) : "", unseen ? unveil(unseen) : "", el("span", "gap"), away ? el("span", "away", icon("eyeoff", 9), String(away)) : ""));
@@ -335,7 +335,7 @@ function card(i) {
     e = el("button", "card file", face, el("div", "under", el("span", "words", title, el("small", "", about)), ...extra));
     dress(i, face);
   } else {
-    e = el("button", "card plain", el("span", "head", round(i, 16), el("span", "words", el("span", "kind", typeName(i)), title), ...extra),
+    e = el("button", "card plain", el("span", "head", faceOf(i, 16, 36), el("span", "words", el("span", "kind", typeName(i)), title), ...extra),
       words ? el("div", "words-of", words) : "", i.url ? el("div", "where", icon("link", 10), el("span", "", short(i.url, ""))) : "");
   }
   Object.assign(e.style, { left: at.x + "px", top: at.y + "px", width: s.w + "px", height: s.h + "px" });

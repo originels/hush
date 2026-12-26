@@ -12,6 +12,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 hush-core.workspace = true
+hush-explore.workspace = true
 hush-ip.workspace = true
 hush-net.workspace = true
 hush-streets.workspace = true
@@ -22,4 +23,5 @@ uuid.workspace = true
 base64 = "0.22"
 
 [dev-dependencies]
+hush-explore = { workspace = true, features = ["fake"] }
 tempfile = "3"

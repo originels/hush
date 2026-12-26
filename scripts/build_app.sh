@@ -57,6 +57,11 @@ if grep -rqaF "$HOME/" "$APP"; then
   echo "error: the app contains the path of your home folder ($HOME)" >&2
   exit 1
 fi
+# made for the tests only: it would send every search to this Mac
+if grep -qaF "HUSH_FAKE_API" "$APP/Contents/MacOS/Hush"; then
+  echo "error: the app was built with the fake API of the tests" >&2
+  exit 1
+fi
 codesign --force --sign - "$APP" >/dev/null
 echo "✓ $APP"
 

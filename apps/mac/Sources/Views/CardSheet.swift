@@ -18,6 +18,8 @@ struct CardSheet: View {
     @State private var entityType: String
     @State private var drafts: [DetailDraft]
     @State private var showHistory = false
+    /// The window to choose its picture.
+    @State private var choosing = false
     /// What is typed is already on another card of this project.
     @State private var titleTaken = false
     @State private var detailTaken = false
@@ -108,6 +110,7 @@ struct CardSheet: View {
             ScrollViewReader { proxy in
                 UpTo(height: room) { ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
+                        if let item = pictured { photoButton(item) }
                         VStack(alignment: .leading, spacing: 0) {
                             mainField
                             SameCards(values: lookedTitle, except: editing?.uuid, here: $titleTaken, away: .top) { dismiss() }
@@ -178,6 +181,25 @@ struct CardSheet: View {
         .padding(.horizontal, 26)
         .padding(.top, 22)
         .padding(.bottom, 18)
+    }
+
+    /// The card as it is now: its picture is changed at once, not with « Enregistrer ». A file shows itself.
+    private var pictured: Item? { store.item(editing?.uuid).flatMap { $0.hasPicture ? nil : $0 } }
+
+    private func photoButton(_ item: Item) -> some View {
+        Button { choosing = true } label: {
+            CardPhoto(item: item, size: 92) {
+                Glyph(item.symbol, size: 22, weight: .medium).foregroundColor(item.tint)
+                    .frame(width: 60, height: 60)
+                    .background(Circle().fill(item.tint.opacity(0.15)))
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(tr("Changer la photo de profil"))
+        .accessibilityLabel(tr("Changer la photo de profil"))
+        .frame(maxWidth: .infinity)
+        .sheet(isPresented: $choosing) { PhotoPicker(item: item).environmentObject(store) }
     }
 
     private var line: some View {
@@ -567,6 +589,13 @@ struct CardSheet: View {
                 }
                 small("clock.arrow.circlepath", showHistory ? tr("Masquer son historique") : tr("Voir son historique"), showHistory ? HushTheme.accent : HushTheme.secondary) {
                     showHistory.toggle()
+                }
+                // from the window of the card only: another one could not open after it
+                if store.opened != nil, !item.hasPicture {
+                    small("location.magnifyingglass", tr("Explorer cette carte"), HushTheme.secondary) {
+                        store.exploreNext = item.uuid
+                        dismiss()
+                    }
                 }
             }
             Spacer()

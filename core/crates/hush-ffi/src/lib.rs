@@ -22,13 +22,14 @@ pub struct HushVault {
     net: Mutex<Option<Arc<hush_net::Net>>>,
     /// The way to look at sites through Tor, while one is.
     web: Mutex<Option<Arc<hush_net::Passage>>>,
+    explorer: hush_explore::Explorer,
 }
 
 impl HushVault {
     fn new(vault: Vault) -> *mut HushVault {
         // Tor is not started here: the app starts it ("tor_resume" or "set_sync") once it knows
         // the Mac is on Wi-Fi, and pauses it when the network goes away.
-        let hv = HushVault { vault: Arc::new(Mutex::new(vault)), net: Mutex::new(None), web: Mutex::new(None) };
+        let hv = HushVault { vault: Arc::new(Mutex::new(vault)), net: Mutex::new(None), web: Mutex::new(None), explorer: Default::default() };
         Box::into_raw(Box::new(hv))
     }
 
@@ -49,6 +50,12 @@ struct Fail {
 impl From<Error> for Fail {
     fn from(e: Error) -> Self {
         Fail { code: e.code().into(), message: e.to_string() }
+    }
+}
+
+impl From<hush_explore::Fault> for Fail {
+    fn from(f: hush_explore::Fault) -> Self {
+        Fail { code: f.code().into(), message: f.message() }
     }
 }
 
@@ -318,6 +325,7 @@ pub unsafe extern "C" fn hush_close(h: *mut HushVault) -> bool {
     let b = unsafe { Box::from_raw(h) };
     guard(false, move || {
         b.web.lock().unwrap().take();
+        b.explorer.close();
         b.net.lock().unwrap().take();
         b.lock()?.save()?;
         Ok(true)
@@ -383,6 +391,11 @@ fn network(hv: &HushVault, r: &Value) -> R<Option<Value>> {
             }
             let w = web.as_ref().unwrap();
             json!({ "port": w.port(), "password": w.password(), "tor": w.state() })
+        }
+        // the services someone connected, and what they answer: { ask } (see `hush_explore::Explorer::answer`). Waits on the network
+        "explore" => {
+            let net = hv.net.lock().unwrap().clone();
+            hv.explorer.answer(&hv.vault, net, &r["ask"])?
         }
         "web_close" => {
             hv.web.lock().unwrap().take();

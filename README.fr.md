@@ -20,7 +20,8 @@ sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. 
 > confie pas de données dont la fuite mettrait quelqu'un en danger. Pour signaler une faille, lis
 > [SECURITY.md](SECURITY.md).
 
-Hush ne fait aucune recherche à ta place : il range, relie, suit et protège ce que tu trouves.
+Hush range, relie, suit et protège ce que tu trouves. Il ne cherche rien tout seul : seulement si tu branches une API et que
+tu cliques.
 
 ## Installer
 
@@ -69,7 +70,7 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
   des rôles et des décisions signées.
 - **Dix langues** pour l'app. La commande `hush` est seulement en français pour l'instant.
 
-L'app ne va en ligne que pour trois choses : Tor, afin de synchroniser avec les membres d'un projet, et les mises à
+Sans que tu cliques, l'app ne va en ligne que pour trois choses : Tor, afin de synchroniser avec les membres d'un projet, et les mises à
 jour, activés au départ ; et les rues de la carte, qui viennent de GitHub si tu dis oui. Chacune se coupe.
 
 Deux autres ne se font que si tu cliques, et seulement par Tor :
@@ -78,6 +79,14 @@ Deux autres ne se font que si tu cliques, et seulement par Tor :
   les pisteurs sont bloqués, et rien n'est gardé une fois fermé. Ce n'est pas Tor Browser : certains sites marchent mal
   ou refusent Tor, et un site peut deviner que tu utilises Hush. Pour de gros risques, prends Tor Browser.
 - **Compléter une adresse IP.** Hush demande aux registres publics à qui est la plage. L'adresse n'est jamais contactée.
+
+Et une dernière, seulement si tu la mets en place :
+
+- **Exploration.** Tu connectes une API que tu utilises, avec ta propre clé, et tu écris tes recherches : le lien, les cases à
+  remplir, ce que devient chaque réponse. Avant chaque recherche, Hush montre ce qui part et vers qui. Les résultats
+  n'entrent dans le projet que si tu les choisis, et Hush dit ce qui y est déjà. La demande passe par Tor, sauf si tu
+  choisis une connexion directe pour ce service. Ta clé reste chiffrée sur ton ordinateur : les membres du projet ne la
+  reçoivent pas. Hush n'est lié à aucun de ces services : respecte leurs règles et la loi.
 
 Le lieu d'une adresse IP vient d'un annuaire gardé sur ton ordinateur, sans rien demander à personne. Il est estimé.
 

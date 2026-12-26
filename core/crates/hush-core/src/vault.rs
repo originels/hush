@@ -23,6 +23,7 @@ use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 mod atlas;
 mod account;
 mod backup;
+mod beside;
 mod card;
 mod copy;
 #[cfg(test)]
@@ -88,6 +89,8 @@ pub struct NewItem {
     pub date: Option<DateTime<Utc>>,
     pub place: Option<Place>,
     pub fields: Vec<Field>,
+    /// An image already in the project.
+    pub photo: Option<Uuid>,
 }
 
 impl NewItem {
@@ -105,6 +108,7 @@ impl NewItem {
             date: None,
             place: None,
             fields: vec![],
+            photo: None,
         }
     }
 
@@ -715,6 +719,7 @@ impl Vault {
             text: n.text,
             url: n.url,
             url_at: n.url_at,
+            photo: n.photo,
             entity_type: n.entity_type,
             file: None,
             folder: n.folder,
@@ -771,6 +776,7 @@ impl Vault {
             text: None,
             url: None,
             url_at: None,
+            photo: None,
             entity_type: None,
             file: Some(FileRef {
                 id: file_id,

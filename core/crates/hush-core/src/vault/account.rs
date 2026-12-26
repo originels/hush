@@ -232,7 +232,7 @@ impl Device {
     }
 
     /// None when there is no such file; a file that cannot be read is an error, never "no account".
-    fn read(&self, name: &str) -> Result<Option<Zeroizing<String>>> {
+    pub(super) fn read(&self, name: &str) -> Result<Option<Zeroizing<String>>> {
         match self {
             Device::Memory(m) => Ok(m.lock().unwrap().get(name).cloned().map(Zeroizing::new)),
             Device::Folder(d) => match std::fs::read_to_string(d.join(name)) {
@@ -244,7 +244,7 @@ impl Device {
         }
     }
 
-    fn write(&self, name: &str, text: &str) -> Result<()> {
+    pub(super) fn write(&self, name: &str, text: &str) -> Result<()> {
         match self {
             Device::Memory(m) => {
                 m.lock().unwrap().insert(name.into(), text.into());

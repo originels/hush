@@ -2495,6 +2495,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hush-explore"
+version = "0.3.2"
+dependencies = [
+ "base64 0.22.1",
+ "hush-core",
+ "hush-ip",
+ "hush-net",
+ "serde",
+ "serde_json",
+ "ureq",
+ "uuid",
+]
+
+[[package]]
 name = "hush-ip"
 version = "0.3.2"
 dependencies = [
@@ -2557,6 +2571,7 @@ name = "hush-view"
 version = "0.3.2"
 dependencies = [
  "hush-core",
+ "hush-explore",
  "hush-ip",
  "hush-net",
  "hush-streets",

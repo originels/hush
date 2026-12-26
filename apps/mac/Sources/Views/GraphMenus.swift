@@ -360,6 +360,8 @@ struct GraphDetails: View {
     @State private var notes: String
     /// The masked values that were clicked.
     @State private var bare: Set<String> = []
+    /// The window to choose its picture.
+    @State private var choosing = false
     @FocusState private var focus: Bool
     static let width: CGFloat = 300
 
@@ -410,12 +412,21 @@ struct GraphDetails: View {
             Rectangle().fill(Color.white.opacity(0.11)).frame(height: 1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
+                    if let i = store.item(item.uuid), store.photo(of: i) != nil {
+                        Button { choosing = true } label: { CardPhoto(item: i, size: 92) { EmptyView() }.contentShape(Circle()) }
+                            .buttonStyle(.plain).frame(maxWidth: .infinity).padding(.vertical, 3)
+                            .help(tr("Changer la photo de profil")).accessibilityLabel(tr("Changer la photo de profil"))
+                    }
                     ForEach(item.facts, id: \.name) { f in
                         let web = FieldCatalog.web(f), shown = FieldCatalog.shown(f.name, value: f.value, among: item.fields ?? [])
                         line(shown.label, f.value, shown.symbol, web, item.fields?.contains(f) == true ? f.name : "")
                     }
                     if let s = item.source, !s.isEmpty { line(tr("Source"), s, "quote.bubble") }
                     if let f = item.file { line(tr("Fichier"), f.name, "doc") }
+                    if !item.hasPicture {
+                        Button { store.exploring = Exploring(from: item.uuid) } label: { Label("Explorer cette carte", systemImage: "location.magnifyingglass") }
+                            .buttonStyle(HushButtonStyle())
+                    }
                     HushLabel("Étiquettes")
                     HushField(placeholder: "Séparés par des virgules", text: $tags).focused($focus).onSubmit(save)
                     HushLabel("Notes")
@@ -452,6 +463,7 @@ struct GraphDetails: View {
         .floatingPanel()
         .contentShape(Rectangle())
         .onTapGesture {}
+        .sheet(isPresented: $choosing) { if let i = store.item(item.uuid) { PhotoPicker(item: i).environmentObject(store) } }
     }
 
     private var all: [Sight] { sights.of(item, store.current?.tree.faces[item.uuid] ?? [:]) ?? [] }

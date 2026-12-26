@@ -83,3 +83,21 @@ ce coffre est déjà chiffré
 # only the Windows and Linux app shows these
 %lld lieux
 %lld pays
+Vérifie le nom et l'adresse du service : elle commence par https://.
+La suite du lien commence par / et contient au moins une case, par exemple {domaine}.
+Remplis toutes les cases.
+Écris la clé de ce service.
+Tor ne répond pas. Rien n'a été envoyé.
+Le service ne répond pas.
+Le service refuse ta clé. Vérifie la clé, et où elle va.
+Le service a refusé la demande. Il n'accepte peut-être pas Tor, ou pas ta clé.
+Tu as atteint la limite de ce service. Hush ne réessaie pas tout seul.
+Le service ne connaît pas cette valeur, ou le lien n'est pas le bon.
+Le service renvoie vers une autre adresse. Hush ne la suit pas, pour ne pas y envoyer ta clé.
+Le service a répondu par une erreur.
+La réponse n'est pas en JSON : Hush ne sait pas la lire.
+La réponse est trop grosse.
+Cette recherche n'existe plus.
+ce coffre n'a pas de mot de passe : il ne peut pas garder une clé
+réglages d'exploration illisibles
+photo trop grosse

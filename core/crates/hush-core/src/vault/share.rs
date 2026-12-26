@@ -889,8 +889,8 @@ fn merge_item(b: Option<&Item>, o: &Item, t: &Item) -> Result<(Item, Item, Vec<S
             (vo, vo)
         } else if vo == vb {
             (vt, vt)
-        } else if k == "url_at" {
-            // where the link sits is not worth a question
+        } else if k == "url_at" || k == "photo" {
+            // where the link sits, or which picture is shown, is not worth a question
             (vo, vo)
         } else if k == "text" {
             // both wrote in the note: if each only added at the end, keep both additions
