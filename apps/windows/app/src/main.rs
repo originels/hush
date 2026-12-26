@@ -375,6 +375,9 @@ fn main() {
             sync, join, unsaved, close, update::update_way, update::update_look, update::update_fetch, update::update_install, update::update_restart, frame::frame, frame::maximize_at
         ])
         .setup(|app| {
+            if let Ok(d) = app.path().resource_dir() {
+                hush_view::ip_file(d.join("hush.ip"));
+            }
             #[cfg(windows)]
             update::start(app.handle());
             Ok(frame::open(app)?)

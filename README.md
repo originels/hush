@@ -109,6 +109,8 @@ bash scripts/build_app.sh
 open apps/mac/build/Hush.app
 ```
 
+The first time, the script takes the directory of IP addresses (27 MB) from the releases of this project.
+
 There is also a command, for the terminal:
 
 ```bash

@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use copies::Copies;
 use hush_core::strength::{estimate, Strength};
 use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
+pub use ip::ip_file;
 pub use hush_core::{area, atlas, cities_in, sights, Card, Wanted, Device, Field, KdfParams, LinkOptions, Looked, Pick, Reading};
 pub use members::{Decision, Manual};
 pub use net::Tor;

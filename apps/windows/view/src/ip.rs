@@ -79,12 +79,19 @@ impl<In: Transport> Connector<In> for Through {
     }
 }
 
+/// The one that came with the app.
+static WITH_APP: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Where the app keeps the file it came with.
+pub fn ip_file(path: PathBuf) {
+    let _ = WITH_APP.set(path);
+}
+
 impl Session {
-    /// The file: beside the accounts of Hush, or beside the app. `HUSH_IP` chooses another.
+    /// The file: beside the accounts of Hush, or the one that came with the app. `HUSH_IP` chooses another.
     fn book(&self) -> Option<hush_ip::Book> {
         let mine = if let Device::Folder(d) = &self.device { d.parent().map(|p| p.join("hush.ip")) } else { None };
-        let app = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.join("hush.ip")));
-        let all: [Option<PathBuf>; 3] = [std::env::var_os("HUSH_IP").map(PathBuf::from), mine, app];
+        let all: [Option<PathBuf>; 3] = [std::env::var_os("HUSH_IP").map(PathBuf::from), mine, WITH_APP.get().cloned()];
         all.into_iter().flatten().find_map(|p| hush_ip::Book::open(&p).ok())
     }
 

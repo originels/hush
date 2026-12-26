@@ -48,6 +48,9 @@ cp "$MAC/Resources/Info.plist" "$APP/Contents/Info.plist"
 [[ -f "$MAC/Resources/AppIcon.icns" ]] && cp "$MAC/Resources/AppIcon.icns" "$APP/Contents/Resources/"
 cp -R "$MAC/Resources/logos" "$APP/Contents/Resources/"
 cp "$ROOT/THIRD_PARTY_LICENSES.txt" "$ROOT/LICENSE" "$APP/Contents/Resources/"
+# where the IP addresses are
+python3 "$ROOT/scripts/ip.py"
+cp "$ROOT/data/hush.ip" "$APP/Contents/Resources/"
 # the translations (i18n/*.json) as .lproj folders
 python3 "$ROOT/scripts/i18n.py" build "$APP/Contents/Resources"
 if grep -rqaF "$HOME/" "$APP"; then

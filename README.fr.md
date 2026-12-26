@@ -105,6 +105,8 @@ bash scripts/build_app.sh
 open apps/mac/build/Hush.app
 ```
 
+La première fois, le script prend l'annuaire des adresses IP (27 Mo) dans les publications de ce projet.
+
 Il y a aussi une commande, pour le terminal :
 
 ```bash
