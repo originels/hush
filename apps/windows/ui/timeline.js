@@ -61,15 +61,17 @@ function understood(d) {
 }
 function drawDates() { if (page === "times") readDates(); }
 function openDated(i) { if (writable) editCard(i); else showSame({ project: current, item: i.uuid }); }
-/** Which part of the dates is on screen: under the drawing, then the list of what starts there. */
-const said = el("div", "range"), starts = el("div", "dates");
+/** What floats over the drawing: the ways to another time, and across from the bar, which part of the dates is on
+ *  screen, then the list of what starts there. A click on the first folds the second, or opens it again. */
+const over = el("div", "layer"), said = el("div", "moves"), spanLine = el("button", "range"), starts = el("div", "dates"), dateList = el("aside", "float datelist", spanLine, starts);
+let folded = false;
+spanLine.type = "button";
+spanLine.onclick = () => { folded = !folded; showSpan(); };
 function showDates() {
   if (page !== "times") return;
   const box = $("times"), top = starts.scrollTop, held_ = box.contains(document.activeElement) && !chart.contains(document.activeElement) ? [...box.querySelectorAll("button:not(.event)")].indexOf(document.activeElement) : -1;
   const takes = DATED.find(([k]) => k === datesOf)[2], ready = dated.inv === current && dated.list;
   const all = (ready || []).filter(d => { const i = byId(d.item); return i && takes(i); }), seen = all.filter(d => d.year != null);
-  const years = seen.map(d => d.year), first = Math.min(...years), last = Math.max(...years, ...seen.map(d => d.to?.year ?? d.year));
-  const about = !years.length ? called : first === last ? `${tr("%lld dates", years.length)} · ${yearOf(first)}` : tr("%lld dates, de %@ à %@", years.length, yearOf(first), yearOf(last));
   const pills = el("div", "pills", ...DATED.map(([k, text]) => {
     const b = action(text, k === datesOf ? "pill on" : "pill", () => { if (k !== datesOf) span = null; datesOf = k; showDates(); });
     b.setAttribute("aria-pressed", k === datesOf);
@@ -82,7 +84,8 @@ function showDates() {
   plotted = seen;
   // another project, or other dates, are read from their whole; the same ones stay where they were
   if (ready && seen.length) { cancelAnimationFrame(sliding); span = within(span ?? room()); }
-  box.replaceChildren(hero(tr("Chronologie"), about, pills, writable ? add : ""), ...all.length ? [...seen.length ? [chart, said] : [], starts] : !ready ? [] : [datesOf === "all" ? nothing("calendar", tr("Aucune date"), tr("Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.")) : nothing("calendar", tr("Rien trouvé"))]);
+  over.replaceChildren(el("div", "float choice", pills, writable ? add : ""), ...all.length ? [seen.length ? said : "", dateList] : !ready ? [] : [datesOf === "all" ? nothing("calendar", tr("Aucune date"), tr("Écris une date dans les détails d'une carte, comme une naissance ou la création d'un compte : elle se range ici toute seule.")) : nothing("calendar", tr("Rien trouvé"))]);
+  box.replaceChildren(...seen.length ? [chart] : [], over);
   showSpan(all.filter(d => d.year == null));
   starts.scrollTop = top;
   if (held_ >= 0) box.querySelectorAll("button:not(.event)")[held_]?.focus({ preventScroll: true });
@@ -92,7 +95,6 @@ let unread = [], listed = "";
 /** The drawing, and what goes with the time it shows. */
 function showSpan(lost) {
   if (lost) { unread = lost; listed = ""; }
-  drawChart();
   const [a, b] = span ?? [0, 0], here = plotted.filter(d => until(d) >= a && startOf(d) <= b), during = here.filter(d => startOf(d) < a), begun = here.filter(d => startOf(d) >= a);
   if (plotted.length) {
     const w = b - a, day = { day: "numeric", month: "long", year: "numeric" }, how = w > 3 * YEAR ? { year: "numeric" } : w > 50 * DAY ? { month: "long", year: "numeric" } : w > 2 * DAY ? day
@@ -102,25 +104,36 @@ function showSpan(lost) {
     const less = tool("minus", tr("Réduire"), () => widen(3, 0.5, true)), more = tool("plus", tr("Agrandir"), () => widen(1 / 3, 0.5, true)), whole = el("button", "tool", tr("Tout voir"));
     whole.type = "button";
     whole.onclick = () => slide(room());
-    said.replaceChildren(el("span", "", [tr("À l'écran : %lld sur %lld", here.length, plotted.length), `${inUTC(a, how)} ${rtl ? "←" : "→"} ${inUTC(b, how)}`, w < 4 * DAY ? tr("heures en UTC") : ""].filter(Boolean).join(" · ")), el("span", "gap"),
-      before.length ? go(`${rtl ? "→" : "←"} ${tr("%lld avant", before.length)}`, () => slide([fitting(before)[0], b])) : "", after.length ? go(`${tr("%lld après", after.length)} ${rtl ? "←" : "→"}`, () => slide([a, fitting(after)[1]])) : "", el("div", "zooms", less, more, whole));
+    spanLine.replaceChildren(el("span", "words", el("strong", "", tr("À l'écran : %lld sur %lld", here.length, plotted.length)), el("small", "", [`${inUTC(a, how)} ${rtl ? "←" : "→"} ${inUTC(b, how)}`, w < 4 * DAY ? tr("heures en UTC") : ""].filter(Boolean).join(" · "))), icon(folded ? "up" : "down", 13));
+    spanLine.setAttribute("aria-expanded", !folded);
+    said.replaceChildren(el("div", "", before.length ? go(`${rtl ? "→" : "←"} ${tr("%lld avant", before.length)}`, () => slide([fitting(before)[0], b])) : "", after.length ? go(`${tr("%lld après", after.length)} ${rtl ? "←" : "→"}`, () => slide([a, fitting(after)[1]])) : ""), el("div", "float bar", less, more, whole));
     if (focus >= 0) said.querySelectorAll("button")[focus]?.focus({ preventScroll: true });
   }
   // the list is made again only when it changes
   const now = JSON.stringify([during.map(keyOf), begun.map(keyOf), [...markedDates]]);
-  if (now === listed) return;
+  if (now !== listed) listDates(during, begun);
   listed = now;
+  spanLine.hidden = !plotted.length;
+  starts.hidden = folded && !spanLine.hidden || !starts.childNodes.length;
+  // over what the list takes now
+  drawChart();
+  if (detailed) seatDetails();
+}
+function listDates(during, begun) {
   const rows = begun.map((d, n) => {
     const i = byId(d.item), name = el("strong", "", i.title), when = el("span", "when", n && begun[n - 1].year === d.year ? "" : el("b", "", yearOf(d.year)), el("small", "", inYear(d)), d.hour == null ? "" : el("small", "", atHour(d)));
     const line = [typeName(i), dateLabel(d, i), saysMore(d) ? tr("écrit « %@ »", asSaid(d)) : !d.month ? tr("année seulement") : "", d.hour != null && d.zone == null ? tr("fuseau inconnu") : ""].filter(Boolean).join(" · ");
     const b = el("button", markedDates.has(keyOf(d)) ? "moment on" : "moment", when, el("i", d.about ? "about" : d.period ? "period" : ""), el("span", "what", el("span", "square", icon(symbol(i), 14)), el("span", "words", name, el("small", "", line))));
     name.dir = "auto";
     b.style.setProperty("--tint", tint(i));
-    b.onclick = () => openDated(i);
+    b.onclick = e => pickDates([d], e);
+    b.oncontextmenu = e => dateMenu([d], e);
     return b;
   });
   const going = during.length ? el("div", "during", el("small", "", tr("En cours à ce moment-là")), ...during.map(d => {
-    const b = action(byId(d.item).title, markedDates.has(keyOf(d)) ? "pill on" : "pill", () => pickDates([d]));
+    const b = action(byId(d.item).title, markedDates.has(keyOf(d)) ? "pill on" : "pill");
+    b.onclick = e => pickDates([d], e);
+    b.oncontextmenu = e => dateMenu([d], e);
     b.dir = "auto";
     b.title = asSaid(d);
     return b;
@@ -130,6 +143,8 @@ function showSpan(lost) {
     value.dir = "auto";
     return el("div", "", el("span", "words", value, el("small", "", [i.title, dateLabel(d, i)].filter(Boolean).join(" · "))), writable ? action(tr("Corriger"), "", () => openDated(i)) : "");
   })) : "";
+  const at = [...starts.querySelectorAll("button")].indexOf(document.activeElement);
   starts.replaceChildren(...[going, rows.length ? el("div", "moments", ...rows) : "", misread].filter(Boolean));
+  if (at >= 0) starts.querySelectorAll("button")[at]?.focus({ preventScroll: true });
 }
 $("times").tabIndex = -1;

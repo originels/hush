@@ -17,7 +17,8 @@ function turn(p) {
   closeValue();
   doneWriting();
   closePicker();
-  if (p !== "graph") { closeFind(); closeDetails(); }
+  closeDetails();
+  if (p !== "graph") closeFind();
   $("files").hidden = p !== "files";
   $("times").hidden = p !== "times";
   $("places").hidden = p !== "places";
@@ -51,9 +52,13 @@ const lockLine = v => el("span", "locked", icon(v?.encrypted ? "lock" : "unlock"
 function drawSide() {
   if (!current) return;
   const { l, r } = lanes(), page_ = $("project");
+  const moved = page_.style.getPropertyValue("--l") !== l + "px" || page_.style.getPropertyValue("--r") !== r + "px";
   page_.style.setProperty("--l", l + "px");
   page_.style.setProperty("--r", r + "px");
-  side.dataset.side = sideNow();
+  side.dataset.side = $("times").dataset.side = sideNow();
+  // time goes on behind the bar
+  if (moved && page === "times") drawChart();
+  if (detailed) seatDetails();
   side.classList.toggle("open", memory.get("sidebarPinned", false) || !!panel || side.matches(".hover"));
   /** `count`: a number, or a few words. `alert`: something there waits for an answer. */
   const row = (symbol, text, act, on, count, alert) => {

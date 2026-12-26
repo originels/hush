@@ -87,10 +87,6 @@
     "one": "%lld date",
     "other": "%lld dates"
   },
-  "%lld dates, de %@ à %@": {
-    "one": "%lld date, de %@ à %@",
-    "other": "%lld dates, de %@ à %@"
-  },
   "%lld dates n'ont pas été comprises": {
     "one": "%lld date n'a pas été comprise",
     "other": "%lld dates n'ont pas été comprises"

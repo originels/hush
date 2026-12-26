@@ -136,6 +136,16 @@ struct TimelinePage: View {
     @State private var newEvent = false
     /// The dates there were when one began to be added.
     @State private var before: Set<String>?
+    @StateObject private var desk = CardDesk()
+    private let place = SidebarPlace()
+    @State private var folded = false
+    /// Where the list is in the window, and the height of what is in it.
+    @State private var listFrame = CGRect.zero
+    @State private var inList = CGFloat.infinity
+
+    /// Of the page, which what floats keeps.
+    private static let margin: CGFloat = 20
+    private var onLeading: Bool { place.side.edge == .leading }
 
     private struct Line: Identifiable {
         let dated: Dated
@@ -149,18 +159,8 @@ struct TimelinePage: View {
         let shown = (dates ?? []).compactMap { d in store.item(d.item).map { (d, $0) } }.filter { filter.takes($0.1) }
         let known = shown.filter { $0.0.year != nil }, unread = shown.filter { $0.0.year == nil }
         let all = known.map { Dated(date: $0.0, item: $0.1) }, room = TimeSpan.room(known.map(\.0)), span = (span ?? room).within(room)
-        PageFrame(title: tr("Chronologie"), subtitle: about(known.map(\.0))) {
-            HStack(spacing: 6) {
-                ForEach(DateFilter.allCases, id: \.self) { f in FilterPill(title: f.title, on: f == filter) {
-                    guard f != filter else { return }
-                    filter = f
-                    // other dates: they are all shown first
-                    sliding?.cancel()
-                    self.span = nil
-                } }
-                add.padding(.leading, 6)
-            }
-        } content: {
+        ZStack {
+            Color.black
             if dates == nil {
                 Color.clear
             } else if shown.isEmpty {
@@ -173,18 +173,48 @@ struct TimelinePage: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(place.side.edge, place.lane)
             } else {
                 GeometryReader { g in
-                    VStack(alignment: .leading, spacing: 0) {
+                    ZStack {
                         if !all.isEmpty {
-                            TimelineChart(dates: all, span: span, chosen: chosen, most: g.size.height * 0.5, look: look, slide: slide) { pick($0, in: span, room) }
-                            range(all, span, room)
+                            TimelineChart(dates: all, span: span, chosen: chosen, lane: (place.left, place.right), list: listFrame, over: desk.menu == nil ? desk.frame : .infinite, look: look, slide: slide,
+                                          pick: { pick($0, in: span, room) }, ask: ask)
+                            moves(all, span, room)
+                                .padding(Self.margin).padding(place.side.edge, place.lane)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: onLeading ? .bottomLeading : .bottomTrailing)
                         }
-                        list(all, unread, span)
+                        // across from the sidebar
+                        list(all, unread, span, most: g.size.height * 0.38 - 52)
+                            .padding(Self.margin)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: onLeading ? .bottomTrailing : .bottomLeading)
+                        // over the list
+                        CardDetails(desk: desk)
+                            .padding(.horizontal, Self.margin).padding(.top, 66).padding(.bottom, listFrame.height + Self.margin + 10)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: onLeading ? .topTrailing : .topLeading)
                     }
                 }
             }
         }
+        // over the drawing, which takes the whole page
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 6) {
+                ForEach(DateFilter.allCases, id: \.self) { f in FilterPill(title: f.title, on: f == filter) {
+                    guard f != filter else { return }
+                    filter = f
+                    // other dates: they are all shown first
+                    sliding?.cancel()
+                    self.span = nil
+                } }
+                add.padding(.leading, 6)
+            }
+            .padding(6)
+            .floating(Capsule())
+            .padding(.top, 14)
+            .padding(.trailing, Self.margin)
+            .padding(place.side.edge, place.lane)
+        }
+        .modifier(CardMenus(desk: desk))
         .task(id: store.items) {
             let now = await store.timeline()
             guard !Task.isCancelled else { return }
@@ -225,65 +255,104 @@ struct TimelinePage: View {
         }
     }
 
-    /// Several dates: closer, until they come apart. One: it is shown in the list, then a second time it opens.
+    /// Several dates: closer, until they come apart. One: its card, as on the graph.
     private func pick(_ dates: [Dated], in span: TimeSpan, _ room: TimeSpan) {
         if dates.count > 1 {
             let to = TimeSpan.around(dates.map(\.date), in: room)
             if to.width < span.width * 0.98 { return slide(to) }
-        } else if chosen.contains(dates[0].id) {
-            return store.openItem(dates[0].item.uuid)
+            folded = false
+        } else {
+            desk.click(dates[0].item.uuid, store)
         }
         chosen = Set(dates.map(\.id))
     }
 
-    /// Which part of the dates is on screen, and the ways to another.
-    private func range(_ all: [Dated], _ span: TimeSpan, _ room: TimeSpan) -> some View {
+    /// The menu of a card. Several dates: they are shown in the list, where each has its own.
+    private func ask(_ dates: [Dated], at p: CGPoint) {
+        chosen = Set(dates.map(\.id))
+        if dates.count > 1 { folded = false } else { desk.ask(dates[0].item.uuid, at: p, store) }
+    }
+
+    /// The ways to another time.
+    private func moves(_ all: [Dated], _ span: TimeSpan, _ room: TimeSpan) -> some View {
         let before = all.map(\.date).filter { $0.until < span.a }, after = all.map(\.date).filter { $0.since > span.b }
-        let w = span.width, day = TimeSpan.day, how = w > 3 * TimeSpan.year ? "y" : w > 50 * day ? "MMMMy" : w > 2 * day ? "dMMMMy" : w >= 900 ? "dMMMMyHHmm" : "dMMMMyHHmmss"
         let (back, on) = appLayoutDirection == .rightToLeft ? ("→", "←") : ("←", "→")
-        let text = [tr("À l'écran : \(all.count - before.count - after.count) sur \(all.count)"), "\(TimeText.say(span.a, how)) \(on) \(TimeText.say(span.b, how))", w < 4 * day ? tr("heures en UTC") : nil]
-        return HStack(spacing: 8) {
-            Text(verbatim: text.compactMap { $0 }.joined(separator: " · ")).font(.system(size: 12)).foregroundColor(HushTheme.secondary).monospacedDigit().lineLimit(1)
-            Spacer(minLength: 8)
-            if !before.isEmpty { FilterPill(title: "\(back) " + tr("\(before.count) avant"), on: false) { slide(TimeSpan(a: TimeSpan.around(before, in: room).a, b: span.b).within(room)) } }
-            if !after.isEmpty { FilterPill(title: tr("\(after.count) après") + " \(on)", on: false) { slide(TimeSpan(a: span.a, b: TimeSpan.around(after, in: room).b).within(room)) } }
+        return VStack(alignment: onLeading ? .leading : .trailing, spacing: 8) {
+            HStack(spacing: 6) {
+                if !before.isEmpty { FilterPill(title: "\(back) " + tr("\(before.count) avant"), on: false) { slide(TimeSpan(a: TimeSpan.around(before, in: room).a, b: span.b).within(room)) }.background(Capsule().fill(HushTheme.window)) }
+                if !after.isEmpty { FilterPill(title: tr("\(after.count) après") + " \(on)", on: false) { slide(TimeSpan(a: span.a, b: TimeSpan.around(after, in: room).b).within(room)) }.background(Capsule().fill(HushTheme.window)) }
+            }
             HStack(spacing: 0) {
                 zoom("minus", tr("Réduire")) { slide(span.widened(3, in: room)) }
                 zoom("plus", tr("Agrandir")) { slide(span.widened(1.0 / 3, in: room)) }
-                Button { slide(room) } label: { Text(verbatim: tr("Tout voir")).font(.system(size: 12)).fixedSize().padding(.horizontal, 10).frame(height: 26).contentShape(Rectangle()) }
+                Button { slide(room) } label: { Text(verbatim: tr("Tout voir")).font(.system(size: 12)).fixedSize().padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle()) }
             }
             .buttonStyle(.plain).foregroundColor(HushTheme.text)
-            .overlay(Capsule().strokeBorder(HushTheme.edge, lineWidth: 1).allowsHitTesting(false))
+            .padding(4)
+            .floating(Capsule())
         }
-        .padding(.horizontal, 4)
-        .frame(height: 44)
+    }
+
+    /// Which part of the dates is on screen. A click folds the list, or opens it again.
+    private func range(_ all: [Dated], here: Int, _ span: TimeSpan) -> some View {
+        let w = span.width, day = TimeSpan.day, how = w > 3 * TimeSpan.year ? "y" : w > 50 * day ? "MMMMy" : w > 2 * day ? "dMMMMy" : w >= 900 ? "dMMMMyHHmm" : "dMMMMyHHmmss"
+        let on = appLayoutDirection == .rightToLeft ? "←" : "→"
+        let text = ["\(TimeText.say(span.a, how)) \(on) \(TimeText.say(span.b, how))", w < 4 * day ? tr("heures en UTC") : nil]
+        return Button { folded.toggle() } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: tr("À l'écran : \(here) sur \(all.count)")).font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
+                    Text(verbatim: text.compactMap { $0 }.joined(separator: " · ")).font(.system(size: 11.5)).foregroundColor(HushTheme.secondary)
+                }
+                .monospacedDigit().lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: folded ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundColor(HushTheme.secondary)
+            }
+            .padding(.horizontal, 16).frame(height: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func zoom(_ symbol: String, _ name: String, act: @escaping () -> Void) -> some View {
-        Button(action: act) { Image(systemName: symbol).font(.system(size: 11, weight: .medium)).frame(width: 32, height: 26).contentShape(Rectangle()) }
+        Button(action: act) { Image(systemName: symbol).font(.system(size: 11, weight: .medium)).frame(width: 32, height: 28).contentShape(Rectangle()) }
             .help(Text(verbatim: name)).accessibilityLabel(Text(verbatim: name))
     }
 
     /// What starts in the time on screen, what had already started, then what was not understood.
-    private func list(_ all: [Dated], _ unread: [(CardDate, Item)], _ span: TimeSpan) -> some View {
+    private func list(_ all: [Dated], _ unread: [(CardDate, Item)], _ span: TimeSpan, most: CGFloat) -> some View {
         let here = all.filter { $0.date.until >= span.a && $0.date.since <= span.b }
         let during = here.filter { $0.date.since < span.a }, begun = here.filter { $0.date.since >= span.a }
         let lines = begun.enumerated().map { n, d in Line(dated: d, newYear: n == 0 || begun[n - 1].date.year != d.date.year, last: n == begun.count - 1) }
-        return ScrollViewReader { scroll in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if !during.isEmpty { going(during) }
-                    ForEach(lines) { l in
-                        TimelineRow(dated: l.dated, year: l.newYear, last: l.last, on: chosen.contains(l.id)) { store.openItem(l.dated.item.uuid) }
+        return VStack(spacing: 0) {
+            if !all.isEmpty { range(all, here: here.count, span) }
+            if !folded || all.isEmpty, !here.isEmpty || !unread.isEmpty {
+                if !all.isEmpty { Rectangle().fill(HushTheme.line).frame(height: 1) }
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            if !during.isEmpty { going(during) }
+                            ForEach(lines) { l in
+                                TimelineRow(dated: l.dated, year: l.newYear, last: l.last, on: chosen.contains(l.id)) { chosen = [l.id]; desk.click(l.dated.item.uuid, store) }
+                                    .overlay(RightClick { _, at in ask([l.dated], at: at) })
+                            }
+                            if !unread.isEmpty { misread(unread).padding(.top, here.isEmpty ? 0 : 10).padding(.bottom, 8) }
+                        }
+                        .padding(.horizontal, 14).padding(.top, 8)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inList = $0 }
                     }
-                    if !unread.isEmpty { misread(unread).padding(.top, here.isEmpty ? 0 : 18) }
+                    .onChange(of: chosen, initial: true) { _, c in
+                        if let l = lines.first(where: { c.contains($0.id) }) { withAnimation(still ? nil : HushMotion.slide) { scroll.scrollTo(l.id) } }
+                    }
                 }
-                .padding(.vertical, 6)
-            }
-            .onChange(of: chosen) { _, c in
-                if let l = lines.first(where: { c.contains($0.id) }) { withAnimation(still ? nil : HushMotion.slide) { scroll.scrollTo(l.id) } }
+                .frame(height: min(inList, max(120, most)))
             }
         }
+        .frame(width: 400)
+        .clipShape(RoundedRectangle(cornerRadius: HushTheme.corner, style: .continuous))
+        .floatingPanel()
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { listFrame = $0 }
+        .onDisappear { listFrame = .zero }
     }
 
     private func going(_ list: [Dated]) -> some View {
@@ -292,8 +361,10 @@ struct TimelinePage: View {
                 Text(verbatim: tr("En cours à ce moment-là")).font(.system(size: 12)).foregroundColor(HushTheme.secondary).padding(.trailing, 4)
                 ForEach(list) { d in
                     FilterPill(title: d.item.title.count > 30 ? d.item.title.prefix(29) + "…" : d.item.title, on: chosen.contains(d.id)) {
-                        if chosen.contains(d.id) { store.openItem(d.item.uuid) } else { chosen = [d.id] }
+                        chosen = [d.id]
+                        desk.click(d.item.uuid, store)
                     }
+                    .overlay(RightClick { _, at in ask([d], at: at) })
                     .help(Text(verbatim: d.date.asSaid))
                 }
             }
@@ -327,13 +398,6 @@ struct TimelinePage: View {
                     DispatchQueue.main.async { dating = i }
                 } close: { choosing = false }
             }
-    }
-
-    private func about(_ dates: [CardDate]) -> String {
-        let years = dates.compactMap(\.year)
-        guard let first = years.min(), let last = dates.compactMap({ $0.to?.year ?? $0.year }).max() else { return store.current?.tree.title ?? "" }
-        let (a, b) = (CardDate.written(first), CardDate.written(last))
-        return first == last ? tr("\(years.count) dates") + " · " + a : tr("\(years.count) dates, de \(a) à \(b)")
     }
 
     /// What was not understood is shown as it was written, never guessed.
@@ -413,12 +477,12 @@ private struct TimelineRow: View {
         Button(action: open) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
-                    if year, let y = date.year { Text(verbatim: CardDate.written(y)).font(.system(size: 16, weight: .semibold)).foregroundColor(HushTheme.text) }
+                    if year, let y = date.year { Text(verbatim: CardDate.written(y)).font(.system(size: 15, weight: .semibold)).foregroundColor(HushTheme.text) }
                     if let d = date.inYear { Text(verbatim: d).font(.system(size: 12)).foregroundColor(HushTheme.secondary).padding(.top, year ? 0 : 3) }
                     if let h = date.atHour { Text(verbatim: h).font(.system(size: 11.5)).monospacedDigit().foregroundColor(HushTheme.secondary) }
                 }
                 .lineLimit(1)
-                .frame(width: 118, alignment: .leading)
+                .frame(width: 96, alignment: .leading)
                 .padding(.top, 9)
                 dot
                     .padding(.top, date.period && !date.about ? 10 : 15)

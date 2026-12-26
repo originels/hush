@@ -196,7 +196,8 @@ struct TimeCard: Identifiable {
     }
 
     /// Where each card goes. `brief`: without what is written after the name.
-    @MainActor static func laidOut(_ all: [Dated], span: TimeSpan, width: Double, brief: Bool) -> (cards: [TimeCard], lines: Int) {
+    /// `edges`: what the sidebar leaves of the width, where a card is kept whole.
+    @MainActor static func laidOut(_ all: [Dated], span: TimeSpan, width: Double, edges: ClosedRange<Double>, brief: Bool) -> (cards: [TimeCard], lines: Int) {
         func x(_ t: Double) -> Double { (t - span.a) / span.width * width }
         var found = all.filter { $0.date.until >= span.a && $0.date.since <= span.b }.map { d in
             let p = max(x(d.date.since), -1e5), q = min(x(d.date.until), 1e5)
@@ -222,8 +223,9 @@ struct TimeCard: Identifiable {
             c.labelWidth = Double(c.icons.count) * 21 + min(measure(c.name, bold: true), 180) + 20
             c.width = c.labelWidth + 8 + (c.about.isEmpty ? 0 : min(measure(c.about, bold: false), 280) + 22)
             // near the end, a card stands before its date
-            c.x = c.lasts ? max(c.p, 10) : c.p
-            if c.x + c.width > width - 6 { c.x = max(4, c.lasts ? width - 6 - c.width : c.p - c.width) }
+            let end = edges.upperBound - 6
+            c.x = c.lasts ? max(c.p, edges.lowerBound + 10) : c.p
+            if c.x + c.width > end { c.x = max(edges.lowerBound + 4, c.lasts ? end - c.width : c.p - c.width) }
             let from = min(c.x, c.lasts ? max(c.p, 0) : c.x) - 5, to = max(c.x + c.width, c.lasts ? min(c.q, width) : 0) + 5
             c.line = lines.firstIndex { $0.allSatisfy { to <= $0.0 || from >= $0.1 } } ?? lines.count
             if c.line == lines.count { lines.append([]) }
@@ -233,95 +235,75 @@ struct TimeCard: Identifiable {
         return (cards, max(1, lines.count))
     }
 
-    @MainActor static func laidOut(_ all: [Dated], span: TimeSpan, width: Double) -> (cards: [TimeCard], lines: Int) {
-        let full = laidOut(all, span: span, width: width, brief: false)
-        return full.lines > 6 ? laidOut(all, span: span, width: width, brief: true) : full
+    @MainActor static func laidOut(_ all: [Dated], span: TimeSpan, width: Double, edges: ClosedRange<Double>) -> (cards: [TimeCard], lines: Int) {
+        let full = laidOut(all, span: span, width: width, edges: edges, brief: false)
+        return full.lines > 6 ? laidOut(all, span: span, width: width, edges: edges, brief: true) : full
     }
 }
 
-/// The dates laid out over time, above their list. A card stands at its date; the line under it says how long it
+/// The dates laid out over time, on the whole page. A card stands at its date; the line under it says how long it
 /// lasts, whole or dashed when it is not exact.
 struct TimelineChart: View {
     let dates: [Dated]
     let span: TimeSpan
     let chosen: Set<String>
-    /// The most it can take of the page.
-    let most: Double
+    /// What the sidebar hides on each side: time goes on behind it.
+    let lane: (left: Double, right: Double)
+    /// Where the list is in the window: it scrolls by itself, and the last cards can be brought over it.
+    let list: CGRect
+    /// What else is over the drawing.
+    let over: CGRect
     let look: (TimeSpan) -> Void
     let slide: (TimeSpan) -> Void
     let pick: ([Dated]) -> Void
+    /// The other button of the mouse: where in the window.
+    let ask: ([Dated], CGPoint) -> Void
 
     @State private var width = 0.0
+    @State private var height = 0.0
     /// How far down the cards are, when there are too many lines.
     @State private var down = 0.0
     @State private var held: (span: TimeSpan, down: Double)?
     @State private var lit: Double?
-    @FocusState private var focused: Bool
 
-    private static let axis = 52.0
+    /// Under the filters of the page.
+    private static let top = 62.0, axis = 52.0
     private var rtl: Bool { appLayoutDirection == .rightToLeft }
     private var room: TimeSpan { TimeSpan.room(dates.map(\.date)) }
-
-    var body: some View {
-        let (cards, lines) = TimeCard.laidOut(dates, span: span, width: max(width, 1))
-        let marks = width > 0 ? TimeMark.all(span, width: width) : []
-        let whole = Double(lines) * TimeCard.lineHeight + 14, height = min(whole, max(170, most)), lowest = max(0, whole - height)
-        VStack(spacing: 0) {
-            plot(cards, marks, lowest: lowest).frame(height: height)
-            axis(marks).frame(height: Self.axis)
-        }
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .frame(maxWidth: .infinity)
-        // the places are worked out here, from right to left too
-        .environment(\.layoutDirection, .leftToRight)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(focused ? 0.3 : 0.15), lineWidth: 1).allowsHitTesting(false))
-        .onChange(of: lowest) { _, l in down = min(down, l) }
+    /// What is hidden before the time on screen, and after it.
+    private var hidden: (before: Double, after: Double) { rtl ? (lane.right, lane.left) : (lane.left, lane.right) }
+    /// The width the sidebar leaves: the time on screen takes it all.
+    private var clear: Double { max(1, width - lane.left - lane.right) }
+    /// The time of the whole width, behind the sidebar too.
+    private var wide: TimeSpan {
+        TimeSpan(a: span.a - hidden.before / clear * span.width, b: span.b + hidden.after / clear * span.width)
     }
 
-    /// Where a time is, from the left.
-    private func x(_ t: Double) -> Double { flip((t - span.a) / span.width * width) }
-    private func flip(_ x: Double) -> Double { rtl ? width - x : x }
-
-    private func plot(_ cards: [TimeCard], _ marks: [TimeMark], lowest: Double) -> some View {
-        ZStack(alignment: .topLeading) {
-            Canvas { g, size in
-                for m in marks { g.fill(Path(CGRect(x: x(m.t), y: 0, width: 1, height: size.height)), with: .color(.white.opacity(m.big ? 0.14 : 0.07))) }
-            }
-            .contentShape(Rectangle())
-            // between the cards only: a card opens with two clicks
-            .onTapGesture(count: 2, coordinateSpace: .local) { p in slide(span.widened(0.12, at: flip(p.x) / max(width, 1), in: room)) }
-            ZStack(alignment: .topLeading) {
-                Color.clear
-                ForEach(cards) { c in
-                    let y = 14 + Double(c.line) * TimeCard.lineHeight
-                    TimeCardView(card: c, on: c.dates.contains { chosen.contains($0.id) }, plot: width, flip: flip) { pick(c.dates) } light: { on in
-                        lit = on ? max(c.dates[0].date.since, span.a) : nil
-                    }
-                    .offset(y: y)
-                }
-            }
-            .offset(y: -down)
+    var body: some View {
+        let wide = wide, (cards, lines) = TimeCard.laidOut(dates, span: wide, width: max(width, 1), edges: hidden.before...(hidden.before + clear))
+        let marks = width > 0 ? TimeMark.all(wide, width: width) : []
+        let lowest = max(0, Double(lines) * TimeCard.lineHeight + 14 - max(TimeCard.lineHeight, height - Self.top - Self.axis - (list.isEmpty ? 0 : list.height + 20)))
+        VStack(spacing: 0) {
+            axis(marks).frame(height: Self.axis).padding(.top, Self.top)
+            plot(cards, marks)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clipped()
-        .background(WheelCatcher { dx, dy, at in
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { (width, height) = ($0.width, $0.height) }
+        .background(WheelCatcher(over: [list, over], pinched: { by, at in look(span.widened(1 / max(0.2, 1 + by), at: part(at), in: room)) }, turned: { dx, dy, at in
             if abs(dx) > abs(dy) {
-                look(span.moved(-dx * (rtl ? -1 : 1) / max(width, 1), in: room))
+                look(span.moved(-dx * (rtl ? -1 : 1) / clear, in: room))
             } else {
-                look(span.widened(exp(min(160, max(-160, -dy)) * 0.004), at: rtl ? 1 - at : at, in: room))
+                look(span.widened(exp(min(160, max(-160, -dy)) * 0.004), at: part(at), in: room))
             }
-        })
+        }))
         .contentShape(Rectangle())
         .simultaneousGesture(DragGesture(minimumDistance: 5).onChanged { g in
             let from = held ?? (span, down)
             if held == nil { held = from }
-            look(from.span.moved(-g.translation.width * (rtl ? -1 : 1) / max(width, 1), in: room))
+            look(from.span.moved(-g.translation.width * (rtl ? -1 : 1) / clear, in: room))
             down = min(lowest, max(0, from.down - g.translation.height))
         }.onEnded { _ in held = nil })
         .focusable()
         .focusEffectDisabled()
-        .focused($focused)
         .onKeyPress(keys: [.leftArrow, .rightArrow, "+", "=", "-"], phases: [.down, .repeat]) { k in
             guard k.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
             switch k.key {
@@ -334,6 +316,45 @@ struct TimelineChart: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: tr("Chronologie")))
+        // the places are worked out here, from right to left too
+        .environment(\.layoutDirection, .leftToRight)
+        .onChange(of: lowest) { _, l in down = min(down, l) }
+    }
+
+    /// Where a time is, from the left.
+    private func x(_ t: Double) -> Double { flip((t - wide.a) / wide.width * width) }
+    private func flip(_ x: Double) -> Double { rtl ? width - x : x }
+    /// Which part of the time on screen is there, from the left.
+    private func part(_ x: Double) -> Double { (flip(x) - hidden.before) / clear }
+
+    private func plot(_ cards: [TimeCard], _ marks: [TimeMark]) -> some View {
+        ZStack(alignment: .topLeading) {
+            Canvas { g, size in
+                for m in marks { g.fill(Path(CGRect(x: x(m.t), y: 0, width: 1, height: size.height)), with: .color(.white.opacity(m.big ? 0.14 : 0.07))) }
+            }
+            .contentShape(Rectangle())
+            // between the cards only: a card opens with two clicks
+            .onTapGesture(count: 2, coordinateSpace: .local) { p in slide(span.widened(0.12, at: part(p.x), in: room)) }
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                ForEach(cards) { c in
+                    let y = 14 + Double(c.line) * TimeCard.lineHeight
+                    TimeCardView(card: c, on: c.dates.contains { chosen.contains($0.id) }, plot: width, flip: flip) { pick(c.dates) } light: { on in
+                        lit = on ? max(c.dates[0].date.since, wide.a) : nil
+                    }
+                    .offset(y: y)
+                }
+            }
+            .offset(y: -down)
+            RightClick { p, at in
+                let hit = cards.last { c in
+                    CGRect(x: min(flip(c.x), flip(c.x + c.width)), y: 14 + Double(c.line) * TimeCard.lineHeight - down, width: c.width, height: TimeCard.height).contains(p)
+                }
+                if let hit { ask(hit.dates, at) }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
     }
 
     private func axis(_ marks: [TimeMark]) -> some View {
@@ -342,9 +363,9 @@ struct TimelineChart: View {
             let near = lit.flatMap { t in marks.min { abs($0.t - t) < abs($1.t - t) }?.t }
             for m in marks {
                 let p = x(m.t)
-                g.fill(Path(ellipseIn: CGRect(x: p - 4, y: 9, width: 8, height: 8)), with: .color(m.t == near ? HushTheme.text : m.big ? HushTheme.muted : Color(hex: "#3A3D43")))
+                g.fill(Path(ellipseIn: CGRect(x: p - 4, y: 36, width: 8, height: 8)), with: .color(m.t == near ? HushTheme.text : m.big ? HushTheme.muted : Color(hex: "#3A3D43")))
                 if named.contains(m.t) {
-                    g.draw(Text(verbatim: m.text).font(.system(size: 12)).foregroundColor(m.big ? HushTheme.body : HushTheme.secondary), at: CGPoint(x: p, y: 34))
+                    g.draw(Text(verbatim: m.text).font(.system(size: 12)).foregroundColor(m.big ? HushTheme.body : HushTheme.secondary), at: CGPoint(x: p, y: 16))
                 }
             }
         }
@@ -432,13 +453,19 @@ private struct TimeCardView: View {
 
 /// The wheel and the trackpad over the drawing: SwiftUI has no gesture for them.
 private struct WheelCatcher: NSViewRepresentable {
-    /// How far it went each way, and where the pointer is, from 0 on the left to 1.
+    /// Where the list and the details are in the window: they keep their own wheel.
+    let over: [CGRect]
+    /// How much closer two fingers ask to come, and where the pointer is, from the left.
+    let pinched: (Double, Double) -> Void
+    /// How far it went each way, and where the pointer is.
     let turned: (Double, Double, Double) -> Void
 
     func makeNSView(context: Context) -> Catcher { Catcher() }
-    func updateNSView(_ v: Catcher, context: Context) { v.turned = turned }
+    func updateNSView(_ v: Catcher, context: Context) { (v.over, v.pinched, v.turned) = (over, pinched, turned) }
 
     final class Catcher: NSView {
+        var over: [CGRect] = []
+        var pinched: ((Double, Double) -> Void)?
         var turned: ((Double, Double, Double) -> Void)?
         private var monitor: Any?
 
@@ -447,12 +474,19 @@ private struct WheelCatcher: NSViewRepresentable {
             if let m = monitor { NSEvent.removeMonitor(m) }
             monitor = nil
             guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] e in
-                guard let self, let window, e.window == window, window.attachedSheet == nil else { return e }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify]) { [weak self] e in
+                guard let self, let window, e.window == window, window.attachedSheet == nil, let page = window.contentView else { return e }
                 let p = convert(e.locationInWindow, from: nil)
                 guard bounds.contains(p), bounds.width > 0 else { return e }
+                // the list, the sidebar and its panels are over the drawing
+                let there = CGPoint(x: e.locationInWindow.x, y: page.bounds.height - e.locationInWindow.y)
+                if SidebarPlace.panelOpen || SidebarPlace.frame.contains(there) || over.contains(where: { $0.contains(there) }) { return e }
+                if e.type == .magnify {
+                    pinched?(e.magnification, p.x)
+                    return nil
+                }
                 let k: Double = e.hasPreciseScrollingDeltas ? 1 : 12
-                turned?(e.scrollingDeltaX * k, e.scrollingDeltaY * k, p.x / bounds.width)
+                turned?(e.scrollingDeltaX * k, e.scrollingDeltaY * k, p.x)
                 return nil
             }
         }

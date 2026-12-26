@@ -337,7 +337,19 @@ plane.onpointerup = plane.onpointercancel = e => {
   plane.classList.remove("drag");
   if (!click) return;
   const { spot } = under(e);
-  if (spot) openSpot(spot); else if (chosen.length) { chosen = []; drawAround(); soon(); }
+  if (spot) openSpot(spot); else { closeDetails(); if (chosen.length) { chosen = []; drawAround(); soon(); } }
+};
+/** The card of a point that has only one. */
+function onlyCard(s) {
+  const all = new Set(gathered().places.filter(p => s.places.some(o => o.key === p.key)).flatMap(p => p.cards).map(([, i]) => i));
+  return all.size === 1 ? [...all][0] : null;
+}
+plane.oncontextmenu = e => {
+  const { spot } = under(e);
+  if (!spot) return;
+  choose(spot.places.map(p => p.key));
+  const i = onlyCard(spot);
+  if (i) cardMenu(i, e.clientX, e.clientY); else closeDetails();
 };
 function choose(keys) { chosen = keys; seek(keys); drawAround(); soon(); }
 /** Several places in one: closer, until they come apart. */
@@ -345,19 +357,21 @@ function openSpot(s) {
   const v = view();
   if (s.places.length > 1 && near_ < v.most * 0.95) return fly(s.places[0].lon, s.places[0].lat, Math.max(v.end, near_ * 2.2));
   choose(s.places.map(p => p.key));
+  const i = onlyCard(s);
+  if (i) openDetails(i.uuid); else closeDetails();
 }
 plane.addEventListener("wheel", e => {
   e.preventDefault();
   const { x, y } = under(e), lines = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 400 : 1;
   closer_(Math.exp(-within(-240, 240, e.deltaY * lines) * (e.ctrlKey ? 0.012 : 0.0025)), x, y);
 }, { passive: false });
-plane.ondblclick = e => { if (under(e).spot) return; const { x, y } = under(e), v = view(), was = [...spin]; slide(v.x - x, v.y - y); const to = spin; spin = was; fly(...to, near_ * 2.5); };
+plane.ondblclick = e => { const { spot } = under(e), i = spot && onlyCard(spot); if (spot) return void (i && detailed === i.uuid && openCard(i.uuid)); const { x, y } = under(e), v = view(), was = [...spin]; slide(v.x - x, v.y - y); const to = spin; spin = was; fly(...to, near_ * 2.5); };
 plane.tabIndex = 0;
 plane.onkeydown = e => {
   const arrow = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key], v = view();
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (arrow) { slide(...arrow); soon(); } else if (e.key === "+" || e.key === "=") closer_(1.4, v.x, v.y); else if (e.key === "-") closer_(1 / 1.4, v.x, v.y);
-  else if (e.key === "0") toGlobe(); else if (e.key === "Escape" && (chosen.length || asking_)) { chosen = []; asking_ = false; drawAround(); soon(); } else return;
+  else if (e.key === "0") toGlobe(); else if (e.key === "Escape" && (chosen.length || asking_)) { closeDetails(); chosen = []; asking_ = false; drawAround(); soon(); } else return;
   e.preventDefault();
   e.stopPropagation();
 };
@@ -429,14 +443,15 @@ function drawAround() {
   if (mine.length) {
     const name = el("strong", "", mine.map(p => p.name).join(", ")), only = mine.every(p => p.only);
     name.dir = "auto";
-    card = el("aside", "float sheet_", el("header", "", el("div", "words", name, el("small", "", only ? tr("Le pays est connu, pas la ville") : [...new Set([mine.length === 1 && mine[0].town, ...mine.map(p => p.country)].filter(c => c && c !== mine[0].name))].join(", "))), mine.length > 1 || only ? "" : tool("scope", tr("Voir de près"), () => fly(mine[0].lon, mine[0].lat, nearFor(mine[0].lat, 16.2))), closer(() => { chosen = []; drawAround(); soon(); plane.focus(); })),
+    card = el("aside", "float sheet_", el("header", "", el("div", "words", name, el("small", "", only ? tr("Le pays est connu, pas la ville") : [...new Set([mine.length === 1 && mine[0].town, ...mine.map(p => p.country)].filter(c => c && c !== mine[0].name))].join(", "))), mine.length > 1 || only ? "" : tool("scope", tr("Voir de près"), () => fly(mine[0].lon, mine[0].lat, nearFor(mine[0].lat, 16.2))), closer(() => { closeDetails(); chosen = []; drawAround(); soon(); plane.focus(); })),
       mine.length === 1 && (cards[0][0].street || cards[0][0].precision === "exact") ? whereIs(mine[0]) : "",
       el("div", "all", ...cards.map(([s, i]) => {
         const title = el("strong", "", i.title), b = el("button", "row", el("span", "square", icon(symbol(i), 13)), el("span", "words", title, el("small", "", [s.trouble ? "" : typeName(i), label(s, i)].filter(Boolean).join(" · "), s.trouble ? " · " : "", wrongWith(s))));
         if (s.trouble?.startsWith("street")) b.title = `${s.part}\n${tr("Le point est au centre de la ville. Hush cherche la rue quand les rues sont affichées ; sinon, écris des coordonnées.")}`;
         title.dir = "auto";
         b.style.setProperty("--tint", tint(i));
-        b.onclick = () => openDated(i);
+        b.onclick = e => clickCard(i, e);
+        b.oncontextmenu = e => { const r = b.getBoundingClientRect(); cardMenu(i, e.clientX || r.left + 20, e.clientY || r.top + 20); };
         return el("div", "", b, tool("network", tr("Voir sur le graphe"), () => showSame({ project: current, item: i.uuid })));
       })));
   }
@@ -475,6 +490,7 @@ function drawAround() {
   plane.setAttribute("role", "img");
   plane.setAttribute("aria-label", `${tr("Cartographie")} : ${about}`);
   if (focus >= 0) layer.querySelectorAll("button")[focus]?.focus({ preventScroll: true });
+  if (detailed) seatDetails();
 }
 new ResizeObserver(() => soon()).observe(plane);
 return { aroundPlaces: drawAround, drawPlaces, globe: plane };

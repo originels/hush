@@ -1,4 +1,4 @@
-// The dates of a project laid out over time, above their list (TimelineChart.swift, on the Mac: the same rules, the
+// The dates of a project laid out over time, on the whole page (TimelineChart.swift, on the Mac: the same rules, the
 // same sizes). A card stands at its date; the line under it says how long it lasts, whole or dashed when it is not
 // exact. It goes from all the dates at once down to ten seconds. Times are in seconds since 1970, in UTC.
 
@@ -11,7 +11,7 @@ const chart = el("section", "chart"), plot = el("div", "plot"), axis = el("div",
 plot.tabIndex = 0;
 plot.setAttribute("role", "group");
 plot.setAttribute("aria-label", tr("Chronologie"));
-chart.append(plot, axis);
+chart.append(axis, plot);
 
 const keyOf = d => `${d.item} ${d.field ?? ""}`;
 const inUTC = (t, how) => new Intl.DateTimeFormat(lang, { calendar: "gregory", timeZone: "UTC", ...how }).format(new Date(t * 1000));
@@ -58,8 +58,8 @@ function fitting(dates) {
 const STEPS = [["y", 1000], ["y", 500], ["y", 200], ["y", 100], ["y", 50], ["y", 20], ["y", 10], ["y", 5], ["y", 2], ["y", 1], ["m", 6], ["m", 3], ["m", 1], ["d", 14], ["d", 7], ["d", 2], ["d", 1],
   ["s", 12 * HOUR], ["s", 6 * HOUR], ["s", 3 * HOUR], ["s", HOUR], ["s", 1800], ["s", 600], ["s", 300], ["s", 60], ["s", 30], ["s", 15], ["s", 5], ["s", 1]];
 const LASTS = { y: YEAR, m: YEAR / 12, d: DAY, s: 1 };
-function marks(width) {
-  const [a, b] = span, fits = STEPS.filter(([u, n]) => n * LASTS[u] * width / (b - a) >= 46), [u, n] = fits.at(-1) ?? STEPS[0], all = [];
+function marks(width, [a, b]) {
+  const fits = STEPS.filter(([u, n]) => n * LASTS[u] * width / (b - a) >= 46), [u, n] = fits.at(-1) ?? STEPS[0], all = [];
   const at = (y, m = 0, d = 1) => { const t = new Date(Date.UTC(2000, m, d)); t.setUTCFullYear(y + Math.floor(m / 12), m % 12, d); return t / 1000; };
   const first = new Date(a * 1000), y0 = first.getUTCFullYear();
   if (u === "y") for (let y = Math.floor(y0 / n) * n; at(y) <= b; y += n) all.push(at(y));
@@ -91,9 +91,14 @@ function between(a, b) {
   const [x, y] = [inUTC(a, how), inUTC(b, how)];
   return x === y ? x : `${x} – ${y}`;
 }
+/** What the bar hides before the time on screen, and the width it leaves: time goes on behind it. */
+function clearOf(width) {
+  const { l, r } = lanes();
+  return { before: document.documentElement.dir === "rtl" ? r : l, clear: Math.max(1, width - l - r) };
+}
 /** Where each card goes. `brief`: without what is written after the name. */
-function laidOut(width, brief) {
-  const [a, b] = span, x = t => (t - a) / (b - a) * width, found = [], cards = [], lines = [];
+function laidOut(width, [a, b], brief) {
+  const { before, clear } = clearOf(width), edge = before + clear - 6, x = t => (t - a) / (b - a) * width, found = [], cards = [], lines = [];
   for (const d of plotted) {
     if (until(d) < a || startOf(d) > b) continue;
     const [p, q] = [Math.max(x(startOf(d)), -1e5), Math.min(x(until(d)), 1e5)];
@@ -116,8 +121,8 @@ function laidOut(width, brief) {
     c.label = c.icons.length * 21 + Math.min(widthOf(c.name, true), 180) + 20;
     c.w = c.label + 8 + (c.about ? Math.min(widthOf(c.about), 280) + 22 : 0);
     // near the end, a card stands before its date
-    c.x = c.lasts ? Math.max(c.p, 10) : c.p;
-    if (c.x + c.w > width - 6) c.x = Math.max(4, c.lasts ? width - 6 - c.w : c.p - c.w);
+    c.x = c.lasts ? Math.max(c.p, before + 10) : c.p;
+    if (c.x + c.w > edge) c.x = Math.max(before + 4, c.lasts ? edge - c.w : c.p - c.w);
     const start = Math.min(c.x, c.lasts ? Math.max(c.p, 0) : c.x) - 5, end = Math.max(c.x + c.w, c.lasts ? Math.min(c.q, width) : 0) + 5;
     c.line = lines.findIndex(l => l.every(([s, e]) => end <= s || start >= e));
     if (c.line < 0) c.line = lines.push([]) - 1;
@@ -130,10 +135,13 @@ const px = (e, at) => { for (const k in at) e.style[k] = at[k] + "px"; return e;
 function drawChart() {
   if (!span || !chart.isConnected) return;
   const width = plot.clientWidth, held = plot.contains(document.activeElement) && document.activeElement.dataset.key, top = plot.scrollTop;
-  let all = laidOut(width, false);
-  if (all.lines > 6) all = laidOut(width, true);
-  const height = all.lines * LINE_H + 14, ticks = marks(width), x = t => (t - span[0]) / (span[1] - span[0]) * width;
-  const field = px(el("div", "field"), { height: Math.max(height, plot.clientHeight) });
+  // the time of the whole width
+  const { before, clear } = clearOf(width), one = (span[1] - span[0]) / clear, wide = [span[0] - before * one, span[1] + (width - before - clear) * one];
+  let all = laidOut(width, wide, false);
+  if (all.lines > 6) all = laidOut(width, wide, true);
+  const height = all.lines * LINE_H + 14, ticks = marks(width, wide), x = t => (t - wide[0]) / (wide[1] - wide[0]) * width;
+  // the last cards can be brought over the list
+  const field = px(el("div", "field"), { height: Math.max(height + dateList.offsetHeight + 20, plot.clientHeight) });
   field.append(...ticks.map(m => px(el("i", m.big ? "big" : ""), { insetInlineStart: x(m.t) })));
   for (const c of all.cards) {
     const y = 14 + c.line * LINE_H, name = el("b", "", c.name), label = el("span", "label", ...c.icons.map(s => icon(s, 15)), name), d = c.dates[0];
@@ -144,8 +152,9 @@ function drawChart() {
     b.type = "button";
     b.dataset.key = keyOf(d);
     b.title = c.dates.slice(0, 12).map(d => `${byId(d.item).title} · ${asSaid(d)}`).join("\n") + (c.dates.length > 12 ? "\n…" : "");
-    b.onclick = () => { if (!slid) pickDates(c.dates); };
-    b.onpointerenter = b.onfocus = () => light(Math.max(startOf(d), span[0]));
+    b.onclick = e => { if (!slid) pickDates(c.dates, e); };
+    b.oncontextmenu = e => dateMenu(c.dates, e);
+    b.onpointerenter = b.onfocus = () => light(Math.max(startOf(d), wide[0]));
     b.onpointerleave = b.onblur = () => light(null);
     const s = Math.max(c.p, -9), e = Math.min(c.q, width + 9);
     const sure = d.period && !d.about || d.end - d.start <= 1;
@@ -158,7 +167,6 @@ function drawChart() {
   const put = [], named = new Set();
   for (const big of [true, false]) for (const m of ticks) if (m.big === big && x(m.t) > 24 && x(m.t) < width - 24 && put.every(p => Math.abs(p - x(m.t)) >= (big ? 48 : 72))) { put.push(x(m.t)); named.add(m); }
   axis.replaceChildren(...ticks.map(m => { const e = px(el("span", m.big ? "big" : "", el("i"), named.has(m) ? m.text : ""), { insetInlineStart: x(m.t) }); e.dataset.t = m.t; return e; }));
-  px(chart, { height: Math.min(height, Math.max(170, $("times").clientHeight * 0.45)) + 54 });
 }
 /** The mark nearest to the card under the pointer. */
 function light(t) {
@@ -166,45 +174,59 @@ function light(t) {
   for (const e of all) e.classList.remove("lit");
   if (t != null) all.sort((a, b) => Math.abs(a.dataset.t - t) - Math.abs(b.dataset.t - t))[0]?.classList.add("lit");
 }
-/** Several dates: closer, until they come apart. One: it is shown in the list, then a second time it opens. */
-function pickDates(dates) {
+/** Several dates: closer, until they come apart. One: its card, as on the graph. */
+function pickDates(dates, e) {
   if (dates.length > 1) {
     const to = fitting(dates);
     if ((to[1] - to[0]) < (span[1] - span[0]) * 0.98) return slide(to);
-  } else if (markedDates.has(keyOf(dates[0]))) return openDated(byId(dates[0].item));
+  }
+  markDates(dates);
+  if (dates.length === 1) clickCard(byId(dates[0].item), e);
+}
+function markDates(dates) {
   markedDates = new Set(dates.map(keyOf));
+  if (dates.length > 1) folded = false;
   showSpan();
   document.querySelector("#times .moment.on")?.scrollIntoView({ block: "nearest" });
 }
+/** The menu of a card. Several dates: they are shown in the list, where each has its own. */
+function dateMenu(dates, e) {
+  // with the keyboard, the menu key gives no place
+  const r = e.currentTarget.getBoundingClientRect(), x = e.clientX || r.left + 20, y = e.clientY || r.top + 20;
+  markDates(dates);
+  if (dates.length === 1) cardMenu(byId(dates[0].item), x, y);
+}
 
-const part = e => { const r = plot.getBoundingClientRect(), k = (e.clientX - r.left) / r.width; return document.documentElement.dir === "rtl" ? 1 - k : k; };
+/** Which part of the time on screen is under the pointer. */
+const part = e => { const r = plot.getBoundingClientRect(), { before, clear } = clearOf(r.width); return ((document.documentElement.dir === "rtl" ? r.right - e.clientX : e.clientX - r.left) - before) / clear; };
 const ahead = () => document.documentElement.dir === "rtl" ? -1 : 1;
-plot.addEventListener("wheel", e => {
+chart.addEventListener("wheel", e => {
   e.preventDefault();
   const unit = e.deltaMode ? 33 : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
   if (Math.abs(dx) > Math.abs(dy)) {
-    const more = dx * ahead() / plot.clientWidth * (span[1] - span[0]);
+    const more = dx * ahead() / clearOf(plot.clientWidth).clear * (span[1] - span[0]);
     lookAt([span[0] + more, span[1] + more]);
-  } else widen(Math.exp(Math.max(-160, Math.min(160, dy)) * 0.004), part(e));
+  // two fingers that come closer or go apart arrive as small turns of the wheel, with Ctrl
+  } else widen(Math.exp(Math.max(-160, Math.min(160, e.ctrlKey ? dy * 2.5 : dy)) * 0.004), part(e));
 }, { passive: false });
-plot.addEventListener("pointerdown", e => {
+chart.addEventListener("pointerdown", e => {
   slid = false;
   if (e.button) return;
   const [a, b] = span, x = e.clientX, y = e.clientY, top = plot.scrollTop;
   const move = e => {
     if (!slid && Math.hypot(e.clientX - x, e.clientY - y) < 5) return;
     slid = true;
-    plot.classList.add("held");
-    const more = (x - e.clientX) * ahead() / plot.clientWidth * (b - a);
+    chart.classList.add("held");
+    const more = (x - e.clientX) * ahead() / clearOf(plot.clientWidth).clear * (b - a);
     lookAt([a + more, b + more]);
     plot.scrollTop = top + y - e.clientY;
   };
-  const drop = () => { removeEventListener("pointermove", move); plot.classList.remove("held"); };
+  const drop = () => { removeEventListener("pointermove", move); chart.classList.remove("held"); };
   addEventListener("pointermove", move);
   addEventListener("pointerup", drop, { once: true });
   addEventListener("pointercancel", drop, { once: true });
 });
-plot.addEventListener("dblclick", e => { if (!e.target.closest(".event")) widen(0.12, part(e), true); });
+chart.addEventListener("dblclick", e => { if (!e.target.closest(".event")) widen(0.12, part(e), true); });
 plot.addEventListener("keydown", e => {
   const more = { ArrowRight: ahead(), ArrowLeft: -ahead() }[e.key];
   if (e.ctrlKey || e.altKey || e.metaKey) return;

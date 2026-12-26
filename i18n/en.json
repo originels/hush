@@ -1088,10 +1088,6 @@
     "one": "%lld date",
     "other": "%lld dates"
   },
-  "%lld dates, de %@ à %@": {
-    "one": "%lld date, from %@ to %@",
-    "other": "%lld dates, from %@ to %@"
-  },
   "%lld dates n'ont pas été comprises": {
     "one": "%lld date was not understood",
     "other": "%lld dates were not understood"

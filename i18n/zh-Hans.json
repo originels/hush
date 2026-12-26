@@ -1066,9 +1066,6 @@
   "%lld dates": {
     "other": "%lld 个日期"
   },
-  "%lld dates, de %@ à %@": {
-    "other": "%lld 个日期，从 %@ 到 %@"
-  },
   "%lld dates n'ont pas été comprises": {
     "other": "%lld 个日期无法识别"
   },

@@ -127,6 +127,8 @@ board.addEventListener("dblclick", e => {
 });
 /** Its window; its details when it can only be read. */
 function openCard(u) { if (writable) editCard(byId(u)); else openDetails(u); }
+/** On the pages that are not the graph, a click on a card shows its details, two change it. With the keyboard, a second press of Enter. */
+function clickCard(i, e) { if (e.detail > 1 || !e.detail && detailed === i.uuid) openCard(i.uuid); else openDetails(i.uuid); }
 
 // ── Several cards at once ──
 function pick(list, marks = []) {
@@ -299,13 +301,13 @@ async function toReport(i) {
 }
 function cardMenu(i, x, y) {
   const u = i.uuid, flags = tree.flags.get(u) ?? {}, url = web(i.url, true), on = place.has(u);
-  const see = [
+  const board_ = page === "graph", see = [
     ...i.file ? [["eye", tr("Aperçu"), () => look_(i)], ["doc", tr("Ouvrir le fichier"), () => openFile(i)], ["export", tr("Exporter…"), () => exportFile(i)]] : [],
     ...url ? [["open", tr("Ouvrir le lien"), () => visit(url)]] : [],
   ];
   const look2 = [
     ["sidebar", tr("Afficher les détails"), () => openDetails(u)],
-    ...on ? [["scope", tr("Centrer sur le graphe"), () => look(place.get(u))], ["focus", tr("Isoler ses liens"), () => isolate(u)], ["nodes", tr("Étendre aux voisins"), () => pickNeighbours(u), { key: "N" }]] : [],
+    ...!board_ ? [["scope", tr("Voir sur le graphe"), () => showSame({ project: current, item: u })]] : on ? [["scope", tr("Centrer sur le graphe"), () => look(place.get(u))], ["focus", tr("Isoler ses liens"), () => isolate(u)], ["nodes", tr("Étendre aux voisins"), () => pickNeighbours(u), { key: "N" }]] : [],
   ];
   const words = [["copy", tr("Copier le nom"), () => copy(i.title, tr("Nom copié"))], ...i.file ? [] : [["clipboard", tr("Copier le contenu"), () => copy(asText(i), tr("Contenu copié"))]]];
   const about = [typeName(i), i.title];
@@ -315,13 +317,13 @@ function cardMenu(i, x, y) {
   style.setAttribute("role", "menuitem");
   style.onclick = () => { colors.hidden = !colors.hidden; };
   menu(x, y, [
-    [["pencil", tr("Modifier"), () => editCard(i)], ...see, style, colors, ["brush", tr("Copier le style"), () => copyStyle(i), { key: "Ctrl+Alt+C" }], ...copied ? [["brush", tr("Coller le style"), () => pasteStyle(i), { key: "Ctrl+Alt+V" }]] : [],
-      ...look2, ["rename", tr("Renommer"), () => rename_(i)], ["tag", tr("Étiquettes et notes"), () => openDetails(u, true)], ...words, ["original", tr("Taille d'origine"), () => resize(u, null), { off: flags.locked || !tree.sizes.has(u) }]],
-    [...spoilerLines(i), ["report", tr("Ajouter au rapport"), () => toReport(i), { off: tree.report === u }], ["link", i.file ? tr("Relier la pièce jointe") : tr("Relier la carte"), () => connect(u)],
+    [["pencil", tr("Modifier"), () => editCard(i)], ...see, style, colors, ...board_ ? [["brush", tr("Copier le style"), () => copyStyle(i), { key: "Ctrl+Alt+C" }]] : [], ...board_ && copied ? [["brush", tr("Coller le style"), () => pasteStyle(i), { key: "Ctrl+Alt+V" }]] : [],
+      ...look2, ...board_ ? [["rename", tr("Renommer"), () => rename_(i)]] : [], ["tag", tr("Étiquettes et notes"), () => openDetails(u, true)], ...words, ...board_ ? [["original", tr("Taille d'origine"), () => resize(u, null), { off: flags.locked || !tree.sizes.has(u) }]] : []],
+    [...spoilerLines(i), ["report", tr("Ajouter au rapport"), () => toReport(i), { off: tree.report === u }], ...board_ ? [["link", i.file ? tr("Relier la pièce jointe") : tr("Relier la carte"), () => connect(u)]] : [],
       ["bookmark", i.starred ? tr("Retirer des favoris") : tr("Mettre en favori"), () => change([{ op: "update", item: u, patch: { starred: !i.starred } }])],
-      [flags.locked ? "unlock" : "lock", flags.locked ? tr("Déverrouiller") : tr("Verrouiller"), () => setFlags([u], f => ({ ...f, locked: !flags.locked }))],
-      ["eyeoff", tr("Cacher"), () => { if (focusOn === u) focusOn = null; select(null); setFlags([u], f => ({ ...f, hidden: true })); }]],
-    [["trash", tr("Mettre à la corbeille"), () => toTrash(u), { danger: true, key: "⌫", off: flags.locked }]],
+      ...!board_ ? [] : [[flags.locked ? "unlock" : "lock", flags.locked ? tr("Déverrouiller") : tr("Verrouiller"), () => setFlags([u], f => ({ ...f, locked: !flags.locked }))],
+      ["eyeoff", tr("Cacher"), () => { if (focusOn === u) focusOn = null; select(null); setFlags([u], f => ({ ...f, hidden: true })); }]]],
+    [["trash", tr("Mettre à la corbeille"), () => toTrash(u), { danger: true, key: board_ ? "⌫" : "", off: flags.locked }]],
   ], about);
 }
 function boardMenu(x, y, at) {
@@ -521,12 +523,31 @@ function closeDetails(keep = true) {
   detailed = unsaidDetails = null;
   $("details").hidden = true;
   $("details").replaceChildren();
+  seatDetails();
   return true;
+}
+/** Across from the bar on the page of the dates, over their list; on the globe, under the place it was clicked in. */
+function seatDetails() {
+  const box = $("details"), times = page === "times", s = box.style;
+  $("places").classList.toggle("reading", page === "places" && !!detailed);
+  if (!times && page !== "places") return void Object.assign(s, { left: "", right: "", top: "", maxHeight: "" });
+  const left = times ? sideNow() === "right" : document.documentElement.dir === "rtl", place_ = $("places").querySelector("aside");
+  const top = times ? 104 : 104 + (place_ ? place_.offsetHeight + 10 : 0), bottom = times ? dateList.offsetHeight + 30 : 72;
+  Object.assign(s, { left: left ? "20px" : "auto", right: left ? "auto" : "20px", top: `${top}px`, maxHeight: `calc(100% - ${top + bottom}px)` });
+}
+/** It may come over the card that was clicked: a second click still goes to the card. */
+let settling = 0;
+function letThrough() {
+  const s = $("details").style;
+  s.pointerEvents = "none";
+  clearTimeout(settling);
+  settling = setTimeout(() => { s.pointerEvents = ""; }, 500);
 }
 function openDetails(u, writing = false) {
   if (detailed && detailed !== u) unsaidDetails?.();
   const i = byId(u), box = $("details");
   if (!i) return closeDetails(false);
+  if (!detailed && page !== "graph") letThrough();
   detailed = u;
   unsaidDetails = null;
   const pic = el("span", "square", icon(symbol(i), 14)), title = el("strong", "", i.title), body = el("div", "body");
@@ -561,12 +582,13 @@ function openDetails(u, writing = false) {
   const links = tree.links.filter(l => l.from === u || l.to === u);
   if (links.length) body.append(heading(tr("Liens")), ...links.map(l => {
     const out = l.from === u, other = out ? l.to : l.from, b = el("button", "way", icon(out ? "right" : "left", 10), l.label ? el("small", "", l.label) : "", el("span", "", byId(other)?.title ?? "?"));
-    b.onclick = () => bring(other);
+    b.onclick = () => page === "graph" ? bring(other) : openDetails(other);
     return b;
   }));
   const top = box.querySelector(".body")?.scrollTop ?? 0;
-  box.replaceChildren(el("header", "", pic, el("div", "words", title, el("small", "", typeName(i))), writable ? tool("pencil", tr("Modifier"), () => editCard(byId(u))) : "", closer(() => { closeDetails(); board.focus(); })), body);
+  box.replaceChildren(el("header", "", pic, el("div", "words", title, el("small", "", typeName(i))), writable ? tool("pencil", tr("Modifier"), () => editCard(byId(u))) : "", closer(() => { closeDetails(); if (page === "graph") board.focus(); })), body);
   box.hidden = false;
+  seatDetails();
   body.scrollTop = top;
   if (writing) tags.focus();
 }
@@ -574,7 +596,7 @@ function openDetails(u, writing = false) {
 function selectedNow() {
   placeGrip();
   if (!detailed) return;
-  const u = selected ?? detailed;
+  const u = page === "graph" ? selected ?? detailed : detailed;
   if (!byId(u)) return closeDetails(false);
   if (u === detailed && ($("details").contains(document.activeElement) && document.activeElement.matches("input, textarea"))) return;
   openDetails(u);
@@ -838,7 +860,7 @@ function editing(e) {
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, graph = page === "graph";
   if (e.key === "Escape") {
     if (closeMenu() || closePanel() || closePicker() || closeQuick() || closeValue() || stopLinking()) return true;
-    if (!graph) { turn("graph"); return true; }
+    if (!graph) { if (!closeDetails()) turn("graph"); return true; }
     if (!$("find").hidden) { closeFind(); return true; }
     if (using !== "select") { use("select"); return true; }
     if (unfocus() || closeDetails()) return true;

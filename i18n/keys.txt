@@ -21,7 +21,6 @@
 %lld avant
 %lld dates
 %lld dates n'ont pas été comprises
-%lld dates, de %@ à %@
 %lld fichiers
 %lld heures
 %lld jours

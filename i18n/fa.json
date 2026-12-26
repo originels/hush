@@ -1088,10 +1088,6 @@
     "one": "%lld تاریخ",
     "other": "%lld تاریخ"
   },
-  "%lld dates, de %@ à %@": {
-    "one": "%lld تاریخ، از %@ تا %@",
-    "other": "%lld تاریخ، از %@ تا %@"
-  },
   "%lld dates n'ont pas été comprises": {
     "one": "%lld تاریخ فهمیده نشد",
     "other": "%lld تاریخ فهمیده نشد"

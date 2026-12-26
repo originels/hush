@@ -1142,12 +1142,6 @@
     "many": "%lld дат",
     "other": "%lld даты"
   },
-  "%lld dates, de %@ à %@": {
-    "one": "%lld дата, с %@ по %@",
-    "few": "%lld даты, с %@ по %@",
-    "many": "%lld дат, с %@ по %@",
-    "other": "%lld даты, с %@ по %@"
-  },
   "%lld dates n'ont pas été comprises": {
     "one": "%lld дата не распознана",
     "few": "%lld даты не распознаны",

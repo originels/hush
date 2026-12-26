@@ -89,6 +89,7 @@ struct PlacesPage: View {
     @State private var choosing = false
     /// The card a place is being added to.
     @State private var placing: Item?
+    @StateObject private var desk = CardDesk()
     private let place = SidebarPlace()
 
     var body: some View {
@@ -97,8 +98,8 @@ struct PlacesPage: View {
         Group {
             if let land, found != nil {
                 GlobeBoard(land: land, groups: groups, unread: unread, empty: filter == .all ? tr("Aucun lieu") : tr("Rien trouvé"), hint: filter == .all,
-                           cities: { await store.cities(in: $0) }, open: { store.openItem($0) },
-                           show: { i in if let inv = store.currentInvestigation { store.open(inv); store.toShow = i } }, settle: settle)
+                           cities: { await store.cities(in: $0) }, open: { desk.click($0, store) }, correct: { store.openItem($0) }, ask: { desk.ask($0, at: $1, store) },
+                           show: { i in if let inv = store.currentInvestigation { store.open(inv); store.toShow = i } }, settle: settle, desk: desk)
                     // another project: another side of the world
                     .id(store.currentInvestigation)
             } else {
@@ -121,6 +122,7 @@ struct PlacesPage: View {
             if land == nil, let a = await store.atlas() { land = await Task.detached { Land(a) }.value }
             found = await store.places()
         }
+        .modifier(CardMenus(desk: desk))
         .onDisappear { Streets.shared.forget() }
         .sheet(item: $placing) { CardSheet(editing: $0, asking: "Ville").environmentObject(store).background(Color.black) }
     }
@@ -193,9 +195,14 @@ struct GlobeBoard: View {
     let empty: String
     let hint: Bool
     let cities: ([String: [Double]]) async -> [CityName]
+    /// One click on a card, or two.
     let open: (UUID) -> Void
+    let correct: (UUID) -> Void
+    /// The other button of the mouse: where in the window.
+    let ask: (UUID, CGPoint) -> Void
     let show: (UUID) -> Void
     let settle: (CardPlace, Item, String) -> Void
+    @ObservedObject var desk: CardDesk
 
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var stance: Stance
@@ -227,7 +234,7 @@ struct GlobeBoard: View {
     static let margin: CGFloat = 20
 
     init(land: Land, groups: [PlaceGroup], unread: [(CardPlace, Item)], empty: String, hint: Bool, cities: @escaping ([String: [Double]]) async -> [CityName],
-         open: @escaping (UUID) -> Void, show: @escaping (UUID) -> Void, settle: @escaping (CardPlace, Item, String) -> Void, stance: Stance? = nil) {
+         open: @escaping (UUID) -> Void, correct: @escaping (UUID) -> Void, ask: @escaping (UUID, CGPoint) -> Void, show: @escaping (UUID) -> Void, settle: @escaping (CardPlace, Item, String) -> Void, desk: CardDesk, stance: Stance? = nil) {
         self.land = land
         self.groups = groups
         self.unread = unread
@@ -235,6 +242,9 @@ struct GlobeBoard: View {
         self.hint = hint
         self.cities = cities
         self.open = open
+        self.correct = correct
+        self.ask = ask
+        self.desk = desk
         self.show = show
         self.settle = settle
         _stance = State(initialValue: stance ?? Self.facing(groups.map(\.place)))
@@ -265,6 +275,12 @@ struct GlobeBoard: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+        .overlay(RightClick { p, at in
+            // the cards of a place that has several each have their own, in its list
+            guard let s = spot(p) else { return }
+            chosen = Set(s.places.map(\.id))
+            if let u = only(s) { ask(u, at) }
+        })
         .contentShape(Rectangle())
         .gesture(pull)
         .simultaneousGesture(MagnifyGesture()
@@ -292,7 +308,15 @@ struct GlobeBoard: View {
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .overlay(alignment: .trailing) { card.padding(.trailing, Self.margin).padding(place.side.edge, place.lane) }
+        // a place, then the card that was clicked in it
+        .overlay(alignment: desk.item == nil ? .trailing : .topTrailing) {
+            VStack(alignment: .trailing, spacing: 10) {
+                card
+                CardDetails(desk: desk)
+            }
+            .padding(.top, desk.item == nil ? 0 : 66).padding(.bottom, desk.item == nil ? 0 : Self.margin + 52)
+            .padding(.trailing, Self.margin).padding(place.side.edge, place.lane)
+        }
         .overlay(alignment: .bottomLeading) { misread.padding([.leading, .bottom], Self.margin).padding(place.side.edge, place.lane) }
         .overlay(alignment: .bottomTrailing) { bar.padding([.trailing, .bottom], Self.margin).padding(place.side.edge, place.lane) }
         .overlay(alignment: .bottom) { if places.isEmpty { nothing } }
@@ -406,6 +430,7 @@ struct GlobeBoard: View {
                 fly(to)
             }
             chosen = []
+            desk.close()
             return
         }
         // several places in one: closer, until they come apart
@@ -413,11 +438,19 @@ struct GlobeBoard: View {
             fly(Stance(lon: s.places[0].lon, lat: s.places[0].lat, near: max(v.end, stance.near * 2.2)))
         } else {
             chosen = Set(s.places.map(\.id))
+            if let u = only(s) { open(u) } else { desk.close() }
         }
     }
 
+    /// The card of a point that has only one.
+    private func only(_ s: GlobeSpot) -> UUID? {
+        let ids = Set(s.places.map(\.id)), cards = Set(groups.filter { ids.contains($0.id) }.flatMap(\.cards).map(\.item.uuid))
+        return cards.count == 1 ? cards.first : nil
+    }
+
     private func wheel(_ e: NSEvent) -> NSEvent? {
-        guard let p = pointer.at, !overList, let w = e.window, w.attachedSheet == nil, !w.isSheet else { return e }
+        guard let p = pointer.at, !overList, desk.menu == nil, desk.looking == nil, let w = e.window, w.attachedSheet == nil, !w.isSheet else { return e }
+        if let h = w.contentView?.bounds.height, desk.frame.contains(CGPoint(x: e.locationInWindow.x, y: h - e.locationInWindow.y)) { return e }
         rest()
         let by = min(240, max(-240, e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 12)))
         if by != 0 { stance = view(stance).closer(exp(by * 0.0025), to: p) }
@@ -503,19 +536,19 @@ struct GlobeBoard: View {
                     .lineLimit(1)
                     Spacer(minLength: 0)
                     if mine.count == 1, !first.place.only { GraphBarButton(symbol: "scope", help: tr("Voir de près")) { fly(Stance(lon: first.place.lon, lat: first.place.lat, near: view(stance).near(first.place.lat, zoom: 16.2))) } }
-                    GraphBarButton(symbol: "xmark", help: tr("Fermer")) { chosen = [] }
+                    GraphBarButton(symbol: "xmark", help: tr("Fermer")) { chosen = []; desk.close() }
                 }
                 .padding(.leading, 8).padding(.vertical, 4)
                 if mine.count == 1, let p = first.cards.first?.place, p.street != nil || p.precision == "exact" { Coordinates(lat: first.place.lat, lon: first.place.lon).id(first.id) }
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach(cards) { c in PlacedRow(card: c, open: { open(c.item.uuid) }, show: { show(c.item.uuid) }) }
+                        ForEach(cards) { c in PlacedRow(card: c, open: { open(c.item.uuid) }, show: { show(c.item.uuid) }).overlay(RightClick { _, at in ask(c.item.uuid, at) }) }
                     }
                 }
-                .frame(height: min(CGFloat(cards.count) * 48, max(96, size.height - 260)))
+                .frame(height: min(CGFloat(cards.count) * 48, desk.item == nil ? max(96, size.height - 260) : 144))
             }
             .padding(6)
-            .frame(width: 290)
+            .frame(width: GraphDetails.width)
             .floatingPanel()
             .onHover { overList = $0 }
             .onDisappear { overList = false }
@@ -570,7 +603,7 @@ struct GlobeBoard: View {
             .lineLimit(1)
             Spacer(minLength: 0)
             if choices.isEmpty {
-                Button("Corriger") { open(c.item.uuid) }.buttonStyle(HushButtonStyle())
+                Button("Corriger") { correct(c.item.uuid) }.buttonStyle(HushButtonStyle())
             } else {
                 Menu("Choisir") {
                     ForEach(choices, id: \.self) { o in Button { settle(c.place, c.item, o.label) } label: { Text(verbatim: o.label) } }

@@ -44,8 +44,8 @@ struct MainWindow: View {
                 case .places: PlacesPage()
                 }
             }
-            // the graph and the globe go on behind the sidebar
-            .padding(place.side.edge, store.page == .home || store.page == .places || store.onBoard ? 0 : place.lane)
+            // the graph, the globe and time go on behind the sidebar
+            .padding(place.side.edge, [.home, .places, .timeline].contains(store.page) || store.onBoard ? 0 : place.lane)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // the home page is the list of investigations, full width, without the sidebar
             if store.page != .home {
