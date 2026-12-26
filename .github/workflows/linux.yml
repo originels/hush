@@ -32,6 +32,8 @@ jobs:
         run: cargo test --locked -p hush-view
       - name: Logos, types and translations shared with the Mac app
         run: python3 apps/windows/prepare.py
+      - name: Where the IP addresses are
+        run: python3 scripts/ip.py
       - name: Packages
         working-directory: apps/windows/app
         run: |

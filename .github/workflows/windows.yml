@@ -39,6 +39,8 @@ jobs:
           key: windows-build-${{ hashFiles('apps/windows/Cargo.lock') }}
       - name: Logos, types and translations shared with the Mac app
         run: python apps/windows/prepare.py
+      - name: Where the IP addresses are
+        run: python scripts/ip.py
       - name: Installer
         working-directory: apps/windows/app
         shell: bash

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes core/crates/hush-core/src/vault/places.bin: the countries, their regions and the cities Hush knows without Internet;
-and outlines.bin beside it: the land, as the page « Lieux » draws it.
+outlines.bin beside it: the land, as the page « Lieux » draws it; and areas.bin: which part of its country each city is in.
 
     python3 -I scripts/places.py <folder>     the folder holds the files below, already downloaded
 
@@ -18,6 +18,10 @@ new. A column holds the name to show, then the others it goes by, between « | �
 outlines.bin, deflated too, has one line for each country: its two letters, how many degrees wide its largest land is, then
 its rings between « ; ». A ring is a list of whole numbers, in hundredths of a degree: the longitude and the latitude of its
 first point, then what to add for each of the next ones.
+
+areas.bin has one line for all the cities of a part of a country: P, the two letters of the country, the code of its region,
+that of the part of the region, its time zone, then the longitude and the latitude of each city in hundredths of a degree, the
+first one whole and what to add for each of the next ones. Then one line for each quarter: Q, country, latitude, longitude, names.
 """
 import csv
 import io
@@ -123,7 +127,24 @@ def names(usual, others, more=()):
     return [first] + columns
 
 
+def areas(folder):
+    """The parts of the countries, told by the cities that are in them, and the quarters GeoNames has apart from their city."""
+    parts, quarters = {}, []
+    for r in table(inside(folder, "cities5000.zip", "cities5000.txt")):
+        lat, lon = map(float, MOVED.get(r[0], r[4:6]))
+        parts.setdefault((r[8], r[10], r[11] if r[8] == "FR" else "", r[17]), set()).add((round(lon * 100), round(lat * 100)))
+        if r[7] == "PPLX":
+            quarters.append((-int(r[14]), ["Q", r[8], f"{lat:.4f}", f"{lon:.4f}", "|".join(dict.fromkeys(clean(n) for n in [r[1], r[2]] + r[3].split(",")[:MOST] if clean(n)))]))
+    lines = []
+    for key, points in sorted(parts.items()):
+        points = sorted(points)
+        steps = list(points[0]) + [n for a, b in zip(points, points[1:]) for n in (b[0] - a[0], b[1] - a[1])]
+        lines.append(["P", *key, " ".join(map(str, steps))])
+    write("areas.bin", lines + [q for _, q in sorted(quarters, key=lambda q: q[0])])
+
+
 def main(folder):
+    areas(folder)
     here = lambda name: os.path.join(folder, name)
     with open(here("countryInfo.txt"), encoding="utf-8") as f:
         countries = [r for r in table(line for line in f if not line.startswith("#")) if len(r) > 16 and r[16]]

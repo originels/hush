@@ -8,7 +8,7 @@ This file is written by scripts/licenses.py.
 
 ==============================================================================
 
-LIBRARIES (510)
+LIBRARIES (511)
 
 adler2 2.0.1 · 0BSD OR MIT OR Apache-2.0 · https://github.com/oyvindln/adler2
 aead 0.5.2 · MIT OR Apache-2.0 · https://github.com/RustCrypto/traits
@@ -398,6 +398,7 @@ time-core 0.1.9 · MIT OR Apache-2.0 · https://github.com/time-rs/time
 time-macros 0.2.32 · MIT OR Apache-2.0 · https://github.com/time-rs/time
 tinystr 0.8.5 · Unicode-3.0 · https://github.com/unicode-org/icu4x
 tokio 1.55.0 · MIT · https://github.com/tokio-rs/tokio
+tokio-macros 2.7.2 · MIT · https://github.com/tokio-rs/tokio
 tokio-util 0.7.20 · MIT · https://github.com/tokio-rs/tokio
 toml 0.8.23 · MIT OR Apache-2.0 · https://github.com/toml-rs/toml
 toml 1.2.3+spec-1.1.0 · MIT OR Apache-2.0 · https://github.com/toml-rs/toml
@@ -648,6 +649,9 @@ Data of the places Hush knows (countries, regions and cities): GeoNames, https:/
 Creative Commons Attribution 4.0 licence, https://creativecommons.org/licenses/by/4.0/. Hush keeps a part of it, in
 another form (scripts/places.py). Where the names of the countries are written: Natural Earth,
 https://www.naturalearthdata.com, public domain.
+
+Where IP addresses are: IP Geolocation by DB-IP, https://db-ip.com, under the same licence. Hush keeps it in another form
+(core/crates/hush-ip).
 
 ==============================================================================
 
@@ -15634,6 +15638,33 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+==============================================================================
+
+Licence of: tokio-macros 2.7.2
+
+MIT License
+
+Copyright (c) 2019 Yoshua Wuyts
+Copyright (c) Tokio Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ==============================================================================
 

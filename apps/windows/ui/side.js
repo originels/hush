@@ -24,6 +24,7 @@ function turn(p) {
   $("places").hidden = p !== "places";
   board.style.visibility = p === "graph" ? "" : "hidden";
   $("over").classList.toggle("files", p !== "graph");
+  $("over").classList.toggle("placing", p === "places");
   drawSide();
   if (p === "files") { drawFiles(); $("files").focus(); } else if (p === "times") { showDates(); drawDates(); $("times").focus(); } else if (p === "places") { aroundPlaces(); drawPlaces(); globe.focus({ focusVisible: false }); } else board.focus();
   if (p !== "places") streets.forget();
@@ -84,7 +85,7 @@ function drawSide() {
   tor.classList.toggle("lit", panel === "tor");
   const focused = side.contains(document.activeElement) ? [...side.querySelectorAll("button")].indexOf(document.activeElement) : -1;
   side.replaceChildren(el("header", "", logo(21), el("div", "words", title, el("small", "", `${tr("%lld éléments", items.length)} · ${tr("%lld liens", tree.links.length)}`))), el("hr"),
-    row("network", tr("Topologie"), () => { closePanel(); turn("graph"); }, page === "graph"), row("globe", tr("Cartographie"), () => { closePanel(); turn("places"); }, page === "places"), row("calendar", tr("Chronologie"), () => { closePanel(); turn("times"); }, page === "times"), row("folder", tr("Médiathèque"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, crew_, el("hr"), tor, who);
+    row("network", tr("Topologie"), () => { closePanel(); turn("graph"); }, page === "graph"), row("globe", tr("Cartographie"), () => { closePanel(); turn("places"); }, page === "places"), row("calendar", tr("Chronologie"), () => { closePanel(); turn("times"); }, page === "times"), row("explore", tr("Exploration"), () => { if (!writable) return toast(NOT_YOURS); closePanel(); explore(); }, false), row("folder", tr("Médiathèque"), () => { closePanel(); turn("files"); }, page === "files", items.filter(i => i.file).length), before, bin, crew_, el("hr"), tor, who);
   if (focused >= 0) side.querySelectorAll("button")[focused]?.focus();
 }
 // opens under the pointer, not when it only goes by
@@ -209,7 +210,7 @@ function drawFiles() {
     t.style.setProperty("--tint", tint(i));
     dress(i, picture_);
     // a second press of Enter opens it, as on the graph
-    t.onclick = e => { if (e.target.closest(".to-graph")) setOnGraph(i, true); else if (e.target.closest(".spoil")) uncover(i.uuid); else if (e.target.closest(".watch")) look_(i); else if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else chooseFile(i.uuid); };
+    t.onclick = e => { if (e.target.closest(".to-graph")) setOnGraph(i, true); else if (e.target.closest(".spoil")) uncover(i.uuid); else if (e.target.closest(".watch")) look_(i); else if (e.detail === 0 && chosenFile === i.uuid) openCard(i.uuid); else { chooseFile(i.uuid); if (e.detail === 1) readCard(i.uuid); } };
     t.ondblclick = e => { if (!e.target.closest(".spoil, .watch, .to-graph")) openCard(i.uuid); };
     t.onpointerenter = () => { overFile = i.uuid; };
     t.onpointerleave = () => { overFile = null; };

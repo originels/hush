@@ -81,6 +81,7 @@ def extract():
             "-L", os.path.join(ROOT, "core", "target", "release"), "-lhush_ffi",
             "-framework", "AppKit", "-framework", "SwiftUI", "-framework", "UniformTypeIdentifiers",
             "-framework", "Security", "-framework", "PDFKit",
+            "-framework", "WebKit", "-framework", "SceneKit", "-framework", "Network",
             "-emit-localized-strings", "-emit-localized-strings-path", tmp, "-o", os.path.join(tmp, "Hush"),
         ], check=True)
         for f in os.listdir(tmp):

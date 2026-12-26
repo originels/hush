@@ -19,7 +19,8 @@ one graph, in an encrypted file that remembers every version. Share it by file o
 > **Before you rely on it.** Hush is young, and its cryptography has not been checked by an external audit.
 > Don't give it data whose leak could put someone in danger. To report a flaw, read [SECURITY.md](SECURITY.md).
 
-Hush does no research for you: it stores, links, keeps track and protects what you find.
+Hush stores, links, keeps track of and protects what you find. It never searches on its own: only if you connect an API and
+click.
 
 ## Install
 
@@ -65,6 +66,7 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
 - **A graph.** Every item is a card you can link, move and fill with your own details.
 - **A timeline.** The dates of your cards, in order, and the events you add to them.
 - **A map.** A globe that becomes a map as you zoom in, down to the street and the door.
+- **Places and trips.** Next to an address, a city, a country or a trip on a card, a pin opens its map over the details.
 - **A history.** Each change is a version. Compare two, go back, mark the ones that matter.
 - **Encrypted by default.** XChaCha20-Poly1305 and Argon2id, with one key per project.
 - **Sharing by file.** Send one or more projects, closed by a code. The other person gets their own copy.
@@ -72,8 +74,25 @@ turn this off in **Settings › The app**: Hush then only tells you that there i
   and signed decisions.
 - **Ten languages** for the app. The `hush` command only speaks French for now.
 
-The app goes online for three things only: Tor, to sync with the members of a project, and [updates](#updates), both on
+Unless you click, the app goes online for three things only: Tor, to sync with the members of a project, and [updates](#updates), both on
 by default; and the streets of the map, which come from GitHub if you say yes. You can turn each of them off.
+
+Two more happen only when you click, and only through Tor:
+
+- **Opening a link inside Hush** (Mac only for now). The site sees a Tor relay instead of your IP address, trackers are
+  blocked, and nothing is kept once you close it. This is not Tor Browser: some sites break or refuse Tor, and a site
+  may still tell that you use Hush. For high risks, use Tor Browser.
+- **Completing an IP address.** The public registers are asked who owns the range. The address itself is never contacted.
+
+And one last thing, only if you set it up:
+
+- **Exploration.** You connect an API you use, with your own key, and write your own searches: the link, the boxes to fill
+  in, what each part of the answer becomes. Before each search, Hush shows what leaves and to whom. Results only enter the
+  project if you pick them, and Hush tells you what is already there. The request goes through Tor, unless you choose a
+  direct connection for that service. Your key stays encrypted on your computer: the members of the project do not receive
+  it. Hush is not tied to any of these services: follow their rules and the law.
+
+Where an IP address is comes from a directory kept on your computer, without asking anyone. It is an estimate.
 
 <div align="center">
 
@@ -101,6 +120,8 @@ open apps/mac/build/Hush.app
 
 On Windows 10 or 11, [download the code](https://github.com/originels/hush/archive/refs/heads/main.zip), extract it, then double-click
 `builder.bat`. It makes the installer. If a tool is missing (Rust, Node.js, Python or the C++ tools of Visual Studio), it says how to get it.
+
+The first time, the script takes the directory of IP addresses (27 MB) from the releases of this project.
 
 There is also a command, for the terminal:
 
@@ -136,6 +157,7 @@ and [ideas](docs/FEATURES.md).
 
 The streets and buildings of the map are in the releases whose name starts with « map », and come from
 [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). [streets](streets) makes them.
+[IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0).
 
 ## Responsible use
 

@@ -20,7 +20,8 @@ sur un seul graphe, dans un fichier chiffré qui se souvient de chaque version. 
 > confie pas de données dont la fuite mettrait quelqu'un en danger. Pour signaler une faille, lis
 > [SECURITY.md](SECURITY.md).
 
-Hush ne fait aucune recherche à ta place : il range, relie, suit et protège ce que tu trouves.
+Hush range, relie, suit et protège ce que tu trouves. Il ne cherche rien tout seul : seulement si tu branches une API et que
+tu cliques.
 
 ## Installer
 
@@ -61,6 +62,7 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
 - **Un graphe.** Chaque élément est une carte que tu relies, déplaces et remplis avec tes propres détails.
 - **Une chronologie.** Les dates de tes cartes, dans l'ordre, et les événements que tu y ajoutes.
 - **Une cartographie.** Un globe qui devient une carte quand tu zoomes, jusqu'à la rue et au numéro.
+- **Des lieux et des trajets.** À côté d'une adresse, d'une ville, d'un pays ou d'un trajet, une épingle ouvre sa carte.
 - **Un historique.** Chaque changement est une version. Compare, reviens en arrière, marque celles qui comptent.
 - **Chiffré par défaut.** XChaCha20-Poly1305 et Argon2id, avec une clé par projet.
 - **Le partage par fichier.** Envoie un ou plusieurs projets, fermés par un code. L'autre reçoit sa propre copie.
@@ -68,8 +70,25 @@ Le SHA-256 de chaque fichier est dans [checksums.txt](https://github.com/origine
   des rôles et des décisions signées.
 - **Dix langues** pour l'app. La commande `hush` est seulement en français pour l'instant.
 
-L'app ne va en ligne que pour trois choses : Tor, afin de synchroniser avec les membres d'un projet, et les mises à
+Sans que tu cliques, l'app ne va en ligne que pour trois choses : Tor, afin de synchroniser avec les membres d'un projet, et les mises à
 jour, activés au départ ; et les rues de la carte, qui viennent de GitHub si tu dis oui. Chacune se coupe.
+
+Deux autres ne se font que si tu cliques, et seulement par Tor :
+
+- **Ouvrir un lien dans Hush** (sur Mac seulement pour l'instant). Le site voit un relais Tor au lieu de ton adresse IP,
+  les pisteurs sont bloqués, et rien n'est gardé une fois fermé. Ce n'est pas Tor Browser : certains sites marchent mal
+  ou refusent Tor, et un site peut deviner que tu utilises Hush. Pour de gros risques, prends Tor Browser.
+- **Compléter une adresse IP.** Hush demande aux registres publics à qui est la plage. L'adresse n'est jamais contactée.
+
+Et une dernière, seulement si tu la mets en place :
+
+- **Exploration.** Tu connectes une API que tu utilises, avec ta propre clé, et tu écris tes recherches : le lien, les cases à
+  remplir, ce que devient chaque réponse. Avant chaque recherche, Hush montre ce qui part et vers qui. Les résultats
+  n'entrent dans le projet que si tu les choisis, et Hush dit ce qui y est déjà. La demande passe par Tor, sauf si tu
+  choisis une connexion directe pour ce service. Ta clé reste chiffrée sur ton ordinateur : les membres du projet ne la
+  reçoivent pas. Hush n'est lié à aucun de ces services : respecte leurs règles et la loi.
+
+Le lieu d'une adresse IP vient d'un annuaire gardé sur ton ordinateur, sans rien demander à personne. Il est estimé.
 
 <div align="center">
 
@@ -97,6 +116,8 @@ open apps/mac/build/Hush.app
 
 Sur Windows 10 ou 11, [télécharge le code](https://github.com/originels/hush/archive/refs/heads/main.zip), extrais-le, puis double-clique sur
 `builder.bat`. Il fabrique l'installateur. S'il manque un outil (Rust, Node.js, Python ou les outils C++ de Visual Studio), il dit comment l'obtenir.
+
+La première fois, le script prend l'annuaire des adresses IP (27 Mo) dans les publications de ce projet.
 
 Il y a aussi une commande, pour le terminal :
 
@@ -132,6 +153,7 @@ programme, [le partage et la synchronisation](docs/SYNC.md), [les fichiers et do
 
 Les rues et les immeubles de la carte sont dans les publications dont le nom commence par « map », et viennent
 d'[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). Le dossier [streets](streets) les fabrique.
+[IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0).
 
 ## Usage responsable
 

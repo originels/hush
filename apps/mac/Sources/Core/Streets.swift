@@ -40,6 +40,10 @@ import AppKit
         didSet { UserDefaults.standard.set(standing, forKey: "standing") }
     }
 
+    /// The large view of a card has its own way to show the buildings, whatever the page « Lieux » does.
+    @Published var over: Bool?
+    private var stand: Bool { over ?? standing }
+
     private var pieces: [Tile: StreetPiece] = [:]
     private var houses: [Tile: BuiltPiece] = [:]
     /// When each piece was last drawn: the oldest are forgotten first.
@@ -314,9 +318,47 @@ import AppKit
     /// Whether one is close enough to see them.
     func hasHouses(_ v: GlobeView) -> Bool { on && zones != nil && v.flat == 1 && v.zoom >= Double(Self.built) }
     /// The points of the screen in a metre of height, there: a little less than on the ground. 0: seen from above.
-    private func metre(_ v: GlobeView) -> Double { standing ? v.degree * 360 / 40_075_017 * 0.8 : 0 }
+    private func metre(_ v: GlobeView) -> Double { stand ? v.degree * 360 / 40_075_017 * 0.8 : 0 }
     /// How far above its place the top of a high building is.
     private func above(_ v: GlobeView) -> Double { 100 * metre(v) }
+
+    /// Whether all that is seen there did arrive.
+    func has(_ v: GlobeView) -> Bool {
+        guard on, let zones, let z = Self.level(v.zoom) else { return false }
+        func whole(_ s: Sight, _ rows: ClosedRange<Int>, built: Bool) -> Bool {
+            rows.allSatisfy { y in s.columns.allSatisfy { x in
+                var t = s.tile(x, y)
+                t.built = built
+                return !zones.contains(Tile(z: 8, x: t.x >> (s.z - 8), y: t.y >> (s.z - 8))) || (built ? houses[t] != nil : pieces[t] != nil)
+            } }
+        }
+        let s = Sight(v, z)
+        guard whole(s, s.rows, built: false) else { return false }
+        guard hasHouses(v), noHouses == nil else { return true }
+        let b = Sight(v, Self.built)
+        return whole(b, b.rows(below: above(v)), built: true)
+    }
+
+    /// Whether there are streets at a point, once the list of them is there.
+    func reaches(lat: Double, lon: Double) -> Bool {
+        guard let zones else { return on }
+        let y = (1 - asinh(tan(lat * .pi / 180)) / .pi) / 2
+        return zones.contains(Tile(z: 8, x: Int((lon + 180) / 360 * 256), y: Int(y * 256)))
+    }
+
+    /// The pieces in sight, as they are, with where they go on the screen: for the squares of the cards.
+    func parts(_ v: GlobeView) -> [(piece: StreetPiece, built: BuiltPiece?, frame: CGRect)] {
+        guard let z = Self.level(v.zoom) else { return [] }
+        let s = Sight(v, z)
+        return s.rows.flatMap { y in s.columns.compactMap { x in
+            let t = s.tile(x, y)
+            guard let p = pieces[t] else { return nil }
+            used[t] = turn
+            var b = t
+            b.built = true
+            return (p, z == Self.built ? houses[b] : nil, s.frame(x, y))
+        } }
+    }
 
     /// Whether the pieces hide all of the land: it is not drawn then.
     func hides(_ v: GlobeView) -> Bool {
@@ -549,7 +591,7 @@ import AppKit
 
 /// What stands on a piece of the map, made ready to be drawn. Its points are in 4096ths of its side.
 struct BuiltPiece: Decodable, @unchecked Sendable {
-    private struct House: Decodable {
+    struct House: Decodable {
         let height: Double
         let base: Double
         /// Each closed on its first point.
@@ -576,7 +618,7 @@ struct BuiltPiece: Decodable, @unchecked Sendable {
         }
     }
 
-    private var houses: [House] = []
+    private(set) var houses: [House] = []
     private var lines: [(kind: StreetPiece.Kind, parts: [CGPath])] = []
     private(set) var tallest = 0.0
     /// Seen from above, by small parts, as the system draws a long path slowly: their floors, their walls, and those
@@ -781,13 +823,14 @@ struct StreetPiece: Decodable, @unchecked Sendable {
         paths = try c.decode([Lines].self, forKey: .lines).map { ($0.kind, $0.parts) }
     }
 
-    fileprivate func draw(_ f: CGRect, zoom: Double, world: Double, _ g: CGContext) {
+    /// `dotted`: the land has its dots.
+    func draw(_ f: CGRect, zoom: Double, world: Double, dotted: Bool = true, _ g: CGContext) {
         let by = f.width / 4096
         g.saveGState()
         g.clip(to: f)
         g.setFillColor(.black)
         g.fill(f)
-        Streets.dots(f.origin, world: world, in: f.intersection(g.boundingBoxOfClipPath), light: 1, g)
+        if dotted { Streets.dots(f.origin, world: world, in: f.intersection(g.boundingBoxOfClipPath), light: 1, g) }
         g.translateBy(x: f.minX, y: f.minY)
         g.scaleBy(x: by, y: f.height / 4096)
         g.setLineJoin(.bevel)

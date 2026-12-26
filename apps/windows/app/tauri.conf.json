@@ -21,7 +21,7 @@
     "publisher": "originels",
     "shortDescription": "Open-source research, sealed in one file",
     "licenseFile": "../../../LICENSE",
-    "resources": { "../THIRD_PARTY_LICENSES.txt": "THIRD_PARTY_LICENSES.txt" },
+    "resources": { "../THIRD_PARTY_LICENSES.txt": "THIRD_PARTY_LICENSES.txt", "../../../data/hush.ip": "hush.ip" },
     "fileAssociations": [
       { "ext": ["hush"], "name": "Hush vault", "description": "Hush vault", "role": "Viewer" }
     ],

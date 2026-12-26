@@ -23,6 +23,7 @@ use crate::store::{RecordMeta, Store, REC_OBJECT, REC_REFS};
 mod atlas;
 mod account;
 mod backup;
+mod beside;
 mod card;
 mod copy;
 #[cfg(test)]
@@ -33,6 +34,7 @@ mod manual;
 mod places;
 mod same;
 mod share;
+mod sights;
 mod sign;
 mod sync;
 mod timeline;
@@ -43,6 +45,7 @@ pub use manual::{Incoming, ManualStatus, Stage};
 pub use copy::CopyInfo;
 pub use atlas::{atlas, cities_in, Atlas, CityName, CountryName};
 pub use places::{fold, Choice, Precision, Spot};
+pub use sights::{area, sights, Area, Card, Cut, Sight, Stop, Wanted};
 pub use same::{Looked, Same};
 pub use timeline::{read_date, Moment, Reading};
 pub use share::{normalize_code, Offer, OfferedCopy, Outcome, Pick, Received};
@@ -86,6 +89,8 @@ pub struct NewItem {
     pub date: Option<DateTime<Utc>>,
     pub place: Option<Place>,
     pub fields: Vec<Field>,
+    /// An image already in the project.
+    pub photo: Option<Uuid>,
 }
 
 impl NewItem {
@@ -103,6 +108,7 @@ impl NewItem {
             date: None,
             place: None,
             fields: vec![],
+            photo: None,
         }
     }
 
@@ -713,6 +719,7 @@ impl Vault {
             text: n.text,
             url: n.url,
             url_at: n.url_at,
+            photo: n.photo,
             entity_type: n.entity_type,
             file: None,
             folder: n.folder,
@@ -769,6 +776,7 @@ impl Vault {
             text: None,
             url: None,
             url_at: None,
+            photo: None,
             entity_type: None,
             file: Some(FileRef {
                 id: file_id,

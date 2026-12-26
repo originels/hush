@@ -2,6 +2,7 @@
 //! at once, signed with this device's account, like on the Mac.
 
 pub mod copies;
+mod ip;
 mod members;
 mod net;
 
@@ -12,7 +13,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use copies::Copies;
 use hush_core::strength::{estimate, Strength};
 use hush_core::{clean_fields, fingerprint, CreateOptions, Credentials, Error, HeaderInfo, Id, Item, ItemKind, NewItem, Role, Unlock, Vault, VersionInfo};
-pub use hush_core::{atlas, cities_in, Device, Field, KdfParams, LinkOptions, Looked, Pick, Reading};
+pub use ip::ip_file;
+pub use hush_core::{area, atlas, cities_in, sights, Card, Wanted, Device, Field, KdfParams, LinkOptions, Looked, Pick, Reading};
 pub use members::{Decision, Manual};
 pub use net::Tor;
 pub use hush_core::fold;
@@ -60,6 +62,12 @@ impl Fail {
 impl From<Error> for Fail {
     fn from(e: Error) -> Self {
         Self { code: e.code(), message: e.to_string() }
+    }
+}
+
+impl From<hush_explore::Fault> for Fail {
+    fn from(f: hush_explore::Fault) -> Self {
+        Self { code: f.code(), message: f.message() }
     }
 }
 
@@ -164,6 +172,8 @@ pub enum Step {
     Update { item: Uuid, patch: Patch },
     /// To the trash.
     Delete { item: Uuid },
+    /// The picture of a card: an image of the project, a file of this device, or none.
+    Photo { item: Uuid, photo: Option<Uuid>, path: Option<String> },
     /// Out of the trash.
     Undelete { item: Uuid },
     Move { item: Uuid, x: f64, y: f64 },
@@ -196,11 +206,12 @@ pub struct Session {
     /// Tor, while it runs. Always locked before `vault`.
     net: Mutex<Option<Arc<hush_net::Net>>>,
     copies: Mutex<Option<Copies>>,
+    explorer: hush_explore::Explorer,
 }
 
 impl Session {
     pub fn new(device: Device) -> Self {
-        Self { device, vault: Mutex::default(), net: Mutex::default(), copies: Mutex::default() }
+        Self { device, vault: Mutex::default(), net: Mutex::default(), copies: Mutex::default(), explorer: Default::default() }
     }
 
     /// The account of this device. None: nothing can be changed before one is made.
@@ -487,6 +498,19 @@ impl Session {
         })
     }
 
+    /// The services someone connected, and what they answer: see `hush_explore::Explorer::answer`. Waits on the network.
+    pub fn explore(&self, ask: &Value) -> R<Value> {
+        if ["add", "photo"].contains(&ask["op"].as_str().unwrap_or_default()) {
+            self.signed()?;
+            let inv: Uuid = serde_json::from_value(ask["inv"].clone())?;
+            if !self.with(|v| writable(v, inv))? {
+                return Err(Fail::new("refused", "tu ne peux pas modifier ce projet"));
+            }
+        }
+        let (net, v) = (self.net().clone(), self.held().clone().ok_or_else(closed)?);
+        Ok(self.explorer.answer(&v, net, ask)?)
+    }
+
     /// Whether something is still only in memory, after a save that failed.
     pub fn unsaved(&self) -> bool {
         self.with(|v| Ok(v.is_dirty())).unwrap_or(false)
@@ -564,6 +588,7 @@ impl Session {
     }
 
     pub fn close(&self) {
+        self.explorer.close();
         let_go(&mut self.net(), &mut self.held());
         *self.copies.lock().unwrap_or_else(|p| p.into_inner()) = None;
     }
@@ -723,6 +748,7 @@ fn step(v: &mut Vault, inv: Uuid, s: Step, added: &mut Vec<Uuid>) -> R<()> {
             }
         }
         Step::Update { item, patch } => v.update_item(inv, item, |i| patch.apply(i))?,
+        Step::Photo { item, photo, path } => hush_explore::set_photo(v, inv, item, photo, path.as_deref())?,
         Step::Delete { item } => v.delete_item(inv, item)?,
         Step::Undelete { item } => v.restore_item(inv, item)?,
         Step::Move { item, x, y } => v.move_card(inv, item, x, y)?,

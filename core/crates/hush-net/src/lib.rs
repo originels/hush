@@ -6,6 +6,9 @@
 //! keys stay in memory, and its directory cache sits in a temporary folder removed on close.
 //! The protocol itself is in hush-core (`sync_with`, `serve_peer`).
 
+mod passage;
+pub use passage::{Passage, PassageState};
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -56,6 +59,8 @@ pub struct Hop {
     pub nickname: String,
     /// Two-letter country code, from Tor's own address database; none when unknown.
     pub country: Option<String>,
+    /// Its public address, from the Tor directory.
+    pub address: Option<String>,
 }
 
 /// The path of one connection between this vault and another member.
@@ -405,16 +410,17 @@ async fn session(inner: Arc<Inner>, peer: Option<String>, address: String, ask: 
 
 /// Notes the relays a connection goes through, looked up in the Tor directory.
 fn record(inner: &Inner, peer: Option<String>, outgoing: bool, stream: &arti_client::DataStream) {
-    let Some(hops) = hops_of(inner, stream) else { return };
+    let Some(client) = inner.client.lock().unwrap().clone() else { return };
+    let Some(hops) = hops_of(&client, stream) else { return };
     let mut routes = inner.routes.lock().unwrap();
     routes.insert(0, Route { peer, outgoing, at: chrono_now(), hops });
     routes.truncate(ROUTES_KEPT);
 }
 
-fn hops_of(inner: &Inner, stream: &arti_client::DataStream) -> Option<Vec<Hop>> {
+pub(crate) fn hops_of(client: &TorClient<PreferredRuntime>, stream: &arti_client::DataStream) -> Option<Vec<Hop>> {
     use tor_geoip::HasCountryCode;
+    use tor_linkspec::HasAddrs;
     use tor_proto::client::stream::ClientStreamCtrl;
-    let client = inner.client.lock().unwrap().clone()?;
     let tunnel = stream.client_stream_ctrl()?.tunnel()?;
     let path = tunnel.as_single_circ().ok()?.all_paths().into_iter().next()?;
     let netdir = client.dirmgr().ok()?.timely_netdir().ok()?;
@@ -427,8 +433,9 @@ fn hops_of(inner: &Inner, stream: &arti_client::DataStream) -> Option<Vec<Hop>> 
             Some(relay) => Hop {
                 nickname: relay.rs().nickname().to_string(),
                 country: relay.country_code().map(|c| c.as_ref().to_string()),
+                address: relay.addrs().next().map(|a| a.ip().to_string()),
             },
-            None => Hop { nickname: "relais inconnu".into(), country: None },
+            None => Hop { nickname: "relais inconnu".into(), country: None, address: None },
         })
         .collect::<Vec<_>>();
     (!hops.is_empty()).then_some(hops)

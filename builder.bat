@@ -37,8 +37,9 @@ if defined MISSING (
 echo       all there
 
 echo.
-echo [2/3] Logos, types and translations
+echo [2/3] Logos, types, translations and IP addresses
 %PY% apps\windows\prepare.py || goto failed
+%PY% scripts\ip.py || goto failed
 
 echo.
 echo [3/3] Building Hush: 10 to 30 minutes the first time, and it needs the Internet

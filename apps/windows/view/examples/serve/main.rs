@@ -113,6 +113,11 @@ fn call(s: &Session, vault: &str, cmd: &str, a: &Value) -> Result<(Vec<u8>, &'st
         "timeline" => s.timeline(id("inv"), serde_json::from_value(a["how"].clone())?)?,
         "read_dates" => Session::read_dates(&serde_json::from_value::<Vec<hush_view::Field>>(a["dates"].clone())?, serde_json::from_value(a["how"].clone())?),
         "atlas" => json!(hush_view::atlas(a["lang"].as_str().unwrap_or(""))),
+        "sights" => json!(hush_view::sights(&serde_json::from_value::<Vec<hush_view::Card>>(a["cards"].clone())?, a["lang"].as_str().unwrap_or(""))),
+        "area" => json!(hush_view::area(&serde_json::from_value(a["ask"].clone())?)),
+        "ips" => s.ips(&serde_json::from_value::<Vec<String>>(a["ips"].clone())?),
+        "explore" => s.explore(&a["ask"])?,
+        "register" => s.register(&text("ip").unwrap_or_default())?,
         "streets" => hush_view::streets::answer(&a["ask"], hush_view::fold).map_err(|f| Fail { code: f.code(), message: "rues indisponibles".into() })?,
         "cities_in" => {
             let two = |k: &str| (a[k][0].as_f64().unwrap(), a[k][1].as_f64().unwrap());

@@ -1,0 +1,24 @@
+[package]
+name = "hush-explore"
+description = "Asks the services someone connects, and turns what they say into cards"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# For tests only: every request goes to http://127.0.0.1:$HUSH_FAKE_API. Never in an app.
+fake = []
+
+[dependencies]
+hush-core.workspace = true
+hush-ip.workspace = true
+hush-net.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+base64 = "0.22"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+tempfile = "3"

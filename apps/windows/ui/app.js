@@ -218,7 +218,7 @@ const ENDINGS = { table: "csv tsv xls xlsx ods numbers", archive: "zip rar 7z ta
 const lower = o => new Map(Object.entries(o).map(([k, v]) => [k.toLowerCase(), v]));
 const brands = new Map(Object.entries(DATA.brands).map(([k, v]) => [k.toLowerCase(), "logo:" + v]));
 const types = lower(DATA.types), fields = lower(DATA.fields);
-for (const [a, b] of [["domain", "domaine"], ["email", "e-mail"], ["phone", "téléphone"], ["place", "lieu"]]) types.set(a, types.get(b));
+for (const [a, b] of [["domain", "domaine"], ["email", "e-mail"], ["phone", "téléphone"], ["place", "lieu"], ["trip", "trajet"]]) types.set(a, types.get(b));
 const names = new Map([...Object.keys(DATA.types), ...Object.keys(DATA.fields), ...Object.keys(DATA.brands)].map(k => [k.toLowerCase(), k]));
 
 function lookOf(f) {
@@ -241,7 +241,7 @@ function symbol(i) {
 function typeName(i) {
   if (isCustom(i)) return tr("Nœud personnalisé");
   if (!i.entity_type) return { folder: tr("Dossier"), image: tr("Image"), file: tr("Fichier"), text: tr("Note"), link: tr("Lien"), entity: tr("Entité") }[i.kind];
-  const t = i.entity_type.toLowerCase(), alias = { domain: "domaine", email: "e-mail", phone: "téléphone", place: "lieu" }[t] ?? t;
+  const t = i.entity_type.toLowerCase(), alias = { domain: "domaine", email: "e-mail", phone: "téléphone", place: "lieu", trip: "trajet" }[t] ?? t;
   if (brands.has(t)) return names.get(t);
   const s = tr(names.get(alias) ?? i.entity_type);
   return s.length <= 3 ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1);
@@ -290,8 +290,8 @@ function summary(i) {
 }
 /** The lines of an entity's card: key facts first, without what is hidden. */
 function rows(i, faces) {
-  const list = (i.fields ?? []).filter(f => f.value);
-  const out = list.map(f => { const face = faces[f.name] ?? {}, label = face.name ?? fieldName(f.name, list); return { name: f.name, label, value: short(f.value, label), face, icon: fieldIcon(f.name, f.value), url: face.masked ? null : webOf(f) }; });
+  const list = (i.fields ?? []).filter(f => f.value), told = hasClock(i, faces) ? clockFields(i) : [], trip = isTrip(i.entity_type);
+  const out = list.filter(f => !told.includes(f.name)).map(f => { const face = faces[f.name] ?? {}, label = face.name ?? fieldName(f.name, list); return { name: f.name, label, value: trip && f.name === "Transport" ? WAYS[wayOf(list)][1]() : short(f.value, label), face, icon: fieldIcon(f.name, f.value), url: face.masked ? null : webOf(f) }; });
   const c = caption(i);
   if (c) out.splice(Math.min(i.file ? out.length : i.url_at ?? out.length, out.length), 0, { label: faces[""]?.name ?? tr("Lien"), value: i.url ? short(i.url, "") : c, face: faces[""] ?? {}, icon: "link", name: i.url ? "" : null, url: i.url && !faces[""]?.masked ? web(i.url, true) : null });
   const seen = out.filter(r => !r.face.hidden);
@@ -301,7 +301,7 @@ function cardSize(i, t) {
   const own = t.sizes.get(i.uuid);
   if (own) return own;
   const s = summary(i);
-  if (i.kind === "entity") return { w: 220, h: 73 + rows(i, t.faces.get(i.uuid) ?? {}).slice(0, 9).reduce((h, r) => h + (r.face.style === "large" ? 34 : 25), 0) + (s ? 40 : 0) };
+  if (i.kind === "entity") return { w: 220, h: 73 + (hasClock(i) ? CLOCK : 0) + rows(i, t.faces.get(i.uuid) ?? {}).slice(0, 9).reduce((h, r) => h + (r.face.style === "large" ? 34 : 25), 0) + (s ? 40 : 0) };
   if (i.kind === "folder" || i.file) return { w: 216, h: 148 };
   return { w: 216, h: 60 + (s ? 38 : 0) + (caption(i) ? 23 : 0) };
 }
@@ -325,7 +325,8 @@ function card(i) {
       return el("div", r.face.style === "large" ? "line large" : "line", r.face.key ? el("span", "star", "★") : icon(r.icon, 9), el("span", "label", r.label), v, r.url ? leads(r.url) : "");
     });
     e = el("button", "card entity",
-      el("span", "head", round(i, 12), el("span", "words", title, el("small", "", typeName(i))), ...extra.slice(0, 2)),
+      el("span", "head", faceOf(i, 12, 38), el("span", "words", title, el("small", "", typeName(i))), ...extra.slice(0, 2)),
+      hasClock(i) ? clockFace(i) : "",
       el("div", "lines", ...lines, words ? el("div", "words-of", words) : ""),
       el("div", "foot", el("span", "", tr("Personnalisé")), edits[i.uuid] ? el("span", "", tr("Modifié · %lld", edits[i.uuid])) : "", unseen ? unveil(unseen) : "", el("span", "gap"), away ? el("span", "away", icon("eyeoff", 9), String(away)) : ""));
   } else if (i.kind === "folder" || i.file) {
@@ -334,7 +335,7 @@ function card(i) {
     e = el("button", "card file", face, el("div", "under", el("span", "words", title, el("small", "", about)), ...extra));
     dress(i, face);
   } else {
-    e = el("button", "card plain", el("span", "head", round(i, 16), el("span", "words", el("span", "kind", typeName(i)), title), ...extra),
+    e = el("button", "card plain", el("span", "head", faceOf(i, 16, 36), el("span", "words", el("span", "kind", typeName(i)), title), ...extra),
       words ? el("div", "words-of", words) : "", i.url ? el("div", "where", icon("link", 10), el("span", "", short(i.url, ""))) : "");
   }
   Object.assign(e.style, { left: at.x + "px", top: at.y + "px", width: s.w + "px", height: s.h + "px" });
@@ -484,6 +485,7 @@ function paint(d) {
   for (const u of pickedMarks) if (!tree.marks.some(m => m.id === u)) pickedMarks.delete(u);
   if (!byId(focusOn)) focusOn = null;
   select(byId(selected) ? selected : null, arrow, true);
+  pinCards();
   around();
 }
 const cardOf = u => $("cards").querySelector(`[data-id="${u}"]`);

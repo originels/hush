@@ -90,7 +90,7 @@ struct Shown {
     }
 
     static func take(_ l: AppLanguage) {
-        let wanted = l == .system ? UserDefaults.standard.stringArray(forKey: "AppleLanguages") ?? [] : [l.rawValue]
+        let wanted = l == .system ? UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String] ?? [] : [l.rawValue]
         now = Shown(Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: wanted).first ?? "fr")
     }
 }

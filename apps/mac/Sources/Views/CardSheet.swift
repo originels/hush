@@ -18,6 +18,8 @@ struct CardSheet: View {
     @State private var entityType: String
     @State private var drafts: [DetailDraft]
     @State private var showHistory = false
+    /// The window to choose its picture.
+    @State private var choosing = false
     /// What is typed is already on another card of this project.
     @State private var titleTaken = false
     @State private var detailTaken = false
@@ -76,6 +78,25 @@ struct CardSheet: View {
         _drafts = State(initialValue: list.isEmpty ? [DetailDraft(name: "", value: "")] : list)
     }
 
+    @ObservedObject private var sights = Sights.shared
+
+    private var isTrip: Bool { isEntity && EntityTypes.kind(entityType)?.key == "trajet" }
+
+    /// A trip is named after its two ends, unless one writes something else.
+    private var named: String {
+        let end = { (n: String) in clean(drafts.first { FieldCatalog.stored($0.name) == n }?.value ?? "") }
+        guard clean(value).isEmpty, isTrip, !end("Départ").isEmpty, !end("Arrivée").isEmpty else { return clean(value) }
+        return "\(end("Départ")) → \(end("Arrivée"))"
+    }
+
+    /// The place a line speaks of.
+    private func sight(_ d: DetailDraft) -> Sight? {
+        guard isEntity, !clean(d.value).isEmpty else { return nil }
+        let name = FieldCatalog.stored(d.name)
+        let s = sights.of(name: name, value: clean(d.value), type: entityType, others: drafts.filter { $0.id != d.id && !clean($0.value).isEmpty }.map { Field(name: FieldCatalog.stored($0.name), value: clean($0.value)) })
+        return s?.canShow == true ? s : nil
+    }
+
     /// The detail being dragged, and how far from its place.
     @State private var dragged: (id: UUID, dy: CGFloat)?
 
@@ -89,6 +110,7 @@ struct CardSheet: View {
             ScrollViewReader { proxy in
                 UpTo(height: room) { ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
+                        if let item = pictured { photoButton(item) }
                         VStack(alignment: .leading, spacing: 0) {
                             mainField
                             SameCards(values: lookedTitle, except: editing?.uuid, here: $titleTaken, away: .top) { dismiss() }
@@ -96,6 +118,7 @@ struct CardSheet: View {
                         if let f = editing?.file, let item = editing { fileRow(item, f) }
                         if editing?.kind == .link { addressField }
                         if isEntity { typeGrid }
+                        if isTrip { TripForm(drafts: $drafts) }
                         detailsSection.zIndex(1)
                         if editing?.kind != .folder { descriptionSection }
                         if showHistory, let item = editing { history(item) }
@@ -160,6 +183,25 @@ struct CardSheet: View {
         .padding(.bottom, 18)
     }
 
+    /// The card as it is now: its picture is changed at once, not with « Enregistrer ». A file shows itself.
+    private var pictured: Item? { store.item(editing?.uuid).flatMap { $0.hasPicture ? nil : $0 } }
+
+    private func photoButton(_ item: Item) -> some View {
+        Button { choosing = true } label: {
+            CardPhoto(item: item, size: 92) {
+                Glyph(item.symbol, size: 22, weight: .medium).foregroundColor(item.tint)
+                    .frame(width: 60, height: 60)
+                    .background(Circle().fill(item.tint.opacity(0.15)))
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(tr("Changer la photo de profil"))
+        .accessibilityLabel(tr("Changer la photo de profil"))
+        .frame(maxWidth: .infinity)
+        .sheet(isPresented: $choosing) { PhotoPicker(item: item).environmentObject(store) }
+    }
+
     private var line: some View {
         Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.75)
     }
@@ -220,13 +262,15 @@ struct CardSheet: View {
                     .padding(.horizontal, 13)
                     .frame(height: 36)
                     .background(box)
-                if let u = URL(string: clean(address)), u.scheme != nil {
-                    Button { NSWorkspace.shared.open(u) } label: {
-                        Image(systemName: "arrow.up.forward.square").font(.system(size: 13)).foregroundColor(HushTheme.text)
-                            .frame(width: 36, height: 36).background(box).contentShape(Rectangle())
+                if let link = WebLink(clean(address), expected: true) {
+                    TorLink(link: link) { open in
+                        Button(action: open) {
+                            Image(systemName: "arrow.up.forward.square").font(.system(size: 13)).foregroundColor(HushTheme.text)
+                                .frame(width: 36, height: 36).background(box).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(tr("Voir le site ici, par Tor"))
                     }
-                    .buttonStyle(.plain)
-                    .help("Ouvrir dans le navigateur")
                 }
             }
         }
@@ -341,7 +385,8 @@ struct CardSheet: View {
     /// The chips to offer: the type's own details and the common ones. One already open can be added again.
     private var chips: [String] {
         let open = Set(drafts.map { FieldCatalog.stored($0.name) })
-        let all = isEntity ? FieldCatalog.suggestions(type: entityType) : [FieldCatalog.source, FieldCatalog.tags, "Auteur", "Date", "Lieu"]
+        let all = isTrip ? TripWay.read(drafts.first { FieldCatalog.stored($0.name) == TripWay.field }?.value, drafts.map { Field(name: FieldCatalog.stored($0.name), value: $0.value) }).details
+            : isEntity ? FieldCatalog.suggestions(type: entityType) : [FieldCatalog.source, FieldCatalog.tags, "Auteur", "Date", "Lieu"]
         return all.filter { !FieldCatalog.single.contains($0) || !open.contains($0) }
     }
 
@@ -360,12 +405,13 @@ struct CardSheet: View {
                 Text("Choisis ce que tu sais. Ce qui reste vide est ignoré.")
                     .font(.system(size: 12)).foregroundColor(HushTheme.secondary)
             }
-            ForEach(drafts) { d in
+            let _ = sights.arrived
+            ForEach(drafts.filter { !isTrip || !TripForm.fields.contains(FieldCatalog.stored($0.name)) }) { d in
                 let id = d.id
                 DetailRow(draft: draftBinding(d.id), focus: $detailFocus,
                           used: Set(drafts.filter { $0.id != id }.map { FieldCatalog.stored($0.name) })
                               .union(editing?.kind == .link ? [FieldCatalog.link] : []),
-                          number: number(d)) {
+                          number: number(d), sight: isTrip ? nil : sight(d)) {
                     detailFocus = nil
                     withAnimation(.easeOut(duration: 0.15)) { drafts.removeAll { $0.id == id } }
                 }
@@ -544,6 +590,13 @@ struct CardSheet: View {
                 small("clock.arrow.circlepath", showHistory ? tr("Masquer son historique") : tr("Voir son historique"), showHistory ? HushTheme.accent : HushTheme.secondary) {
                     showHistory.toggle()
                 }
+                // from the window of the card only: another one could not open after it
+                if store.opened != nil, !item.hasPicture {
+                    small("location.magnifyingglass", tr("Explorer cette carte"), HushTheme.secondary) {
+                        store.exploreNext = item.uuid
+                        dismiss()
+                    }
+                }
             }
             Spacer()
             Button { dismiss() } label: {
@@ -592,7 +645,7 @@ struct CardSheet: View {
     private func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var valid: Bool {
-        !clean(value).isEmpty
+        !named.isEmpty
     }
 
     // MARK: Add
@@ -601,7 +654,7 @@ struct CardSheet: View {
         guard valid else { return }
         let d = DetailValues(drafts)
         let body = clean(text).isEmpty ? nil : text
-        store.addItem(kind: .entity, title: clean(value), text: body, url: d.url, urlAt: d.urlAt, entityType: entityType,
+        store.addItem(kind: .entity, title: named, text: body, url: d.url, urlAt: d.urlAt, entityType: entityType,
                       source: d.source, tags: d.tags, fields: d.asArgs, at: at)
         dismiss()
     }
@@ -611,7 +664,7 @@ struct CardSheet: View {
         guard valid, let old = editing else { return }
         let d = DetailValues(drafts)
         var f: [String: Any?] = [:]
-        if clean(value) != old.title { f["title"] = clean(value) }
+        if named != old.title { f["title"] = named }
         if isEntity, entityType != old.entityType ?? EntityTypes.other.key { f["entity_type"] = entityType }
         if text != (old.text ?? "") { f.updateValue(clean(text).isEmpty ? nil : text, forKey: "text") }
         if (d.source ?? "") != (old.source ?? "") { f["source"] = d.source ?? "" }

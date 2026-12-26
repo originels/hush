@@ -154,7 +154,7 @@ function gathered() {
   return { places: [...all.values()], unread };
 }
 function paint() {
-  if (page !== "places" || !land) return;
+  if (page !== "places" || !land || document.querySelector("dialog.sight-sheet[open]")) return;
   const k = devicePixelRatio || 1, v = view(), g = pen, e = eye(v);
   if (!v.w || !v.h) return;
   if (plane.width !== Math.round(v.w * k) || plane.height !== Math.round(v.h * k)) { plane.width = Math.round(v.w * k); plane.height = Math.round(v.h * k); }
@@ -208,12 +208,8 @@ function paint() {
     if (s.count > 1) { g.fillStyle = s.only ? colour : "#000"; g.font = `600 11px ${letters}`; g.fillText(s.count.toLocaleString(lang), s.x, s.y + 0.5); }
   }
   // a name is written only where nothing is under it
-  // by squares of the screen: each name only looks around itself
-  const taken = new Map(), squares = (a, b, c, d) => { const all = []; for (let x = Math.floor(a / 48); x <= c / 48; x++) for (let y = Math.floor(b / 48); y <= d / 48; y++) all.push(x * 4096 + y); return all; };
-  const take = b => { for (const s of squares(...b)) if (taken.has(s)) taken.get(s).push(b); else taken.set(s, [b]); };
+  const { take, free: free_, write } = lettering(g);
   for (const s of spots_) { const r = round(s) + 1; take([s.x - r, s.y - r, s.x + r, s.y + r]); }
-  const free_ = (x, y, w) => !squares(x, y - 7, x + w, y + 7).some(s => taken.get(s)?.some(b => x < b[2] && x + w > b[0] && y - 7 < b[3] && y + 7 > b[1]));
-  const write = (text, x, y, w, colour) => { take([x - 4, y - 9, x + w + 4, y + 9]); g.lineWidth = 4; g.strokeStyle = "#000"; g.strokeText(text, x, y); g.fillStyle = colour; g.fillText(text, x, y); };
   g.textAlign = "left";
   g.direction = "ltr";
   g.font = `500 11.5px ${letters}`;

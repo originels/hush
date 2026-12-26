@@ -137,6 +137,7 @@ struct TimelinePage: View {
     /// The dates there were when one began to be added.
     @State private var before: Set<String>?
     @StateObject private var desk = CardDesk()
+    @ObservedObject private var viewer = Viewer.shared
     private let place = SidebarPlace()
     @State private var folded = false
     /// Where the list is in the window, and the height of what is in it.
@@ -178,7 +179,7 @@ struct TimelinePage: View {
                 GeometryReader { g in
                     ZStack {
                         if !all.isEmpty {
-                            TimelineChart(dates: all, span: span, chosen: chosen, lane: (place.left, place.right), list: listFrame, over: desk.menu == nil ? desk.frame : .infinite, look: look, slide: slide,
+                            TimelineChart(dates: all, span: span, chosen: chosen, lane: (place.left, place.right), list: listFrame, over: desk.menu == nil && viewer.large == nil ? desk.frame : .infinite, look: look, slide: slide,
                                           pick: { pick($0, in: span, room) }, ask: ask)
                             moves(all, span, room)
                                 .padding(Self.margin).padding(place.side.edge, place.lane)
@@ -215,6 +216,7 @@ struct TimelinePage: View {
             .padding(place.side.edge, place.lane)
         }
         .modifier(CardMenus(desk: desk))
+        .modifier(LargeView())
         .task(id: store.items) {
             let now = await store.timeline()
             guard !Task.isCancelled else { return }

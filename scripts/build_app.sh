@@ -40,16 +40,26 @@ swiftc \
   -L "$ROOT/core/target/release" -lhush_ffi \
   -framework AppKit -framework SwiftUI -framework Foundation -framework UniformTypeIdentifiers \
   -framework Security -framework PDFKit -framework AVFoundation -framework AVKit \
+  -framework WebKit -framework SceneKit -framework Network \
+  -Xlinker -S \
   -o "$APP/Contents/MacOS/Hush"
 
 cp "$MAC/Resources/Info.plist" "$APP/Contents/Info.plist"
 [[ -f "$MAC/Resources/AppIcon.icns" ]] && cp "$MAC/Resources/AppIcon.icns" "$APP/Contents/Resources/"
 cp -R "$MAC/Resources/logos" "$APP/Contents/Resources/"
 cp "$ROOT/THIRD_PARTY_LICENSES.txt" "$ROOT/LICENSE" "$APP/Contents/Resources/"
+# where the IP addresses are
+python3 "$ROOT/scripts/ip.py"
+cp "$ROOT/data/hush.ip" "$APP/Contents/Resources/"
 # the translations (i18n/*.json) as .lproj folders
 python3 "$ROOT/scripts/i18n.py" build "$APP/Contents/Resources"
 if grep -rqaF "$HOME/" "$APP"; then
   echo "error: the app contains the path of your home folder ($HOME)" >&2
+  exit 1
+fi
+# made for the tests only: it would send every search to this Mac
+if grep -qaF "HUSH_FAKE_API" "$APP/Contents/MacOS/Hush"; then
+  echo "error: the app was built with the fake API of the tests" >&2
   exit 1
 fi
 codesign --force --sign - "$APP" >/dev/null

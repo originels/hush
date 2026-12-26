@@ -12,6 +12,8 @@ use super::places::{column, lands, Names};
 pub struct Atlas {
     /// Closed outlines: a first point, then what to add for each of the next ones.
     pub rings: &'static [Vec<i32>],
+    /// The country each of them is of, by its two letters; empty for a land without a code.
+    pub owners: &'static [&'static str],
     /// Points spread evenly over the land, for the globe.
     pub dots: &'static [i32],
     pub countries: Vec<CountryName>,
@@ -37,6 +39,7 @@ pub struct CityName {
 
 struct Land {
     rings: Vec<Vec<i32>>,
+    owners: Vec<&'static str>,
     dots: Vec<i32>,
     wide: Vec<(&'static str, f64)>,
 }
@@ -49,17 +52,25 @@ fn land() -> &'static Land {
     LAND.get_or_init(|| {
         let raw = miniz_oxide::inflate::decompress_to_vec(include_bytes!("outlines.bin")).expect("outlines.bin");
         let text: &'static str = Box::leak(String::from_utf8(raw).expect("outlines.bin").into_boxed_str());
-        let (mut rings, mut wide) = (vec![], vec![]);
+        let (mut rings, mut owners, mut wide): (Vec<Vec<i32>>, _, _) = (vec![], vec![], vec![]);
         for line in text.lines() {
             let mut c = line.split('\t');
             let mut next = || c.next().unwrap_or("");
             let (code, degrees, all) = (next(), next(), next());
             wide.push((code, degrees.parse().unwrap_or(0.0)));
             rings.extend(all.split(';').map(|r| r.split(' ').filter_map(|n| n.parse().ok()).collect::<Vec<i32>>()));
+            owners.resize(rings.len(), code);
         }
         let dots = dots(&rings);
-        Land { rings, dots, wide }
+        Land { rings, owners, dots, wide }
     })
+}
+
+/// The outlines of a country, in degrees.
+pub(super) fn outlines(code: &str) -> Vec<Vec<(f64, f64)>> {
+    let l = land();
+    let of = l.rings.iter().zip(&l.owners).filter(|(_, o)| **o == code);
+    of.map(|(r, _)| points(r).map(|(x, y)| (f64::from(x) / 100.0, f64::from(y) / 100.0)).collect()).collect()
 }
 
 /// The points of a ring, one after the other.
@@ -111,7 +122,7 @@ pub fn atlas(lang: &str) -> Atlas {
         let c = lands().countries.get(code)?;
         Some(CountryName { code: c.code, name: c.names.shown(lang), lat: c.lat, lon: c.lon, wide: *wide })
     });
-    Atlas { rings: &land.rings, dots: &land.dots, countries: countries.collect() }
+    Atlas { rings: &land.rings, owners: &land.owners, dots: &land.dots, countries: countries.collect() }
 }
 
 /// The largest cities between two latitudes and two longitudes. `west` may be more than `east`: it goes over the date line.

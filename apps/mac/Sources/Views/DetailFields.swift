@@ -181,6 +181,37 @@ enum FieldCatalog {
         FieldKind(key: "Carburant", symbol: "fuelpump", label: tr("Carburant")),
         FieldKind(key: "Kilométrage", symbol: "speedometer", label: tr("Kilométrage")),
         FieldKind(key: "Région", symbol: "map", label: tr("Région")),
+        FieldKind(key: "Commune", symbol: "house.and.flag", label: tr("Commune")),
+        FieldKind(key: "Arrondissement", symbol: "building.2.crop.circle", label: tr("Arrondissement")),
+        FieldKind(key: "Département", symbol: "map", label: tr("Département")),
+        FieldKind(key: "Continent", symbol: "globe", label: tr("Continent")),
+        FieldKind(key: "Transport", symbol: "arrow.triangle.swap", label: tr("Transport")),
+        FieldKind(key: "Départ", symbol: "circle", label: tr("Départ")),
+        FieldKind(key: "Arrivée", symbol: "circle.fill", label: tr("Arrivée")),
+        FieldKind(key: "Étapes", symbol: "point.topleft.down.to.point.bottomright.curvepath", label: tr("Étapes")),
+        FieldKind(key: "Heure de départ", symbol: "clock", label: tr("Heure de départ")),
+        FieldKind(key: "Heure d'arrivée", symbol: "clock.badge.checkmark", label: tr("Heure d'arrivée")),
+        FieldKind(key: "Aéroport de départ", symbol: "airplane.departure", label: tr("Aéroport de départ")),
+        FieldKind(key: "Aéroport d'arrivée", symbol: "airplane.arrival", label: tr("Aéroport d'arrivée")),
+        FieldKind(key: "Gare de départ", symbol: "tram", label: tr("Gare de départ")),
+        FieldKind(key: "Gare d'arrivée", symbol: "tram", label: tr("Gare d'arrivée")),
+        FieldKind(key: "Arrêt de départ", symbol: "bus", label: tr("Arrêt de départ")),
+        FieldKind(key: "Arrêt d'arrivée", symbol: "bus", label: tr("Arrêt d'arrivée")),
+        FieldKind(key: "Port de départ", symbol: "ferry", label: tr("Port de départ")),
+        FieldKind(key: "Port d'arrivée", symbol: "ferry", label: tr("Port d'arrivée")),
+        FieldKind(key: "Adresse de départ", symbol: "mappin", label: tr("Adresse de départ")),
+        FieldKind(key: "Adresse d'arrivée", symbol: "mappin", label: tr("Adresse d'arrivée")),
+        FieldKind(key: "Voyageur", symbol: "person", label: tr("Voyageur")),
+        FieldKind(key: "Compagnie", symbol: "building.2", label: tr("Compagnie")),
+        FieldKind(key: "Siège", symbol: "chair", label: tr("Siège")),
+        FieldKind(key: "Réservation", symbol: "ticket", label: tr("Réservation")),
+        FieldKind(key: "Numéro de train", symbol: "number", label: tr("Numéro de train")),
+        FieldKind(key: "Voiture et place", symbol: "chair", label: tr("Voiture et place")),
+        FieldKind(key: "Conducteur", symbol: "steeringwheel", label: tr("Conducteur")),
+        FieldKind(key: "Péages", symbol: "creditcard", label: tr("Péages")),
+        FieldKind(key: "Numéro de ligne", symbol: "number", label: tr("Numéro de ligne")),
+        FieldKind(key: "Nom du bateau", symbol: "ferry", label: tr("Nom du bateau")),
+        FieldKind(key: "Cabine", symbol: "bed.double", label: tr("Cabine")),
         FieldKind(key: "Quartier", symbol: "building", label: tr("Quartier")),
         FieldKind(key: "Altitude", symbol: "mountain.2", label: tr("Altitude")),
         FieldKind(key: "Lieu", symbol: "mappin.and.ellipse", label: tr("Lieu")),
@@ -363,7 +394,8 @@ enum FieldCatalog {
         case "service exposé": ["Adresse IP", "Ports ouverts", "Système", "Hébergeur", "Pays", "Dernière apparition"]
         case "compte":
             ["Identifiant", "Nom affiché", "Lien du profil", "Abonnés", "Abonnements", "Publications", "Biographie", "Date de création", "Dernière connexion"]
-        case "lieu": ["Adresse", "Ville", "Code postal", "Pays", "Coordonnées"]
+        case "lieu": ["Adresse", "Quartier", "Ville", "Code postal", "Région", "Pays", "Coordonnées"]
+        case "trajet": TripWay.plane.details
         case "organisation": ["Numéro d'entreprise", "Dirigeant", "Adresse", "Pays", "Site web", "Date de création", "Forme juridique", "Secteur d'activité", "Effectif", "LinkedIn"]
         case "compte bancaire": ["Titulaire", "Banque", "BIC", "Pays"]
         case "carte bancaire": ["Banque", "Type de carte", "Réseau", "Pays"]
@@ -413,7 +445,10 @@ struct DetailRow: View {
     var used: Set<String> = []
     /// Which one it is, when the card has several of the same name.
     var number: Int?
+    /// The place that is being written.
+    var sight: Sight?
     var onRemove: () -> Void
+
 
     @State private var highlighted = 0
     @State private var picked = false
@@ -434,6 +469,22 @@ struct DetailRow: View {
     private var showList: Bool { nameFocused && !picked && !suggestions.isEmpty }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            line
+            if let sight, focus.wrappedValue == .value(draft.id) {
+                HStack(spacing: 12) {
+                    SightPreview(sight: sight, size: CGSize(width: 200, height: 118))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                    Text(verbatim: sight.title).font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text).lineLimit(2)
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .zIndex(showList ? 10 : 0)
+    }
+
+    private var line: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 if !draft.name.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -480,7 +531,7 @@ struct DetailRow: View {
                 .frame(height: 36)
                 .background(box(active: focus.wrappedValue == .value(draft.id)))
                 .overlay(alignment: .trailing) {
-                    if let web { OpenLink(link: web, tint: HushTheme.accent, size: 11).padding(.trailing, 7) }
+                    if let web { TorLink(link: web) { open in OpenLink(link: web, tint: HushTheme.accent, size: 11, visit: open) }.padding(.trailing, 7) }
                 }
             Button(action: onRemove) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundColor(HushTheme.secondary)

@@ -66,7 +66,11 @@ struct MainWindow: View {
         .ignoresSafeArea(edges: .top)
         .overlay(alignment: .bottom) { SyncToast() }
         .sheet(item: $store.arriving) { ReceiveSheet(file: $0).environmentObject(store) }
-        .sheet(item: $store.opened) { OpenedSheet(target: $0).environmentObject(store) }
+        .sheet(item: $store.exploring) { ExploreSheet(from: $0.from).environmentObject(store) }
+        .sheet(item: $store.opened, onDismiss: {
+            if let u = store.exploreNext { store.exploring = Exploring(from: u) }
+            store.exploreNext = nil
+        }) { OpenedSheet(target: $0).environmentObject(store) }
         .animation(.easeOut(duration: 0.2), value: store.syncNote)
     }
 }

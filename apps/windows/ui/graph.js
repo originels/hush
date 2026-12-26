@@ -39,7 +39,7 @@ board.addEventListener("pointerdown", e => {
     else if (picked.has(card) && writable) way = "group";
     else if (free_(card)) way = "card";
   }
-  grab = { x: e.clientX, y: e.clientY, pan, card, link: n === undefined ? null : tree.links[n], moved: false, way, mark: m, value: e.target.closest("[data-value]")?.dataset.value, go: e.target.closest("[data-open]")?.dataset.open, unveil: e.target.closest(".unveil"), cover: e.target.closest(".spoil"), start: e.target.closest(".watch"), shift: e.shiftKey, at: card && { ...place.get(card) } };
+  grab = { x: e.clientX, y: e.clientY, pan, card, look: e.target.closest("[data-look]")?.dataset.look, link: n === undefined ? null : tree.links[n], moved: false, way, mark: m, value: e.target.closest("[data-value]")?.dataset.value, go: e.target.closest("[data-open]")?.dataset.open, unveil: e.target.closest(".unveil"), cover: e.target.closest(".spoil"), start: e.target.closest(".watch"), shift: e.shiftKey, at: card && { ...place.get(card) } };
   if (way === "group") {
     const [us, marks] = m && !pickedMarks.has(m.id) ? along(m) : [[...picked], tree.marks.filter(o => pickedMarks.has(o.id))];
     grab.cards = us.filter(free_).map(u => [u, { ...place.get(u) }]);
@@ -82,6 +82,7 @@ board.addEventListener("pointerup", e => {
   if (!g.moved) {
     if (g.mark) pick(g.shift ? picked : [], g.shift ? pickedMarks.has(g.mark.id) ? [...pickedMarks].filter(x => x !== g.mark.id) : [...pickedMarks, g.mark.id] : [g.mark.id]);
     else if (g.go) visit(g.go);
+    else if (g.look !== undefined && using !== "hand" && !g.shift) showSight(g.card, g.look);
     else if (g.unveil && writable) unhide(g.card);
     else if (g.cover) uncover(g.card);
     else if (g.start) look_(byId(g.card));
@@ -89,7 +90,7 @@ board.addEventListener("pointerup", e => {
     else if (g.card && g.shift) toggle(g.card);
     else if (using === "hand") return;
     else if (g.link) select(null, g.link);
-    else select(g.card);
+    else if (g.card) readCard(g.card); else select(null);
   } else if (g.way === "card") {
     const p = place.get(g.card);
     late = null;
@@ -125,10 +126,25 @@ board.addEventListener("dblclick", e => {
   const u = cardAt(e.clientX, e.clientY), n = e.target.closest("[data-link]")?.dataset.link;
   if (u) openCard(u); else if (n !== undefined) arrowSheet(tree.links[n]); else if (writable) quickAdd(e.clientX, e.clientY);
 });
+/** One click on a card opens its details, across from the bar; two change it. */
+function readCard(u) {
+  if (page === "graph") { select(u); setTimeout(() => uncard(u), 400); }
+  openDetails(u);
+  pinCards();
+}
+/** With the keyboard, on the pages that are not the graph, a second press of Enter changes it. */
+function clickCard(i, e) { if (e.detail > 1 || !e.detail && detailed === i.uuid) openCard(i.uuid); else readCard(i.uuid); }
+/** Once it is sure that no second click comes: the panel does not hide the card that was clicked. */
+function uncard(u) {
+  const c = cardOf(u)?.getBoundingClientRect(), d = $("details").getBoundingClientRect();
+  if (!c || detailed !== u || grab || page !== "graph" || document.querySelector("dialog[open]")) return;
+  const by = d.left > innerWidth / 2 ? Math.min(0, d.left - 16 - c.right) : Math.max(0, d.right + 16 - c.left), x = pan.x, t0 = performance.now(), long = calmly.matches ? 1 : 220;
+  if (!by) return;
+  const step = now => { const t = Math.min(1, (now - t0) / long), was = pan.x; pan = { ...pan, x: x + by * t * (2 - t) }; if (grab) { pan.x = was; return; } view(); if (t < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 /** Its window; its details when it can only be read. */
 function openCard(u) { if (writable) editCard(byId(u)); else openDetails(u); }
-/** On the pages that are not the graph, a click on a card shows its details, two change it. With the keyboard, a second press of Enter. */
-function clickCard(i, e) { if (e.detail > 1 || !e.detail && detailed === i.uuid) openCard(i.uuid); else openDetails(i.uuid); }
 
 // ── Several cards at once ──
 function pick(list, marks = []) {
@@ -312,6 +328,7 @@ function cardMenu(i, x, y) {
   const words = [["copy", tr("Copier le nom"), () => copy(i.title, tr("Nom copié"))], ...i.file ? [] : [["clipboard", tr("Copier le contenu"), () => copy(asText(i), tr("Contenu copié"))]]];
   const about = [typeName(i), i.title];
   if (!writable) return menu(x, y, [[...see, ...look2, ...words]], about);
+  if (!i.file && i.kind !== "folder") look2.unshift(["explore", tr("Explorer cette carte"), () => explore(u)], ["person.crop.circle", tr("Photo de profil"), () => choosePhoto(i)]);
   const style = el("button", "", icon("palette", 14), el("span", "", tr("Style")), icon("down", 10)), colors = swatches(i);
   colors.hidden = true;
   style.setAttribute("role", "menuitem");
@@ -521,9 +538,14 @@ function closeDetails(keep = true) {
   if (!detailed) return false;
   if (keep) unsaidDetails?.();
   detailed = unsaidDetails = null;
+  viewed = { card: null, line: null };
+  pictured = null;
   $("details").hidden = true;
   $("details").replaceChildren();
   seatDetails();
+  if (current) pinCards();
+  // nothing of the streets stays
+  if (page !== "places") streets.forget();
   return true;
 }
 /** Across from the bar on the page of the dates, over their list; on the globe, under the place it was clicked in. */
@@ -538,10 +560,10 @@ function seatDetails() {
 /** It may come over the card that was clicked: a second click still goes to the card. */
 let settling = 0;
 function letThrough() {
-  const s = $("details").style;
-  s.pointerEvents = "none";
+  const c = $("details").classList;
+  c.add("settling");
   clearTimeout(settling);
-  settling = setTimeout(() => { s.pointerEvents = ""; }, 500);
+  settling = setTimeout(() => c.remove("settling"), 500);
 }
 function openDetails(u, writing = false) {
   if (detailed && detailed !== u) unsaidDetails?.();
@@ -550,17 +572,31 @@ function openDetails(u, writing = false) {
   if (!detailed && page !== "graph") letThrough();
   detailed = u;
   unsaidDetails = null;
+  // its map is closed until one asks for it
+  if (viewed.card !== u) viewed = { card: null, line: null };
   const pic = el("span", "square", icon(symbol(i), 14)), title = el("strong", "", i.title), body = el("div", "body");
   title.dir = "auto";
   box.style.setProperty("--tint", tint(i));
-  const line = (name, value, sign, url) => {
+  box.classList.toggle("across", sideNow() === "right");
+  const line = (name, value, sign, url, field) => {
     const v = el("span", "said", value), l = el("div", "fact", el("small", "", icon(sign, 10), name), v);
     v.dir = "auto";
+    if (field) l.dataset.line = field;
+    if (tree.faces.get(u)?.[field ?? ""]?.masked && field !== undefined) {
+      const b = el("button", "", "••••••••");
+      b.type = "button";
+      b.title = tr("Afficher les détails");
+      b.setAttribute("aria-label", b.title);
+      b.onclick = () => v.replaceChildren(value);
+      v.replaceChildren(b);
+    }
     if (url) { const b = tool("upright", `${tr("Ouvrir dans le navigateur")}\n${url}`, () => visit(url), 10); l.firstChild.append(b); }
     body.append(l);
   };
-  const facts = (i.fields ?? []).filter(f => f.value).map(f => [fieldName(f.name, i.fields), f.value, fieldIcon(f.name, f.value), webOf(f)]);
-  if (i.url) facts.splice(Math.min(i.url_at ?? facts.length, facts.length), 0, [tr("Lien"), i.url, "link", web(i.url, true)]);
+  const facts = (i.fields ?? []).filter(f => f.value).map(f => [fieldName(f.name, i.fields), f.value, fieldIcon(f.name, f.value), webOf(f), f.name]);
+  if (i.url) facts.splice(Math.min(i.url_at ?? facts.length, facts.length), 0, [tr("Lien"), i.url, "link", web(i.url, true), ""]);
+  const explored = !i.file && i.kind !== "folder";
+  if (explored && photoOf(i)) body.append(photoButton(i));
   for (const f of facts) line(...f);
   if (i.source) line(tr("Source"), i.source, "quote", web(i.source, false, true));
   if (i.file) line(tr("Fichier"), i.file.name, "doc");
@@ -578,16 +614,18 @@ function openDetails(u, writing = false) {
   notes.setAttribute("aria-label", tr("Notes"));
   tags.onkeydown = e => { if (e.key === "Enter") unsaidDetails(); };
   changed();
+  if (explored && writable) body.append(push("explore", tr("Explorer cette carte"), "", () => explore(u)));
   body.append(heading(tr("Étiquettes")), tags, heading(tr("Notes")), notes, save);
   const links = tree.links.filter(l => l.from === u || l.to === u);
   if (links.length) body.append(heading(tr("Liens")), ...links.map(l => {
     const out = l.from === u, other = out ? l.to : l.from, b = el("button", "way", icon(out ? "right" : "left", 10), l.label ? el("small", "", l.label) : "", el("span", "", byId(other)?.title ?? "?"));
-    b.onclick = () => page === "graph" ? bring(other) : openDetails(other);
+    b.onclick = () => page === "graph" ? bring(other) : readCard(other);
     return b;
   }));
   const top = box.querySelector(".body")?.scrollTop ?? 0;
-  box.replaceChildren(el("header", "", pic, el("div", "words", title, el("small", "", typeName(i))), writable ? tool("pencil", tr("Modifier"), () => editCard(byId(u))) : "", closer(() => { closeDetails(); if (page === "graph") board.focus(); })), body);
+  box.replaceChildren(el("div", "top"), el("div", "told_", el("header", "", pic, el("div", "words", title, el("small", "", typeName(i))), writable ? tool("pencil", tr("Modifier"), () => editCard(byId(u))) : "", closer(() => { closeDetails(); if (page === "graph") board.focus(); })), body));
   box.hidden = false;
+  fillSights();
   seatDetails();
   body.scrollTop = top;
   if (writing) tags.focus();

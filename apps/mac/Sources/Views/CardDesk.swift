@@ -45,7 +45,7 @@ final class CardDesk: ObservableObject {
 
     /// Escape closes what was opened last.
     func escape() -> Bool {
-        if menu != nil { menu = nil } else if looking != nil { withAnimation(HushMotion.snap) { looking = nil } } else if item != nil { close() } else { return false }
+        if Viewer.shared.large != nil { withAnimation(HushMotion.snap) { Viewer.shared.large = nil } } else if menu != nil { menu = nil } else if looking != nil { withAnimation(HushMotion.snap) { looking = nil } } else if item != nil { close() } else { return false }
         return true
     }
 }
@@ -140,7 +140,11 @@ struct CardMenus: ViewModifier {
             ]
         }
         if let s = i.url, let url = URL(string: s), url.scheme != nil {
-            first.append(GraphMenuEntry(title: tr("Ouvrir le lien"), symbol: "arrow.up.forward.square") { NSWorkspace.shared.open(url) })
+            first.append(GraphMenuEntry(title: tr("Voir le site ici, par Tor"), symbol: "arrow.up.forward.square") {
+                guard let link = WebLink(url.absoluteString, expected: true) else { return }
+                Viewer.shared.visit(u, "", link, store)
+                desk.read(u)
+            })
         }
         first += [
             GraphMenuEntry(title: tr("Style"), symbol: "paintpalette", colors: true),

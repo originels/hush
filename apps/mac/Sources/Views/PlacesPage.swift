@@ -124,6 +124,7 @@ struct PlacesPage: View {
         }
         .modifier(CardMenus(desk: desk))
         .onDisappear { Streets.shared.forget() }
+        .modifier(LargeView())
         .sheet(item: $placing) { CardSheet(editing: $0, asking: "Ville").environmentObject(store).background(Color.black) }
     }
 
@@ -449,7 +450,7 @@ struct GlobeBoard: View {
     }
 
     private func wheel(_ e: NSEvent) -> NSEvent? {
-        guard let p = pointer.at, !overList, desk.menu == nil, desk.looking == nil, let w = e.window, w.attachedSheet == nil, !w.isSheet else { return e }
+        guard let p = pointer.at, !overList, desk.menu == nil, desk.looking == nil, Viewer.shared.large == nil, let w = e.window, w.attachedSheet == nil, !w.isSheet else { return e }
         if let h = w.contentView?.bounds.height, desk.frame.contains(CGPoint(x: e.locationInWindow.x, y: h - e.locationInWindow.y)) { return e }
         rest()
         let by = min(240, max(-240, e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 12)))
@@ -491,22 +492,7 @@ struct GlobeBoard: View {
 
     /// Asked once, before anything is asked of GitHub.
     @ViewBuilder private func offer(_ v: GlobeView) -> some View {
-        if streets.isOffered(v) {
-            VStack(spacing: 4) {
-                Text("Afficher les rues ?").font(.system(size: 13, weight: .semibold)).foregroundColor(HushTheme.text)
-                Text("Elles viennent du GitHub de Hush, par petits morceaux quand tu zoomes, et rien n'est gardé sur ton ordinateur. GitHub voit ton adresse IP et peut deviner la zone que tu regardes.")
-                    .font(.system(size: 12)).foregroundColor(HushTheme.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Button("Non merci") { streets.choose(false) }.buttonStyle(HushButtonStyle())
-                    Button("Afficher les rues") { streets.choose(true) }.buttonStyle(HushButtonStyle(primary: true))
-                }
-                .padding(.top, 8)
-            }
-            .padding(.horizontal, 18).padding(.vertical, 14)
-            .frame(width: 420)
-            .floatingPanel()
-            .padding(.bottom, Self.margin + 52)
-        }
+        if streets.isOffered(v) { StreetsOffer().padding(.bottom, Self.margin + 52) }
     }
 
     private var bar: some View {

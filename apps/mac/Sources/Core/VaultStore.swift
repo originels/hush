@@ -55,6 +55,10 @@ final class VaultStore: ObservableObject {
     @Published var toShow: UUID?
     /// What is open in the modal: an item, or the selected arrow.
     @Published var opened: Opened?
+    /// The window of searches.
+    @Published var exploring: Exploring?
+    /// The card to explore once its own window is closed.
+    var exploreNext: UUID?
     @Published var error: String?
     /// « Réglages », shown in a sheet: the account, the open vault, the app.
     @Published var showSettings = false
@@ -506,12 +510,31 @@ final class VaultStore: ObservableObject {
             try h.call("save")
         }
         reload()
+        noteStep(inv, before)
+    }
+
+    /// After a change made since the version `before`: it can be undone.
+    private func noteStep(_ inv: UUID?, _ before: String?) {
         guard inv != nil, inv == current?.tree.uuid, let before, let now = history.first?.id, now != before else { return }
         // someone else's changes came in between: going back over them would erase them
         if before != stepHead { undoSteps = [] }
         undoSteps = undoSteps.suffix(99) + [before]
         redoSteps = []
         stepHead = now
+    }
+
+    /// Adds the results chosen: the images are asked first, then all comes in one version.
+    func addFound(_ picks: [[String: Any]], service: String, from: UUID?, link: String, source: String) async throws -> ExploreAdded {
+        let inv = currentInvestigation
+        // what was added before a fault shows too
+        let out: ExploreAdded
+        do { out = try await explore("add", ["picks": picks, "service": service, "from": from.map { $0.uuidString.lowercased() } as Any? ?? NSNull(), "link": link, "source": source]) } catch {
+            reload()
+            throw error
+        }
+        reload()
+        noteStep(inv, out.before)
+        return out
     }
 
     // MARK: - Undo and redo
@@ -650,9 +673,14 @@ final class VaultStore: ObservableObject {
 
     /// How a card's values are shown; what is back to normal is not kept.
     func setFace(_ item: UUID, _ name: String, _ face: ValueFace) {
-        guard let inv = currentInvestigation else { return }
         var all = current?.tree.faces[item] ?? [:]
-        all[name] = face == ValueFace() ? nil : face
+        all[name] = face
+        setFaces(item, all)
+    }
+
+    func setFaces(_ item: UUID, _ faces: [String: ValueFace]) {
+        guard let inv = currentInvestigation else { return }
+        let all = faces.filter { $0.value != ValueFace() }
         let id = "faces-\(item.uuidString.lowercased())"
         write { h in
             if all.isEmpty {

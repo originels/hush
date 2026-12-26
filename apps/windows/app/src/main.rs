@@ -102,6 +102,30 @@ fn atlas(lang: String) -> Value {
     json!(hush_view::atlas(&lang))
 }
 
+/// What the details of cards name: places, addresses, trips.
+#[tauri::command(async)]
+fn sights(lang: String, cards: Vec<hush_view::Card>) -> Value {
+    json!(hush_view::sights(&cards, &lang))
+}
+
+/// The shape of a region, of a country…
+#[tauri::command(async)]
+fn area(ask: hush_view::Wanted) -> Value {
+    json!(hush_view::area(&ask))
+}
+
+/// What this device knows of IP addresses.
+#[tauri::command(async)]
+fn ips(session: State<'_, Session>, ips: Vec<String>) -> Value {
+    session.ips(&ips)
+}
+
+/// What the public registers say of one, through Tor. Waits on the network.
+#[tauri::command(async)]
+fn register(session: State<'_, Session>, ip: String) -> Result<Value, Fail> {
+    session.register(&ip)
+}
+
 /// The streets under them. Waits on the network.
 #[tauri::command(async)]
 fn streets(ask: Value) -> Result<Value, Fail> {
@@ -320,6 +344,11 @@ async fn waiting(app: AppHandle, f: impl FnOnce(&Session) -> Result<Value, Fail>
 }
 
 #[tauri::command]
+async fn explore(app: AppHandle, ask: Value) -> Result<Value, Fail> {
+    waiting(app, move |s| s.explore(&ask)).await
+}
+
+#[tauri::command]
 async fn sync(app: AppHandle, inv: Uuid) -> Result<Value, Fail> {
     waiting(app, move |s| s.sync(inv)).await
 }
@@ -346,11 +375,14 @@ fn main() {
         .manage(Session::new(Device::standard().expect("no folder for this user")))
         .manage(update::Update::default())
         .invoke_handler(tauri::generate_handler![
-            pick, pick_files, place, given, info, open, project, same, timeline, read_dates, places, atlas, cities_in, streets, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
+            pick, pick_files, place, given, info, open, project, same, timeline, read_dates, places, atlas, sights, area, ips, register, explore, cities_in, streets, history, diff, item_history, value_history, picture, account, create_account, set_name, set_name_here, photo, set_photo, share_photo, rename_vault, change_password, show_folder, create, projects, create_project,
             rename_project, delete_project, back_up, share, strength, content, open_file, open_link, export, look_into, receive, change, members, decide, member_photo, create_link, manual, sync_info, tor,
             sync, join, unsaved, close, update::update_way, update::update_look, update::update_fetch, update::update_install, update::update_restart, frame::frame, frame::maximize_at
         ])
         .setup(|app| {
+            if let Ok(d) = app.path().resource_dir() {
+                hush_view::ip_file(d.join("hush.ip"));
+            }
             #[cfg(windows)]
             update::start(app.handle());
             Ok(frame::open(app)?)

@@ -44,6 +44,8 @@ enum EntityTypes {
                        hint: tr("Un numéro, avec son indicatif"), example: "+33 6 00 00 00 00"),
             EntityKind(key: "lieu", symbol: "mappin.and.ellipse", label: tr("lieu"),
                        hint: tr("Une adresse, une ville ou un point sur la carte"), example: tr("Adresse ou nom du lieu")),
+            EntityKind(key: "trajet", symbol: "airplane.departure", label: tr("trajet"),
+                       hint: tr("D'un lieu à un autre : avion, train, voiture…"), example: tr("Paris → Tokyo")),
         ]),
         EntityGroup(id: "business", symbol: "building.2", label: tr("Entreprises et véhicules"), kinds: [
             EntityKind(key: "organisation", symbol: "building.2.fill", label: tr("organisation"),
@@ -100,7 +102,7 @@ enum EntityTypes {
     private static let byKey = PerLanguage<[String: EntityKind]> {
         var d = Dictionary(uniqueKeysWithValues: (groups.flatMap(\.kinds) + [other]).map { ($0.key.lowercased(), $0) })
         // names written by other tools
-        for (alias, key) in ["domain": "domaine", "email": "e-mail", "phone": "téléphone", "place": "lieu"] { d[alias] = d[key] }
+        for (alias, key) in ["domain": "domaine", "email": "e-mail", "phone": "téléphone", "place": "lieu", "trip": "trajet"] { d[alias] = d[key] }
         return d
     }
 

@@ -16,6 +16,8 @@ const ICONS = {
   "network": "M12 9V5M12 9l-6 6M12 9l6 6M14 4.500a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM7.500 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM20.500 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
   "wallet": "M4 7h15v12H4zM4 7l11-3v3M15 12h4v3h-4z",
   "globe": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
+  "explore": "M17.500 10.500a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM3.500 10.500h14M10.500 3.500c3 4 3 10 0 14M10.500 3.500c-3 4-3 10 0 14M15.500 15.500L21 21",
+  "powerplug": "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
   "server": "M4 4h16v7H4zM4 13h16v7H4zM7.500 7.500h.01M7.500 16.500h.01M11 7.500h5M11 16.500h5",
   "waves": "M13.500 12a1.500 1.500 0 1 1-3 0 1.500 1.500 0 0 1 3 0zM8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14",
   "shield": "M12 3l8 3v6c0 4.500-3 7.500-8 9-5-1.500-8-4.500-8-9V6zM12 8v5M12 16h.01",
@@ -96,6 +98,21 @@ const ICONS = {
   "pen": "M5 16l1-4 9-9 3 3-9 9zM11 20h9", "letter": "M5 7.500V4h14v3.500M12 4v16M9 20h6", "note": "M20 14V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8zM14 20v-6h6", "frame": "M8 3v18M16 3v18M3 8h18M3 16h18",
   "square": "M4 4h16v16H4z", "oval": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z", "marker": "M9 14l8-11 4 3-8 11zM9 14l-3 4 2 2h3l2-3M3 21h5", "star": "M12 3l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L12 17.200l-5.600 3.100 1.200-6.300L3 9.600l6.300-.800z",
   "mask": "M4 5c5 2 11 2 16 0v7c0 4-3.500 7.500-8 9-4.500-1.500-8-5-8-9zM8 10.500h2.500M13.500 10.500H16M9 15c2 1.500 4 1.500 6 0",
+  // trips, and the places of an address
+  "airplane": "M12 3c1 0 1.500 1.300 1.500 3v3.500l7 4.500v2l-7-2.200V18l2 1.500V21L12 20l-3.500 1v-1.500l2-1.500v-4.200l-7 2.200v-2l7-4.500V6c0-1.700.500-3 1.500-3z",
+  "airplane.departure": "M3 20.500h18M3.500 12l3.500 3.500 13-5c1.200-.500 1-2.500-.800-2.300L15 9.200 8.500 5l-1.700.600 3.700 5.200-4 1.500-1.800-1.500z",
+  "airplane.arrival": "M3 20.500h18M4 6.500l.500 5 13.500 4.200c1.300.300 2.200-1.500.800-2.500l-3.600-2.200L12.500 3.500 10.700 3l.500 6.500-4.200-1.300L6 6z",
+  "tram": "M7 4h10a1.500 1.500 0 0 1 1.500 1.500V15a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V5.500A1.500 1.500 0 0 1 7 4zM5.500 11.500h13M9 14.300h.01M15 14.300h.01M8.500 17L6 21M15.500 17l2.500 4",
+  "bus": "M5 5h14v12H5zM5 11h14M8 17v2.500M16 17v2.500M8 14h.01M16 14h.01M3 8.500v3M21 8.500v3",
+  "ferry": "M3 14h18l-2.500 5.500h-13zM6 14v-4h12v4M9 10V6h6v4M12 6V3.500",
+  "figure.walk": "M14 4.500a1.500 1.500 0 1 1-3 0 1.500 1.500 0 0 1 3 0zM12 8.500l-1.500 6 3.500 2.500 1 4.500M10.500 14.500L8 21.500M12 8.500L8.500 10.500 8 13.500M12 8.500l2 3 3 .500",
+  "bed.double": "M3 18v-4.500h18V18M3 13.500l2-3h14l2 3M5 10.500V6h14v4.500M7.500 10.500V8.500h9v2M3 18v1.500M21 18v1.500",
+  "building.2.crop.circle": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 16.500v-8h4.500v8M12.500 11.500H16v5M7 16.500h10M10.200 11h.01M10.200 13.500h.01",
+  "chair": "M7 4h10v8H7zM5.500 12h13v3.500h-13zM7.500 15.500V21M16.500 15.500V21",
+  "house.and.flag": "M3 12l7-6 7 6M5 10.500V20h10v-9.500M8.500 20v-5h3v5M18 20V4h3.500v3.500H18",
+  "stages": "M6.500 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM21.500 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM6.500 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h8.500",
+  "steeringwheel": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM3.300 10.500l6.700 1M20.700 10.500l-6.700 1M12 14v7",
+  "ticket": "M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 6v2M14 11v2M14 16v2",
   // four circles joined by a line, as on the Mac
   "download": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7.500v8.500M8.500 12.500l3.500 3.500 3.500-3.500",
   "nodes": "M15 4.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM6 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM24 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM15 19.500a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9.900 6.600l-4.800 3.300M6 12h12M18.900 14.100l-4.800 3.300",
@@ -110,7 +127,7 @@ const SAME = {
   "desktopcomputer": "desktop", "paintpalette": "palette", "smallcircle.filled.circle": "circle", "circle.lefthalf.filled": "circle", "number.square": "number",
   "square.stack.3d.up": "layers", "point.3.connected.trianglepath.dotted": "network", "point.3.filled.connected.trianglepath.dotted": "network",
   "calendar.badge.clock": "calendar", "tag.circle": "tag", "shippingbox": "box", "chart.bar": "chart", "circle.hexagongrid": "nodes",
-  "arrow.down.circle": "download", "airplane": "plane", "location": "plane", "app": "grid", "square.grid.2x2": "grid", "square.grid.3x3": "grid", "macwindow": "grid",
+  "arrow.down.circle": "download", "arrow.triangle.swap": "swap", "point.topleft.down.to.point.bottomright.curvepath": "stages", "location": "plane", "app": "grid", "square.grid.2x2": "grid", "square.grid.3x3": "grid", "macwindow": "grid",
   "arrow.left.and.right": "ruler", "scalemass": "ruler", "arrow.left.arrow.right": "swap", "arrow.triangle.branch": "network",
   "arrow.uturn.left.circle": "clock", "clock.arrow.2.circlepath": "clock", "clock.arrow.circlepath": "clock", "clock.badge.checkmark": "clock",
   "barcode.viewfinder": "barcode", "building.columns.circle": "bank", "calendar.badge.checkmark": "calendar", "calendar.badge.minus": "calendar",
@@ -118,7 +135,7 @@ const SAME = {
   "check", "hand.thumbsup": "check", "comb": "person", "doc.badge.gearshape": "doc", "doc.plaintext": "doc.text", "scroll": "doc.text",
   "dollarsign.circle": "money", "eurosign.circle": "money", "door.left.hand.open": "door", "envelope.badge": "envelope", "envelope.open": "envelope",
   "exclamationmark.triangle": "warning", "externaldrive.connected.to.line.below": "disk", "internaldrive": "disk", "tray": "disk", "eye.circle": "eye",
-  "ferry": "box", "figure.2": "person.2", "figure.2.and.child.holdinghands": "person.2", "figure.and.child.holdinghands": "person.2", "person.3":
+  "figure.2": "person.2", "figure.2.and.child.holdinghands": "person.2", "figure.and.child.holdinghands": "person.2", "person.3":
   "person.2", "person.badge.plus": "person.2", "theatermasks": "person.2", "fuelpump": "gauge", "gauge.with.dots.needle.50percent": "gauge",
   "speedometer": "gauge", "function": "number", "hammer": "tool", "info.circle": "info", "iphone": "mobile", "iphone.gen3": "mobile", "simcard":
   "mobile", "key.horizontal": "key", "person.badge.key": "key", "list.bullet": "list", "list.bullet.indent": "list", "lock.circle": "lock",

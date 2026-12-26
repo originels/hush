@@ -311,7 +311,7 @@ struct TorRoutes: View {
                 .padding(.bottom, 8)
             step(tr("Toi"), role: tr("ce Mac"), dot: HushTheme.text)
             ForEach(Array(r.hops.enumerated()), id: \.offset) { i, h in
-                step("\(flag(h.country)) \(h.nickname)", role: role(i, of: r.hops.count, country: h.country), dot: HushTheme.accent)
+                step("\(Self.flag(h.country)) \(h.nickname)", role: role(i, of: r.hops.count, country: h.country), dot: HushTheme.accent)
             }
             step(tr("3 relais cachés"), role: tr("choisis par l'autre membre"), dot: HushTheme.muted, dashed: true)
             step(r.peer.flatMap { $0 == "invitation" ? nil : $0 } ?? tr("l'autre membre"), role: tr("son coffre .onion"), dot: HushTheme.green, last: true)
@@ -319,6 +319,33 @@ struct TorRoutes: View {
     }
 
     private func step(_ title: String, role: String, dot: Color, dashed: Bool = false, last: Bool = false) -> some View {
+        TorStep(title: title, role: role, dot: dot, dashed: dashed, last: last)
+    }
+
+    private func role(_ i: Int, of n: Int, country: String?) -> String {
+        let place = country.flatMap { appLocale.localizedString(forRegionCode: $0.uppercased()) }
+        let kind = i == 0 ? tr("garde, l'entrée dans Tor") : (i == n - 1 ? tr("point de rendez-vous") : tr("relais"))
+        return place.map { "\(kind) · \($0)" } ?? kind
+    }
+
+    /// The flag emoji of a two-letter country code.
+    static func flag(_ code: String?) -> String {
+        guard let code, code.count == 2 else { return "🌐" }
+        return code.uppercased().unicodeScalars
+            .compactMap { UnicodeScalar(127397 + $0.value) }
+            .map { String($0) }.joined()
+    }
+}
+
+/// One place on the path: where it is, and what it does there.
+struct TorStep: View {
+    let title: String
+    let role: String
+    var dot: Color = HushTheme.accent
+    var dashed = false
+    var last = false
+
+    var body: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(spacing: 0) {
                 Circle().fill(dot).frame(width: 8, height: 8).padding(.top, 4)
@@ -331,25 +358,11 @@ struct TorRoutes: View {
             }
             .frame(width: 8)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 12.5, weight: .medium)).foregroundColor(dashed ? HushTheme.secondary : HushTheme.text)
-                Text(role).font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
+                Text(verbatim: title).font(.system(size: 12.5, weight: .medium)).foregroundColor(dashed ? HushTheme.secondary : HushTheme.text)
+                Text(verbatim: role).font(.system(size: 10.5)).foregroundColor(HushTheme.muted)
             }
             .padding(.bottom, last ? 0 : 10)
         }
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func role(_ i: Int, of n: Int, country: String?) -> String {
-        let place = country.flatMap { appLocale.localizedString(forRegionCode: $0.uppercased()) }
-        let kind = i == 0 ? tr("garde, l'entrée dans Tor") : (i == n - 1 ? tr("point de rendez-vous") : tr("relais"))
-        return place.map { "\(kind) · \($0)" } ?? kind
-    }
-
-    /// The flag emoji of a two-letter country code.
-    private func flag(_ code: String?) -> String {
-        guard let code, code.count == 2 else { return "🌐" }
-        return code.uppercased().unicodeScalars
-            .compactMap { UnicodeScalar(127397 + $0.value) }
-            .map { String($0) }.joined()
     }
 }
