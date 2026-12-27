@@ -4,7 +4,7 @@
 
 # Hush
 
-<img src="https://raw.githubusercontent.com/originels/hush/counters/downloads-fr.svg" height="26" alt="Téléchargements de l'app"> <img src="https://raw.githubusercontent.com/originels/hush/counters/views-fr.svg" height="26" alt="Vues du projet sur GitHub">
+<img src="https://raw.githubusercontent.com/originels/hush/counters/downloads-fr.svg" alt="Téléchargements de l'app"> <a href="https://hits.sh/github.com/originels/hush/"><img src="https://hits.sh/github.com/originels/hush.svg?label=vues%20sur%20GitHub&color=6e7681&labelColor=30363d" alt="Vues du projet sur GitHub"></a>
 
 **Tes projets, scellés dans un seul fichier.**
 

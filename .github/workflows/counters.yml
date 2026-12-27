@@ -1,4 +1,4 @@
-# The downloads and the views at the top of the README, once a day: see scripts/counters.py.
+# The downloads at the top of the README, once a day: see scripts/counters.py.
 name: Counters
 
 on:
@@ -25,7 +25,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
       - working-directory: counters
         run: |
           git add -A
