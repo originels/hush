@@ -1,0 +1,34 @@
+# The downloads and the views at the top of the README, once a day: see scripts/counters.py.
+name: Counters
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: counters
+
+jobs:
+  count:
+    if: github.repository == 'originels/hush'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: counters
+          path: counters
+      - run: python3 scripts/counters.py counters
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+      - working-directory: counters
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Counters of the day'
+          git push -q

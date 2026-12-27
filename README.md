@@ -4,6 +4,8 @@
 
 # Hush
 
+<img src="https://raw.githubusercontent.com/originels/hush/counters/downloads.svg" height="26" alt="Downloads of the app"> <img src="https://raw.githubusercontent.com/originels/hush/counters/views.svg" height="26" alt="Views of the project on GitHub">
+
 **Your projects, sealed in one file.**
 
 A free app for open-source research, on macOS, Windows and Linux. Your files, notes and leads sit on
