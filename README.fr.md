@@ -4,6 +4,8 @@
 
 # Hush
 
+<img src="https://raw.githubusercontent.com/originels/hush/counters/downloads-fr.svg" alt="Téléchargements de l'app"> <a href="https://hits.sh/github.com/originels/hush/"><img src="https://hits.sh/github.com/originels/hush.svg?label=vues%20sur%20GitHub&color=6e7681&labelColor=30363d" alt="Vues du projet sur GitHub"></a>
+
 **Tes projets, scellés dans un seul fichier.**
 
 Un logiciel libre de recherche en sources ouvertes, pour macOS, Windows et Linux. Tes fichiers, tes notes et tes pistes tiennent
